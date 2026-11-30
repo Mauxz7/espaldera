@@ -83,6 +83,7 @@ function reloj() {
 
 // ---------- Cambio entre fotos y app ----------
 let modo = "fotos", ultimoToque = Date.now();
+const inicio = Date.now();
 const toque = () => { ultimoToque = Date.now(); };
 
 function abrirApp() {
@@ -110,6 +111,8 @@ frame.addEventListener("load", () => {
 });
 setInterval(() => {
   if (debeVolver({ modo, ultimoToque, ahora: Date.now(), minutos: ajustes.minutos })) volverAFotos();
+  // Un marco queda encendido días: recarga cada 6 h (solo en fotos) para tomar versiones nuevas.
+  if (modo === "fotos" && Date.now() - inicio > 6 * 3600000) location.reload();
 }, 5000);
 
 // ---------- Pantalla encendida y completa ----------
