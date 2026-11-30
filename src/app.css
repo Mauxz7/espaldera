@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Firefox viejo (antes de la 78, como el del marco de fotos) no entiende :where() y descarta
+   entera la regla de Tailwind que deja los botones transparentes: quedaban blancos. */
+@layer base {
+  button, [type='button'], [type='reset'], [type='submit'] { background-color: transparent; background-image: none; }
+}
+
 /* Layout: mobile = contenido + barra flotante al pulgar; md+ = barra lateral fija + contenido amplio.
    Look «premium» (v1): fondo azul pizarra con degradado, tarjetas de vidrio, tipografía del sistema
    (SF en iPhone) y números redondeados. El ámbar sigue siendo el color de marca de Shift. */

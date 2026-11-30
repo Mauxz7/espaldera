@@ -47,3 +47,15 @@ export function textoReloj(fecha) {
   const dia = fecha.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
   return { hora, dia: dia.charAt(0).toUpperCase() + dia.slice(1) };
 }
+
+// Firefox viejo (Android 4.4) a veces restaura la pestaña con origen "null" y sin acceso
+// a localStorage ni IndexedDB. Una navegación nueva lo arregla. Devuelve la dirección a la
+// que hay que ir, o null si el origen está bien o ya se reintentó hace menos de un minuto.
+export function urlSanada({ origen, ruta, search, ahora }) {
+  if (origen !== "null") return null;
+  const p = new URLSearchParams(search || "");
+  const antes = Number(p.get("_r")) || 0;
+  if (ahora - antes < 60000) return null;
+  p.set("_r", String(ahora));
+  return `${ruta}?${p}`;
+}

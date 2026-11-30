@@ -1,7 +1,10 @@
 // Modo marco (marco.html): fotos a pantalla completa; al tocar, se abre Shift encima.
 // Tras unos minutos sin tocar, vuelve a las fotos. Las fotos se guardan solo en este
 // dispositivo (IndexedDB): nunca se suben a GitHub ni a ningún otro lado.
-import { leerAjustes, medidaReducida, barajar, debeVolver, textoReloj, MAX_LADO } from "./lib/marco.js";
+import { leerAjustes, medidaReducida, barajar, debeVolver, textoReloj, urlSanada, MAX_LADO } from "./lib/marco.js";
+
+const sana = urlSanada({ origen: location.origin, ruta: location.pathname, search: location.search, ahora: Date.now() });
+if (sana) location.replace(sana);
 
 const ajustes = leerAjustes(location.search);
 const $ = (id) => document.getElementById(id);
