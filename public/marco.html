@@ -13,48 +13,57 @@
   html, body { margin: 0; height: 100%; background: #000; color: #f2f4f8; overflow: hidden;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
     -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
-  .capa { position: fixed; inset: 0; }
+  .capa { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
   #fotos { cursor: pointer; }
-  #fotos img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1.6s ease; }
+  #fotos img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1.6s ease; }
   #fotos img.on { opacity: 1; }
-  #reloj { position: absolute; left: max(28px, env(safe-area-inset-left)); bottom: max(24px, env(safe-area-inset-bottom));
+  #reloj { position: absolute; left: 28px; bottom: 24px;
     text-shadow: 0 2px 12px rgb(0 0 0 / .7); pointer-events: none; }
-  #hora { font: 600 clamp(40px, 9vmin, 96px)/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; letter-spacing: -.02em; }
-  #dia { margin-top: 6px; font-size: clamp(14px, 2.6vmin, 24px); opacity: .85; }
-  #vacio { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 10px; padding: 24px; color: #8d96a8; }
+  #hora { font: 600 9vmin/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; font-size: clamp(40px, 9vmin, 96px); letter-spacing: -.02em; }
+  #dia { margin-top: 6px; font-size: 2.6vmin; font-size: clamp(14px, 2.6vmin, 24px); opacity: .85; }
+  #vacio { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-content: center; text-align: center; gap: 10px; padding: 24px; color: #8d96a8; }
   #vacio b { color: #e8b56e; font-size: 22px; }
   #vacio[hidden] { display: none; }
   .boton-suave { position: absolute; width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center;
     background: rgb(255 255 255 / .12); color: #fff; font-size: 20px; opacity: .45; cursor: pointer; }
-  #btn-ajustes { right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
+  #btn-ajustes { right: 16px; bottom: 16px; }
   #app { opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s .25s; background: #0c0f15; }
   #app.on { opacity: 1; visibility: visible; transition: opacity .25s ease; }
   #app-frame { width: 100%; height: 100%; border: 0; display: block; }
-  #btn-fotos { top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 32px; height: 32px; padding: 0;
+  #btn-fotos { top: 8px; left: 50%; transform: translateX(-50%); width: 32px; height: 32px; padding: 0;
     border-radius: 50%; font-size: 15px; background: rgb(0 0 0 / .5); opacity: .7; }
-  #ajustes { position: fixed; inset: 0; background: rgb(0 0 0 / .6); display: grid; place-items: center; z-index: 5; }
+  #ajustes { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgb(0 0 0 / .6); display: grid; place-items: center; z-index: 5; }
   #ajustes[hidden] { display: none; }
-  .hoja { width: min(92vw, 420px); background: #1e2430; border: 1px solid rgb(255 255 255 / .08); border-radius: 22px; padding: 22px; }
+  .hoja { width: 92vw; max-width: 420px; background: #1e2430; border: 1px solid rgb(255 255 255 / .08); border-radius: 22px; padding: 22px; }
   .hoja h2 { margin: 0 0 4px; font-size: 20px; }
   .hoja p { margin: 0 0 16px; color: #8d96a8; font-size: 14px; }
   .hoja button { width: 100%; padding: 14px; margin-top: 10px; border-radius: 14px; border: 0; font-size: 16px; font-weight: 600; cursor: pointer; }
   #agregar { background: #e8b56e; color: #22170a; }
   #borrar { background: #2a3140; color: #ff6b7a; }
   #cerrar { background: transparent; color: #8d96a8; }
+  .boton-suave svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #btn-fotos svg { width: 16px; height: 16px; }
+  .icono-texto { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; }
   #estado { min-height: 18px; margin-top: 12px; font-size: 13px; color: #5fd39a; }
+  /* Firefox 68 (marco con Android 4.4) no entiende max(): estas áreas seguras solo donde se soportan. */
+  @supports (left: max(1px, 2px)) {
+    #reloj { left: max(28px, env(safe-area-inset-left)); bottom: max(24px, env(safe-area-inset-bottom)); }
+    #btn-ajustes { right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
+    #btn-fotos { top: max(8px, env(safe-area-inset-top)); }
+  }
 </style>
 </head>
 <body>
 <div id="fotos" class="capa">
   <img id="foto-a" alt="">
   <img id="foto-b" alt="">
-  <div id="vacio" hidden><b>Aún no hay fotos</b><span>Toca ⚙ para agregarlas. Toca en cualquier otro lado para abrir Shift.</span></div>
+  <div id="vacio" hidden><b>Aún no hay fotos</b><span>Toca el engranaje de abajo a la derecha para agregarlas. Toca en cualquier otro lado para abrir Shift.</span></div>
   <div id="reloj"><div id="hora"></div><div id="dia"></div></div>
-  <button id="btn-ajustes" class="boton-suave" aria-label="Ajustes del marco">⚙</button>
+  <button id="btn-ajustes" class="boton-suave" aria-label="Ajustes del marco"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
 <div id="app" class="capa">
   <iframe id="app-frame" title="Shift"></iframe>
-  <button id="btn-fotos" class="boton-suave" aria-label="Volver a las fotos">🖼</button>
+  <button id="btn-fotos" class="boton-suave" aria-label="Volver a las fotos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
 </div>
 <div id="ajustes" hidden>
   <div class="hoja">
