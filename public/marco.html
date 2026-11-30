@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shift · Marco</title>
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #f2f4f8; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+  .capa { position: fixed; inset: 0; }
+  #fotos { cursor: pointer; }
+  #fotos img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 1.6s ease; }
+  #fotos img.on { opacity: 1; }
+  #reloj { position: absolute; left: max(28px, env(safe-area-inset-left)); bottom: max(24px, env(safe-area-inset-bottom));
+    text-shadow: 0 2px 12px rgb(0 0 0 / .7); pointer-events: none; }
+  #hora { font: 600 clamp(40px, 9vmin, 96px)/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; letter-spacing: -.02em; }
+  #dia { margin-top: 6px; font-size: clamp(14px, 2.6vmin, 24px); opacity: .85; }
+  #vacio { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 10px; padding: 24px; color: #8d96a8; }
+  #vacio b { color: #e8b56e; font-size: 22px; }
+  #vacio[hidden] { display: none; }
+  .boton-suave { position: absolute; width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center;
+    background: rgb(255 255 255 / .12); color: #fff; font-size: 20px; opacity: .45; cursor: pointer; }
+  #btn-ajustes { right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
+  #app { opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s .25s; background: #0c0f15; }
+  #app.on { opacity: 1; visibility: visible; transition: opacity .25s ease; }
+  #app-frame { width: 100%; height: 100%; border: 0; display: block; }
+  #btn-fotos { top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: 32px; height: 32px; padding: 0;
+    border-radius: 50%; font-size: 15px; background: rgb(0 0 0 / .5); opacity: .7; }
+  #ajustes { position: fixed; inset: 0; background: rgb(0 0 0 / .6); display: grid; place-items: center; z-index: 5; }
+  #ajustes[hidden] { display: none; }
+  .hoja { width: min(92vw, 420px); background: #1e2430; border: 1px solid rgb(255 255 255 / .08); border-radius: 22px; padding: 22px; }
+  .hoja h2 { margin: 0 0 4px; font-size: 20px; }
+  .hoja p { margin: 0 0 16px; color: #8d96a8; font-size: 14px; }
+  .hoja button { width: 100%; padding: 14px; margin-top: 10px; border-radius: 14px; border: 0; font-size: 16px; font-weight: 600; cursor: pointer; }
+  #agregar { background: #e8b56e; color: #22170a; }
+  #borrar { background: #2a3140; color: #ff6b7a; }
+  #cerrar { background: transparent; color: #8d96a8; }
+  #estado { min-height: 18px; margin-top: 12px; font-size: 13px; color: #5fd39a; }
+</style>
+</head>
+<body>
+<div id="fotos" class="capa">
+  <img id="foto-a" alt="">
+  <img id="foto-b" alt="">
+  <div id="vacio" hidden><b>Aún no hay fotos</b><span>Toca ⚙ para agregarlas. Toca en cualquier otro lado para abrir Shift.</span></div>
+  <div id="reloj"><div id="hora"></div><div id="dia"></div></div>
+  <button id="btn-ajustes" class="boton-suave" aria-label="Ajustes del marco">⚙</button>
+</div>
+<div id="app" class="capa">
+  <iframe id="app-frame" title="Shift"></iframe>
+  <button id="btn-fotos" class="boton-suave" aria-label="Volver a las fotos">🖼</button>
+</div>
+<div id="ajustes" hidden>
+  <div class="hoja">
+    <h2>Fotos del marco</h2>
+    <p id="cuenta"></p>
+    <button id="agregar">Agregar fotos</button>
+    <button id="borrar">Borrar todas</button>
+    <button id="cerrar">Cerrar</button>
+    <div id="estado"></div>
+    <input id="archivo" type="file" accept="image/*" multiple hidden>
+  </div>
+</div>
+<noscript>El modo marco necesita JavaScript.</noscript>
+<script src="./marco.js" defer></script>
+</body>
+</html>
