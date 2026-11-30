@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { leerAjustes, medidaReducida, barajar, debeVolver, textoReloj, DEFAULTS } from "../src/lib/marco.js";
+import { leerAjustes, medidaReducida, barajar, debeVolver, textoReloj, urlSanada, DEFAULTS } from "../src/lib/marco.js";
 
 test("leerAjustes usa la dirección y descarta valores fuera de rango", () => {
   assert.deepEqual(leerAjustes(""), DEFAULTS);
@@ -38,4 +38,12 @@ test("textoReloj da la fecha con mayúscula inicial", () => {
   assert.match(hora, /9:05/);
   assert.match(dia, /^D/); // domingo
   assert.match(dia, /29/);
+});
+
+test("urlSanada recarga una vez si el origen es null y no entra en bucle", () => {
+  const base = { ruta: "/espaldera/marco.html", ahora: 1000000 };
+  assert.equal(urlSanada({ ...base, origen: "https://mauxz7.github.io", search: "" }), null);
+  assert.equal(urlSanada({ ...base, origen: "null", search: "?minutos=5" }), "/espaldera/marco.html?minutos=5&_r=1000000");
+  assert.equal(urlSanada({ ...base, origen: "null", search: "?_r=990000" }), null);
+  assert.equal(urlSanada({ ...base, origen: "null", search: "?_r=900000" }), "/espaldera/marco.html?_r=1000000");
 });
