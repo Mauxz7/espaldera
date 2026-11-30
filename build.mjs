@@ -14,5 +14,10 @@ await build({
   outfile: "dist/app.js", loader: { ".jsx": "jsx" }, jsx: "automatic",
   define: { __BUILD__: JSON.stringify(stamp), "process.env.NODE_ENV": '"production"' }, logLevel: "warning",
 });
+// Modo marco (marco.html): fotos a pantalla completa que abren Shift al tocarlas.
+await build({
+  entryPoints: ["src/marco.js"], bundle: true, minify: true, format: "iife", target: "es2019",
+  outfile: "dist/marco.js", logLevel: "warning",
+});
 execFileSync("npx", ["tailwindcss", "-i", "src/app.css", "-o", "dist/app.css", "--minify"], { stdio: ["ignore", "ignore", "inherit"] });
 console.log("ok", stamp);
