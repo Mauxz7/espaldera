@@ -8,6 +8,7 @@ import {
   getTodayFitbitStatus,
   isFitbitSyncInFlight,
 } from "./lib/fitbitSync.js";
+import { triggerWeeklyEmail, isWeeklyEmailInFlight } from "./lib/weeklyEmail.js";
 import { dkey, addDays } from "./lib/dates.js";
 import { DEFAULT_HABIT_DEFS } from "./data/habits.js";
 import { useWeekPlan } from "./lib/planner.js";
@@ -278,6 +279,115 @@ export default function App() {
     if (should) syncFitbitNow({ manual: false });
   }, [tab, today, sleep, vitals, syncStatus.state, syncFitbitNow]);
 
+  const [weeklyEmail, setWeeklyEmail] = useState({
+    sending: false,
+    stage: "idle",
+    statusText: "",
+    semana: "anterior",
+    error: null,
+    notice: null,
+    sentAt: null,
+    runUrl: null,
+  });
+  const weeklyEmailInFlightRef = useRef(false);
+
+  const dismissWeeklyEmailMessage = useCallback(() => {
+    setWeeklyEmail((cur) => ({
+      ...cur,
+      stage: cur.sending ? cur.stage : "idle",
+      statusText: cur.sending ? cur.statusText : "",
+      error: null,
+      notice: null,
+    }));
+  }, []);
+
+  const sendWeeklyEmailNow = useCallback(async (semana = "anterior") => {
+    const cfg = Sync.cfg();
+    if (!cfg) {
+      setWeeklyEmail((cur) => ({
+        ...cur,
+        sending: false,
+        stage: "error",
+        statusText: "",
+        semana,
+        error: {
+          code: "no_config",
+          message: "Conecta primero tu repositorio privado de GitHub en Ajustes para enviar el resumen por correo.",
+          runUrl: null,
+        },
+        notice: null,
+      }));
+      return { ok: false, code: "no_config" };
+    }
+    if (weeklyEmailInFlightRef.current || isWeeklyEmailInFlight()) {
+      return { ok: false, code: "in_flight" };
+    }
+    weeklyEmailInFlightRef.current = true;
+    setWeeklyEmail((cur) => ({
+      ...cur,
+      sending: true,
+      stage: "dispatching",
+      statusText: "Enviando…",
+      semana,
+      error: null,
+      notice: null,
+      runUrl: null,
+    }));
+    try {
+      const res = await triggerWeeklyEmail({
+        repo: cfg.repo,
+        token: cfg.token,
+        semana,
+        onStatus: (st) => {
+          setWeeklyEmail((cur) => ({
+            ...cur,
+            stage: st?.stage || cur.stage,
+            statusText: st?.text || cur.statusText,
+          }));
+        },
+      });
+      if (!res.ok) {
+        setWeeklyEmail((cur) => ({
+          ...cur,
+          sending: false,
+          stage: "error",
+          statusText: "",
+          semana: res.semana || semana,
+          error: { code: res.code, message: res.message, runUrl: res.runUrl || null },
+          notice: null,
+          runUrl: res.runUrl || null,
+        }));
+        return res;
+      }
+      if (res.pending) {
+        setWeeklyEmail((cur) => ({
+          ...cur,
+          sending: false,
+          stage: "pending",
+          statusText: "",
+          semana: res.semana || semana,
+          error: null,
+          notice: { message: res.message },
+          runUrl: res.runUrl || null,
+        }));
+        return res;
+      }
+      setWeeklyEmail({
+        sending: false,
+        stage: "sent",
+        statusText: "Enviado a tu correo ✓",
+        semana: res.semana || semana,
+        error: null,
+        notice: null,
+        sentAt: Date.now(),
+        runUrl: res.runUrl || null,
+      });
+      return res;
+    } finally {
+      weeklyEmailInFlightRef.current = false;
+    }
+  }, []);
+
   const rem = useHabitReminders(habitDefs, habits[today] || {});
 
   return (
@@ -305,10 +415,10 @@ export default function App() {
         </header>
         <div className="mx-auto max-w-6xl">
           {tab === "home" && <HomeView wp={wp} log={log} setLog={seriesLog} habits={habits} setHabits={setHabits} habitDefs={habitDefs} block={block} setBlock={setBlock} goTrain={goTrain} goHealth={goHealth} wins={wins} setWins={setWins} reviews={reviews} openReview={openReview} routineVariants={routineVariants} bevelHistory={bevelHistory} />}
-          {tab === "review" && <ReviewView wp={wp} log={log} setLog={seriesLog} habits={habits} habitDefs={habitDefs} wins={wins} setWins={setWins} reviews={reviews} setReviews={setReviews} onBack={goHome} />}
+          {tab === "review" && <ReviewView wp={wp} log={log} setLog={seriesLog} habits={habits} habitDefs={habitDefs} wins={wins} setWins={setWins} reviews={reviews} setReviews={setReviews} onBack={goHome} weeklyEmail={weeklyEmail} onSendWeeklyEmail={sendWeeklyEmailNow} onDismissWeeklyEmailMessage={dismissWeeklyEmailMessage} hasSyncConfig={Boolean(Sync.cfg())} onOpenSettings={goSettings} />}
           {tab === "train" && <TrainView key={trainRid || "auto"} initialRid={trainRid} sets={sets} setSets={setSets} seriesLog={seriesLog} setSeriesLog={setSeriesLog} log={log} setLog={setLog} block={block} swaps={swaps} setSwaps={setSwaps} loads={loads} setLoads={setLoads} lastLoads={lastLoads} setLastLoads={setLastLoads} routineVariants={routineVariants} setRoutineVariants={setRoutineVariants} skips={skips} setSkips={setSkips} customExercises={customExercises} setCustomExercises={setCustomExercises} freeSessions={freeSessions} setFreeSessions={setFreeSessions} soreness={soreness} timer={timer} setTimer={setTimer} startTimer={startTimer} openWarmup={() => setWarmup(true)} wp={wp} bevelHistory={bevelHistory} />}
           {tab === "fitbit" && <DashboardView health={health} setHealth={setHealth} log={log} bevelHistory={bevelHistory} vitals={vitals} sleep={sleep} workouts={workouts} setLog={seriesLog} customExercises={customExercises} soreness={soreness} setSoreness={setSoreness} fitbitSync={fitbitSync} onSyncFitbit={() => syncFitbitNow({ manual: true })} onDismissFitbitMessage={dismissFitbitMessage} hasSyncConfig={Boolean(Sync.cfg())} onOpenSettings={goSettings} />}
-          {tab === "settings" && <SettingsView habitDefs={habitDefs} setHabitDefs={setHabitDefs} reminderCard={<ReminderCard rem={rem} />} healthPrefs={healthPrefs} setHealthPrefs={setHealthPrefs} />}
+          {tab === "settings" && <SettingsView habitDefs={habitDefs} setHabitDefs={setHabitDefs} reminderCard={<ReminderCard rem={rem} />} healthPrefs={healthPrefs} setHealthPrefs={setHealthPrefs} weeklyEmail={weeklyEmail} onSendWeeklyEmail={sendWeeklyEmailNow} onDismissWeeklyEmailMessage={dismissWeeklyEmailMessage} />}
           {tab === "habits" && <HabitsView habits={habits} setHabits={setHabits} habitDefs={habitDefs} tomorrow={wp.info(dkey(addDays(new Date(), 1)))} tonight={wp.info(dkey())} routineVariants={routineVariants} />}
         </div>
       </main>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Plus, Trash2, Check } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Plus, Trash2, Check, Mail, Loader2 } from "lucide-react";
 import { usePersisted } from "../lib/storage.js";
 import { dkey, fmtShort } from "../lib/dates.js";
 import { fmtSleep } from "../lib/sleep.js";
@@ -16,10 +16,27 @@ import {
   saveReview,
 } from "../lib/review.js";
 import { Card, SectionTitle, btnCls } from "../components/ui.jsx";
+import { WeeklyEmailFeedback } from "../components/WeeklyEmailFeedback.jsx";
 
 // Vista «Revisión semanal»: cierre de domingo y frasco de logros.
 // No aparece en la barra inferior; se abre desde la tarjeta en Inicio o desde el aviso semanal.
-export function ReviewView({ wp, log, setLog = null, habits, habitDefs, wins, setWins, reviews, setReviews, onBack }) {
+export function ReviewView({
+  wp,
+  log,
+  setLog = null,
+  habits,
+  habitDefs,
+  wins,
+  setWins,
+  reviews,
+  setReviews,
+  onBack,
+  weeklyEmail = null,
+  onSendWeeklyEmail = null,
+  onDismissWeeklyEmailMessage = null,
+  hasSyncConfig = false,
+  onOpenSettings = null,
+}) {
   const [workouts] = usePersisted("workouts", []);
   const [identities] = usePersisted("identities", DEFAULT_IDENTITIES);
   const [dopamine] = usePersisted("dopamine", {});
@@ -86,6 +103,7 @@ export function ReviewView({ wp, log, setLog = null, habits, habitDefs, wins, se
   }, [isCurrent, summary.keys, summary.todayIdx, wp.fixed, wp.targets, weekPlan, log, activeKey, workouts, habits, habitDefs, setLog]);
 
   const [winText, setWinText] = useState("");
+  const [emailWeek, setEmailWeek] = useState("anterior");
   const storedReview = (reviews && reviews[activeKey]) || {};
   const [good, setGood] = useState(storedReview.good || "");
   const [adjust, setAdjust] = useState(storedReview.adjust || "");
@@ -159,6 +177,12 @@ export function ReviewView({ wp, log, setLog = null, habits, habitDefs, wins, se
 
   const maxVotes = Math.max(1, ...summary.votes.map((r) => r.votes));
   const rangeLabel = `${fmtShort(summary.keys[0])} – ${fmtShort(summary.keys[6])}`;
+  const emailSending = Boolean(weeklyEmail?.sending);
+
+  const handleSendWeeklyEmail = () => {
+    flushSave();
+    if (onSendWeeklyEmail) onSendWeeklyEmail(emailWeek);
+  };
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -389,6 +413,102 @@ export function ReviewView({ wp, log, setLog = null, habits, habitDefs, wins, se
               />
             </div>
           </div>
+        </Card>
+      </div>
+
+      {/* Envío bajo demanda del resumen semanal por correo */}
+      <div>
+        <SectionTitle aside="Correo semanal">Resumen por correo</SectionTitle>
+        <Card className="min-w-0">
+          <div className="space-y-3">
+            <p className="text-sm text-muted">
+              Envía tu resumen semanal directamente a tu correo.
+            </p>
+
+            <div>
+              <div
+                role="group"
+                aria-label="Semana del resumen por correo"
+                className="grid grid-cols-2 gap-1 rounded-xl bg-white/[0.06] p-1 text-xs"
+              >
+                <button
+                  type="button"
+                  aria-pressed={emailWeek === "anterior"}
+                  disabled={emailSending}
+                  onClick={() => setEmailWeek("anterior")}
+                  className={`min-h-[40px] rounded-lg px-2.5 py-1.5 font-medium transition disabled:opacity-60 ${
+                    emailWeek === "anterior"
+                      ? "bg-accent font-semibold text-accentInk"
+                      : "text-muted hover:text-fg"
+                  }`}
+                >
+                  Semana anterior
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={emailWeek === "actual"}
+                  disabled={emailSending}
+                  onClick={() => setEmailWeek("actual")}
+                  className={`min-h-[40px] rounded-lg px-2.5 py-1.5 font-medium transition disabled:opacity-60 ${
+                    emailWeek === "actual"
+                      ? "bg-accent font-semibold text-accentInk"
+                      : "text-muted hover:text-fg"
+                  }`}
+                >
+                  Semana actual
+                </button>
+              </div>
+              <p className="mt-1.5 text-xs text-muted">
+                {emailWeek === "anterior"
+                  ? "Lunes a domingo de la última semana cerrada."
+                  : "Progreso acumulado de la semana en curso."}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleSendWeeklyEmail}
+                disabled={!hasSyncConfig || emailSending}
+                aria-busy={emailSending}
+                className={btnCls("primary", "min-h-[46px] w-full text-sm sm:w-auto")}
+              >
+                {emailSending ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    <span>{weeklyEmail?.statusText || "Enviando…"}</span>
+                  </>
+                ) : (
+                  <>
+                    <Mail size={16} />
+                    <span>Enviar a mi correo</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {!hasSyncConfig && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/[0.05] px-3.5 py-2.5 text-xs text-muted">
+                <span>Conecta GitHub en Ajustes para enviar el resumen por correo.</span>
+                {onOpenSettings && (
+                  <button
+                    type="button"
+                    onClick={onOpenSettings}
+                    className="shrink-0 rounded-lg bg-white/[0.08] px-2.5 py-1 font-semibold text-fg transition hover:bg-white/[0.14] hover:text-accent"
+                  >
+                    Abrir Ajustes
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <WeeklyEmailFeedback
+            weeklyEmail={weeklyEmail}
+            onDismiss={onDismissWeeklyEmailMessage}
+            onOpenSettings={onOpenSettings}
+            showOpenSettings={true}
+          />
         </Card>
       </div>
     </div>
