@@ -15,6 +15,8 @@ import {
   Bell,
   HeartPulse,
   RotateCcw,
+  Mail,
+  Loader2,
 } from "lucide-react";
 import { DEFAULT_REPO, Sync, useSyncStatus, usePersisted } from "../lib/storage.js";
 import { hhmm } from "../lib/dates.js";
@@ -28,6 +30,7 @@ import { DopamineEditor } from "../components/DopamineEditor.jsx";
 import { PushCard } from "../components/PushCard.jsx";
 import { HealthIntakeCard } from "../components/HealthIntakeCard.jsx";
 import { FitbitShortcutCard } from "../components/FitbitShortcutCard.jsx";
+import { WeeklyEmailFeedback } from "../components/WeeklyEmailFeedback.jsx";
 import { Card, SectionTitle, StatusDot, btnCls } from "../components/ui.jsx";
 
 export const SYNC_ERRORS = {
@@ -220,9 +223,19 @@ function HealthPrefsCard({ healthPrefs, setHealthPrefs }) {
   );
 }
 
-export function SettingsView({ habitDefs, setHabitDefs, reminderCard, healthPrefs, setHealthPrefs }) {
+export function SettingsView({
+  habitDefs,
+  setHabitDefs,
+  reminderCard,
+  healthPrefs,
+  setHealthPrefs,
+  weeklyEmail = null,
+  onSendWeeklyEmail = null,
+  onDismissWeeklyEmailMessage = null,
+}) {
   const st = useSyncStatus();
   const cfg = Sync.cfg();
+  const emailSending = Boolean(weeklyEmail?.sending);
   const [token, setToken] = useState("");
   const [repo, setRepo] = useState((cfg && cfg.repo) || DEFAULT_REPO);
   const [checking, setChecking] = useState(null);
@@ -759,8 +772,43 @@ export function SettingsView({ habitDefs, setHabitDefs, reminderCard, healthPref
                 <p className="text-xs text-muted">La clave se guarda solo en este dispositivo y solo se envía a GitHub.</p>
               </div>
             )}
+            <div className="mt-4 space-y-2.5 border-t border-line pt-4">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-fg">Resumen semanal por correo</div>
+                <p className="mt-0.5 text-xs text-muted">
+                  {cfg
+                    ? "Envía el resumen de la semana anterior a tu correo."
+                    : "Conecta GitHub arriba para enviar el resumen semanal."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSendWeeklyEmail && onSendWeeklyEmail("anterior")}
+                disabled={!cfg || emailSending}
+                aria-busy={emailSending}
+                className={btnCls("ghost", "min-h-[44px] w-full px-4 text-sm sm:w-auto")}
+              >
+                {emailSending ? (
+                  <>
+                    <Loader2 size={15} className="animate-spin text-accent" />
+                    <span>{weeklyEmail?.statusText || "Enviando…"}</span>
+                  </>
+                ) : (
+                  <>
+                    <Mail size={15} className="text-accent" />
+                    <span>Enviar resumen semanal ahora</span>
+                  </>
+                )}
+              </button>
+              <WeeklyEmailFeedback
+                weeklyEmail={weeklyEmail}
+                onDismiss={onDismissWeeklyEmailMessage}
+                showOpenSettings={false}
+              />
+            </div>
+
             <p className="mt-3 rounded-2xl bg-white/[0.05] px-3.5 py-2.5 text-xs leading-relaxed text-muted">
-              Activa el permiso <strong className="font-semibold text-fg">Actions: Read and write</strong> en tu token de GitHub para habilitar el botón <strong className="font-semibold text-fg">«Sincronizar Fitbit»</strong> desde la pestaña Salud.
+              Activa el permiso <strong className="font-semibold text-fg">Actions: Read and write</strong> en tu token de GitHub para habilitar <strong className="font-semibold text-fg">«Sincronizar Fitbit»</strong> y el <strong className="font-semibold text-fg">resumen semanal por correo</strong>.
             </p>
           </Card>
         </div>
