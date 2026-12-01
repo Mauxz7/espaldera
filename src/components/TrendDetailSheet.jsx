@@ -7,6 +7,8 @@ import { StatusDot } from "./ui.jsx";
 import { SheetDialog } from "./SheetDialog.jsx";
 import { RangeMiniBar, trendPill, deltaClass } from "./TrendSparkline.jsx";
 import { formatDayLabel } from "./HealthRings.jsx";
+import { MetricGuideBox } from "./MetricGuideBox.jsx";
+import { getTrendMetricGuide } from "../data/healthMetricsInfo.js";
 
 const TOOLTIP_STYLE = {
   contentStyle: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 12, color: "var(--fg)", fontSize: 12 },
@@ -121,6 +123,8 @@ export function TrendDetailSheet({
           </div>
           <p className="mt-2 font-mono text-[11px] text-muted">{rangeText}</p>
         </section>
+
+        <MetricGuideBox guide={getTrendMetricGuide(metric.id)} />
 
         {/* Sparkline con banda normal */}
         <section className="rounded-2xl bg-white/[0.05] p-4">

@@ -5,6 +5,8 @@ import { dkey, fromKey, addDays, fmtShort, DAYS } from "../lib/dates.js";
 import { SheetDialog } from "./SheetDialog.jsx";
 import { StatusDot, btnCls } from "./ui.jsx";
 import { BodyMap, TONE_RGB } from "./BodyMap.jsx";
+import { MetricGuideBox } from "./MetricGuideBox.jsx";
+import { HEALTH_METRIC_GUIDES } from "../data/healthMetricsInfo.js";
 
 const TABS = [
   { id: "fresh", label: "Frescura" },
@@ -115,6 +117,8 @@ export function MuscleGroupsSheet({ setLog, log, workouts, customExercises = [],
         </div>
 
         <BodyMap colorFor={colorFor} onPick={(g) => setPicked((p) => (p === g ? null : g))} className="px-2" />
+
+        <MetricGuideBox guide={HEALTH_METRIC_GUIDES.muscleGroups} />
 
         {/* Filtros por estado (solo Frescura) */}
         {tab === "fresh" && (

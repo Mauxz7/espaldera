@@ -4,6 +4,8 @@ import { X, ChevronLeft, ChevronRight, AlertTriangle, Moon, HeartPulse, Flame, A
 import { dkey, fromKey, addDays, fmtShort, fmtSleep } from "../lib/dates.js";
 import { Chip, StatusDot } from "./ui.jsx";
 import { formatDayLabel, recoveryTone } from "./HealthRings.jsx";
+import { MetricGuideBox } from "./MetricGuideBox.jsx";
+import { HEALTH_METRIC_GUIDES, BIOMARKER_INLINE_HINTS } from "../data/healthMetricsInfo.js";
 
 const TOOLTIP_STYLE = {
   contentStyle: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 12, color: "var(--fg)", fontSize: 12 },
@@ -113,6 +115,8 @@ function SleepSheetBody({ day, series14 }) {
         </div>
       </div>
 
+      <MetricGuideBox guide={HEALTH_METRIC_GUIDES.sleep} />
+
       {/* Desglose de Sleep Need */}
       <section className="rounded-2xl bg-white/[0.05] p-4">
         <div className="mb-2 flex items-baseline justify-between gap-2">
@@ -185,25 +189,33 @@ function SleepSheetBody({ day, series14 }) {
             Sin desglose de fases para esta noche. Cuando Fitbit reporte sueño con fases, verás aquí Profundo, REM, Ligero y Despierto.
           </p>
         )}
+        <p className="mt-2.5 text-[11px] leading-relaxed text-muted">
+          {HEALTH_METRIC_GUIDES.sleepStages.what}
+        </p>
       </section>
 
       {/* Eficiencia, Interrupciones y HR Dip */}
-      <div className="grid grid-cols-3 gap-2">
-        <div className="min-w-0 rounded-2xl bg-white/[0.05] p-3">
-          <div className="text-xs font-medium text-muted">Eficiencia</div>
-          <div className="mt-1 font-mono text-lg font-bold tabular-nums text-fg">{effText}</div>
-          <div className="text-[11px] text-muted">Meta ≥ 92%</div>
+      <div className="space-y-2">
+        <div className="grid grid-cols-3 gap-2">
+          <div className="min-w-0 rounded-2xl bg-white/[0.05] p-3">
+            <div className="text-xs font-medium text-muted">Eficiencia</div>
+            <div className="mt-1 font-mono text-lg font-bold tabular-nums text-fg">{effText}</div>
+            <div className="text-[11px] text-muted">Meta ≥ 92%</div>
+          </div>
+          <div className="min-w-0 rounded-2xl bg-white/[0.05] p-3">
+            <div className="text-xs font-medium text-muted">Interrup.</div>
+            <div className="mt-1 font-mono text-lg font-bold tabular-nums text-fg">{contText}</div>
+            <div className="truncate text-[11px] text-muted">{contSub}</div>
+          </div>
+          <div className="min-w-0 rounded-2xl bg-white/[0.05] p-3">
+            <div className="text-xs font-medium text-muted">HR Dip</div>
+            <div className="mt-1 font-mono text-lg font-bold tabular-nums text-fg">{dipText}</div>
+            <div className="text-[11px] text-muted">Ópt. 10–15%</div>
+          </div>
         </div>
-        <div className="min-w-0 rounded-2xl bg-white/[0.05] p-3">
-          <div className="text-xs font-medium text-muted">Interrup.</div>
-          <div className="mt-1 font-mono text-lg font-bold tabular-nums text-fg">{contText}</div>
-          <div className="truncate text-[11px] text-muted">{contSub}</div>
-        </div>
-        <div className="min-w-0 rounded-2xl bg-white/[0.05] p-3">
-          <div className="text-xs font-medium text-muted">HR Dip</div>
-          <div className="mt-1 font-mono text-lg font-bold tabular-nums text-fg">{dipText}</div>
-          <div className="text-[11px] text-muted">Ópt. 10–15%</div>
-        </div>
+        <p className="px-1 text-[11px] leading-relaxed text-muted">
+          {HEALTH_METRIC_GUIDES.sleepQuality.what} {HEALTH_METRIC_GUIDES.sleepQuality.why}
+        </p>
       </div>
 
       {/* Gráfica 14 noches */}
@@ -332,6 +344,8 @@ function RecoverySheetBody({ day, series14 }) {
         </div>
       </div>
 
+      <MetricGuideBox guide={HEALTH_METRIC_GUIDES.recovery} />
+
       {/* Aviso alertReasons */}
       {rec.alert === "biometrics_off" && Array.isArray(rec.alertReasons) && rec.alertReasons.length > 0 && (
         <div role="alert" className="rounded-2xl border border-warn/35 bg-warn/10 p-3.5 text-xs">
@@ -355,18 +369,22 @@ function RecoverySheetBody({ day, series14 }) {
           {rows.map((row) => {
             const pill = pillForBiomarker(row.status, row.higherIsBetter);
             const refTag = row.meta && row.meta.status === "calibrating" ? "Ref. " : "";
+            const hint = BIOMARKER_INLINE_HINTS[row.id];
             return (
-              <li key={row.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
-                <div className="min-w-0">
-                  <div className="font-medium text-fg">{row.label}</div>
-                  <div className="font-mono text-[11px] text-muted tabular-nums">
-                    {refTag}{row.range}
+              <li key={row.id} className="space-y-1 py-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-medium text-fg">{row.label}</div>
+                    <div className="font-mono text-[11px] text-muted tabular-nums">
+                      {refTag}{row.range}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    <span className="font-mono text-sm font-bold tabular-nums text-fg">{row.value}</span>
+                    <StatusDot tone={pill.tone === "plain" ? "muted" : pill.tone}>{pill.text}</StatusDot>
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-2.5">
-                  <span className="font-mono text-sm font-bold tabular-nums text-fg">{row.value}</span>
-                  <StatusDot tone={pill.tone === "plain" ? "muted" : pill.tone}>{pill.text}</StatusDot>
-                </div>
+                {hint && <p className="text-[11px] leading-snug text-muted/90">{hint}</p>}
               </li>
             );
           })}
@@ -448,6 +466,8 @@ function StrainSheetBody({ day, series14 }) {
         <p className="mt-2 text-xs text-muted">{statusMsg}</p>
       </section>
 
+      <MetricGuideBox guide={HEALTH_METRIC_GUIDES.strain} />
+
       {/* Desglose Cardio + Muscular + Pasivo */}
       <div className="space-y-2">
         <div className="grid grid-cols-3 gap-2">
@@ -472,6 +492,9 @@ function StrainSheetBody({ day, series14 }) {
             Anti-doble conteo aplicado: tu carga muscular de Shift ({strain.rawMuscularLoad} u) se pondera al 65% ({strain.muscularLoad} u) porque Fitbit ya registró un entreno de fuerza hoy.
           </p>
         )}
+        <p className="px-1 text-[11px] leading-relaxed text-muted">
+          {HEALTH_METRIC_GUIDES.strainBreakdown.what}
+        </p>
       </div>
 
       {/* Zonas de FC */}

@@ -9,12 +9,12 @@ import { DEFAULT_IDENTITIES } from "../data/identities.js";
 import { DEFAULT_DOPAMINE_DEFS } from "../data/dopamine.js";
 import {
   currentWeekMonday,
-  availableReviewWeeks,
   buildWeekReview,
   addWin,
   removeWin,
   saveReview,
 } from "../lib/review.js";
+import { discoverReportWeeks } from "../lib/weeklyReport.js";
 import { Card, SectionTitle, btnCls } from "../components/ui.jsx";
 import { WeeklyEmailFeedback } from "../components/WeeklyEmailFeedback.jsx";
 
@@ -45,7 +45,22 @@ export function ReviewView({
   const [weekPlan] = usePersisted("weekPlan", {});
 
   const currentMk = currentWeekMonday();
-  const weeks = useMemo(() => availableReviewWeeks(reviews, currentMk), [reviews, currentMk]);
+  const weeks = useMemo(
+    () =>
+      discoverReportWeeks({
+        currentMondayKey: currentMk,
+        reviews,
+        log,
+        setLog,
+        workouts,
+        habits,
+        sleep,
+        dopamine,
+        wins,
+        weekPlan,
+      }),
+    [currentMk, reviews, log, setLog, workouts, habits, sleep, dopamine, wins, weekPlan],
+  );
   const [weekKey, setWeekKey] = useState(currentMk);
   const activeKey = weeks.includes(weekKey) ? weekKey : currentMk;
   const weekIdx = weeks.indexOf(activeKey);
