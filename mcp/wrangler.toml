@@ -1,0 +1,16 @@
+name = "shift-mcp"
+main = "worker.mjs"
+compatibility_date = "2025-01-01"
+
+[vars]
+ESPALDERA_REPO = "Mauxz7/espaldera-data"
+
+# Secretos obligatorios a cargar con `npx wrangler secret put <NOMBRE>`:
+# - GITHUB_TOKEN       Fine-grained PAT de solo lectura (Contents: Read-only en Mauxz7/espaldera-data)
+# - MCP_CLIENT_ID      Client ID que usarás en Gemini -> Connectors -> + Custom -> Cloud MCP
+# - MCP_CLIENT_SECRET  Client Secret que usarás en Gemini -> Connectors -> + Custom -> Cloud MCP
+# - MCP_PASSCODE       Clave personal para aprobar el acceso en la pantalla /authorize
+#
+# Secreto opcional:
+# - MCP_SIGNING_SECRET Clave HMAC dedicada para firmar códigos y tokens OAuth
+#                      (si se omite, se deriva con SHA-256 desde MCP_PASSCODE y MCP_CLIENT_SECRET)

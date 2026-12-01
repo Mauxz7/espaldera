@@ -1,0 +1,12 @@
+{
+  "name": "espaldera-shift-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Servidor MCP de solo lectura para Shift (Cloudflare Workers + stdio local), sin dependencias de runtime.",
+  "scripts": {
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy",
+    "start:local": "node server.mjs"
+  }
+}
