@@ -1,8 +1,20 @@
-import { Flame, AlarmClock } from "lucide-react";
+import { useState } from "react";
+import { Flame, AlarmClock, History, CheckCheck, Undo2, ArrowRight, Check } from "lucide-react";
 import { dkey, fromKey, addDays, DAYS, DAYS_LONG, clockAm, fmtShort } from "../lib/dates.js";
 import { getActiveRoutine } from "../lib/routines.js";
 import { DEFAULT_HABIT_DEFS, reqDone, isHabitDoneOrMini, getHabitIcon } from "../data/habits.js";
 import { computeAllHabitStats } from "../lib/habitStats.js";
+import {
+  getYesterdayKey,
+  isYesterdayInPreviousWeek,
+  formatHabitDayShort,
+  formatHabitDayMonthShort,
+  cloneDayHabits,
+  markAllHabitsForDate,
+  restoreHabitsDay,
+  getDayHabitSummary,
+  computeCompleteDaysStreak,
+} from "../lib/habits.js";
 import { Chip, Card, SectionTitle } from "../components/ui.jsx";
 import { HabitsMini } from "../components/Habits.jsx";
 import { DopamineCard } from "../components/DopamineCard.jsx";
@@ -50,40 +62,211 @@ export const PROTEIN_RULES = [
 ];
 
 export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, routineVariants }) {
+  const [selectedDay, setSelectedDay] = useState("today");
+  const [undoSnapshot, setUndoSnapshot] = useState(null);
+
   const defs = habitDefs || DEFAULT_HABIT_DEFS;
   const reqDefs = defs.filter((d) => !d.archived && (!d.group || d.group === "req"));
   const optDefs = defs.filter((d) => !d.archived && d.group === "opt");
-  const habitStats = computeAllHabitStats([...reqDefs, ...optDefs], habits);
-  const last7 = Array.from({ length: 7 }, (_, i) => dkey(addDays(new Date(), i - 6)));
-  let streak = 0;
-  for (let i = 6; i >= 0; i--) {
-    const h = habits[last7[i]] || {};
-    const all = reqDefs.length > 0 && reqDone(h, reqDefs) === reqDefs.length;
-    if (all) streak++;
-    else if (i !== 6) break;
-  }
+
+  const todayKey = dkey();
+  const todayDate = fromKey(todayKey);
+  const yesterdayKey = getYesterdayKey(todayKey);
+  const isYesterday = selectedDay === "yesterday";
+  const activeDateKey = isYesterday ? yesterdayKey : todayKey;
+
+  const todayShort = formatHabitDayShort(todayKey);
+  const yesterdayShort = formatHabitDayShort(yesterdayKey);
+  const yesterdayBannerDate = formatHabitDayMonthShort(yesterdayKey);
+  const yesterdayInPrevWeek = isYesterdayInPreviousWeek(todayKey);
+
+  const yesterdaySummary = getDayHabitSummary(habits, yesterdayKey, defs);
+  const habitStats = computeAllHabitStats([...reqDefs, ...optDefs], habits, todayKey);
+  const last7 = Array.from({ length: 7 }, (_, i) => dkey(addDays(todayDate, i - 6)));
+  const streak = computeCompleteDaysStreak(habits, defs, todayKey);
+  const canUndoBulk = Boolean(isYesterday && undoSnapshot && undoSnapshot.dateKey === yesterdayKey);
+
+  const selectToday = () => {
+    setSelectedDay("today");
+    setUndoSnapshot(null);
+  };
+
+  const selectYesterday = () => {
+    setSelectedDay("yesterday");
+  };
+
+  const clearUndo = () => {
+    setUndoSnapshot(null);
+  };
+
+  const handleMarkAllYesterday = () => {
+    const prevDay = cloneDayHabits(habits && habits[yesterdayKey]);
+    setUndoSnapshot({ dateKey: yesterdayKey, prevDay });
+    setHabits((all) => markAllHabitsForDate(all, yesterdayKey, defs));
+  };
+
+  const handleUndoMarkAll = () => {
+    if (!undoSnapshot || undoSnapshot.dateKey !== yesterdayKey) return;
+    const { prevDay } = undoSnapshot;
+    setHabits((all) => restoreHabitsDay(all, yesterdayKey, prevDay));
+    setUndoSnapshot(null);
+  };
+
   return (
     <div className="space-y-5">
-      <div className="px-1">
-        <div className="text-[13px] font-medium text-muted">Nutrición rápida y hábitos</div>
-        <h1 className="text-[34px] font-bold leading-tight tracking-tight">Fricción cero</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="px-1">
+          <div className="text-[13px] font-medium text-muted">Nutrición rápida y hábitos</div>
+          <h1 className="text-[34px] font-bold leading-tight tracking-tight">Fricción cero</h1>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Seleccionar día para registrar hábitos"
+          className="grid w-full grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-1.5 sm:w-auto sm:min-w-[320px]"
+        >
+          <button
+            type="button"
+            onClick={selectToday}
+            aria-pressed={!isYesterday}
+            className={`flex min-h-[48px] min-w-0 flex-col items-center justify-center rounded-xl px-2.5 py-1.5 text-center transition active:scale-[0.98] ${
+              !isYesterday
+                ? "bg-white/[0.12] text-fg shadow-[inset_0_1px_0_rgb(255_255_255/.12)] ring-1 ring-inset ring-white/[0.15]"
+                : "text-muted hover:bg-white/[0.06] hover:text-fg"
+            }`}
+          >
+            <span className="text-[13px] font-semibold leading-tight">Hoy</span>
+            <span className={`mt-0.5 text-[11px] leading-tight ${!isYesterday ? "text-muted" : "text-faint"}`}>
+              {todayShort}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={selectYesterday}
+            aria-pressed={isYesterday}
+            className={`flex min-h-[48px] min-w-0 flex-col items-center justify-center rounded-xl px-2.5 py-1.5 text-center transition active:scale-[0.98] ${
+              isYesterday
+                ? "bg-accent/18 text-accent ring-1 ring-inset ring-accent/55"
+                : "text-muted hover:bg-white/[0.06] hover:text-fg"
+            }`}
+          >
+            <span className="flex max-w-full items-center justify-center gap-1.5">
+              <span className="truncate text-[13px] font-semibold leading-tight">Ayer · {yesterdayShort}</span>
+              {yesterdaySummary.pendingTotal > 0 ? (
+                <span
+                  title={`${yesterdaySummary.doneTotal} de ${yesterdaySummary.total} hábitos marcados ayer`}
+                  className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums ${
+                    yesterdaySummary.reqPending > 0
+                      ? "bg-warn/20 text-warn"
+                      : "bg-white/[0.1] text-muted"
+                  }`}
+                >
+                  {yesterdaySummary.doneTotal}/{yesterdaySummary.total}
+                </span>
+              ) : yesterdaySummary.total > 0 ? (
+                <span
+                  aria-label="Ayer completo"
+                  title="Todos los hábitos de ayer marcados"
+                  className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-good/20 text-good"
+                >
+                  <Check size={10} strokeWidth={3} aria-hidden="true" />
+                </span>
+              ) : null}
+            </span>
+            <span className={`mt-0.5 text-[11px] leading-tight ${isYesterday ? "text-accent/80" : "text-faint"}`}>
+              {yesterdaySummary.pendingTotal > 0 ? "Corregir o completar" : "Día completo"}
+            </span>
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0">
-          <SectionTitle aside={<Chip tone={streak ? "good" : "plain"}><Flame size={11} />{streak} {streak === 1 ? "día" : "días"} completos</Chip>}>Checklist de hoy</SectionTitle>
-          <Card className="min-w-0">
-            <HabitsMini habits={habits} setHabits={setHabits} habitDefs={defs} />
+          <SectionTitle aside={<Chip tone={streak ? "good" : "plain"}><Flame size={11} />{streak} {streak === 1 ? "día completo" : "días completos"}</Chip>}>
+            {isYesterday ? "Checklist de ayer" : "Checklist de hoy"}
+          </SectionTitle>
+          <Card className={`min-w-0 ${isYesterday ? "border-accent/35" : ""}`} glow={isYesterday ? "accent" : null}>
+            {isYesterday && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mb-4 rounded-2xl border border-accent/30 bg-accent/12 p-3.5"
+              >
+                <div className="flex items-start gap-2.5">
+                  <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-accent/20 text-accent" aria-hidden="true">
+                    <History size={15} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold leading-snug text-fg">
+                      Registrando ayer · {yesterdayBannerDate}
+                    </div>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                      {yesterdayInPrevWeek
+                        ? "Actualiza tus rachas hacia hoy y cuenta en la semana anterior (domingo)."
+                        : "Actualiza tus rachas y tu conteo semanal al instante."}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {yesterdaySummary.pendingTotal > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleMarkAllYesterday}
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-accentInk transition hover:brightness-105 active:scale-[0.98]"
+                    >
+                      <CheckCheck size={15} aria-hidden="true" />
+                      Marcar todos de ayer
+                    </button>
+                  )}
+                  {canUndoBulk && (
+                    <button
+                      type="button"
+                      onClick={handleUndoMarkAll}
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-warn/18 px-3.5 py-2 text-xs font-semibold text-warn ring-1 ring-inset ring-warn/35 transition hover:bg-warn/25 active:scale-[0.98]"
+                    >
+                      <Undo2 size={14} aria-hidden="true" />
+                      Deshacer
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={selectToday}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-white/[0.09] px-3.5 py-2 text-xs font-semibold text-fg transition hover:bg-white/[0.15] active:scale-[0.98]"
+                  >
+                    Volver a hoy
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <HabitsMini
+              habits={habits}
+              setHabits={setHabits}
+              habitDefs={defs}
+              dateKey={activeDateKey}
+              onMutate={clearUndo}
+            />
             <div className="mt-4 grid grid-cols-7 gap-1 border-t border-line pt-4">
               {last7.map((k) => {
                 const h = habits[k] || {};
                 const n = reqDone(h, reqDefs);
                 const totalReq = reqDefs.length || 1;
                 const allDone = reqDefs.length > 0 && n === reqDefs.length;
-                return (
-                  <div key={k} className="text-center">
-                    <div className="text-[10px] font-medium text-muted">{DAYS[(fromKey(k).getDay() + 6) % 7]}</div>
-                    <div className="mx-auto mt-1 flex h-10 w-6 flex-col-reverse overflow-hidden rounded-md bg-white/[0.07]">
+                const isSelected = k === activeDateKey;
+                const isSelectable = k === todayKey || k === yesterdayKey;
+                const dayLabel = DAYS[(fromKey(k).getDay() + 6) % 7];
+                const inner = (
+                  <>
+                    <div className={`text-[10px] font-medium ${isSelected ? "font-semibold text-accent" : "text-muted"}`}>
+                      {dayLabel}
+                    </div>
+                    <div
+                      className={`mx-auto mt-1 flex h-10 w-6 flex-col-reverse overflow-hidden rounded-md bg-white/[0.07] ${
+                        isSelected ? "ring-1 ring-accent/70 ring-offset-1 ring-offset-surface" : ""
+                      }`}
+                    >
                       <div className={allDone ? "bg-good" : "bg-accent"} style={{ height: `${(n / totalReq) * 100}%` }} />
                     </div>
                     <div className="mt-1 flex justify-center gap-0.5">
@@ -91,6 +274,25 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
                         <span key={x.id} className={`h-1.5 w-1.5 rounded-full ${isHabitDoneOrMini(x, h) ? "bg-cool" : "bg-white/[0.1]"}`} />
                       ))}
                     </div>
+                  </>
+                );
+                if (isSelectable) {
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={k === yesterdayKey ? selectYesterday : selectToday}
+                      aria-pressed={isSelected}
+                      aria-label={k === yesterdayKey ? `Ver hábitos de ayer (${yesterdayShort})` : `Ver hábitos de hoy (${todayShort})`}
+                      className="rounded-lg py-0.5 text-center transition hover:bg-white/[0.05]"
+                    >
+                      {inner}
+                    </button>
+                  );
+                }
+                return (
+                  <div key={k} className="py-0.5 text-center">
+                    {inner}
                   </div>
                 );
               })}

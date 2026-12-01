@@ -1,7 +1,8 @@
 import { Check, Star, Plus, Minus, Bell } from "lucide-react";
-import { dkey, pruneDays } from "../lib/dates.js";
+import { dkey } from "../lib/dates.js";
 import { DEFAULT_HABIT_DEFS, isHabitDone, reqDone, optDone, getHabitIcon } from "../data/habits.js";
 import { isMissedYesterday } from "../lib/habitStats.js";
+import { toggleHabitForDate, toggleHabitMiniForDate, adjustHabitCountForDate } from "../lib/habits.js";
 
 export function HabitItem({ hb, bonus, code, value, on, miniOn, missedYesterday, onToggle, onToggleMini, onAdjust }) {
   const Icon = getHabitIcon(hb);
@@ -122,60 +123,28 @@ export function HabitItem({ hb, bonus, code, value, on, miniOn, missedYesterday,
   );
 }
 
-export function HabitsMini({ habits, setHabits, habitDefs }) {
-  const today = dkey();
-  const h = habits[today] || {};
+export function HabitsMini({ habits, setHabits, habitDefs, dateKey = null, onMutate = null }) {
+  const todayKey = dkey();
+  const targetKey = dateKey || todayKey;
+  const isToday = targetKey === todayKey;
+  const h = (habits && habits[targetKey]) || {};
   const defs = habitDefs || DEFAULT_HABIT_DEFS;
   const reqDefs = defs.filter((d) => !d.archived && (!d.group || d.group === "req"));
   const optDefs = defs.filter((d) => !d.archived && d.group === "opt");
 
-  const updateDay = (updater) => setHabits((all) => {
-    const curDay = { ...(all[today] || {}) };
-    const nextDay = updater(curDay);
-    return pruneDays({ ...all, [today]: nextDay }, 60);
-  });
-
-  const clearMini = (day, id) => {
-    if (!day._mini || !(id in day._mini)) return day;
-    const nextMini = { ...day._mini };
-    delete nextMini[id];
-    const nextDay = { ...day };
-    if (Object.keys(nextMini).length > 0) nextDay._mini = nextMini;
-    else delete nextDay._mini;
-    return nextDay;
-  };
-
   const toggle = (hb) => {
-    const cur = h[hb.id];
-    const nextDone = !isHabitDone(hb, cur);
-    updateDay((day) => {
-      const val = hb.kind === "count" ? (nextDone ? (hb.target || 1) : 0) : nextDone;
-      const base = nextDone ? clearMini(day, hb.id) : day;
-      return { ...base, [hb.id]: val };
-    });
+    setHabits((all) => toggleHabitForDate(all, targetKey, hb));
+    if (onMutate) onMutate();
   };
 
   const toggleMini = (hb) => {
-    const isMini = Boolean(h._mini && h._mini[hb.id]);
-    updateDay((day) => {
-      if (isMini) return clearMini(day, hb.id);
-      return {
-        ...day,
-        [hb.id]: hb.kind === "count" ? 0 : false,
-        _mini: { ...(day._mini || {}), [hb.id]: true },
-      };
-    });
+    setHabits((all) => toggleHabitMiniForDate(all, targetKey, hb));
+    if (onMutate) onMutate();
   };
 
   const adjust = (hb, delta) => {
-    const cur = h[hb.id];
-    const target = hb.target != null ? Number(hb.target) : 1;
-    const count = cur === true ? target : (typeof cur === "number" ? cur : 0);
-    const nextVal = Math.max(0, count + delta);
-    updateDay((day) => {
-      const base = nextVal >= target ? clearMini(day, hb.id) : day;
-      return { ...base, [hb.id]: nextVal };
-    });
+    setHabits((all) => adjustHabitCountForDate(all, targetKey, hb, delta));
+    if (onMutate) onMutate();
   };
 
   const r = reqDone(h, reqDefs);
@@ -186,7 +155,7 @@ export function HabitsMini({ habits, setHabits, habitDefs }) {
     const val = h[hb.id];
     const full = isHabitDone(hb, val);
     const miniOn = !full && Boolean(h._mini && h._mini[hb.id]);
-    const missedYesterday = !bonus && isMissedYesterday(hb, habits, today);
+    const missedYesterday = isToday && !bonus && isMissedYesterday(hb, habits, todayKey);
     return (
       <HabitItem
         key={hb.id}
