@@ -13,6 +13,7 @@ import { HealthMonitor } from "../components/HealthMonitor.jsx";
 import { FitnessSection } from "../components/FitnessSection.jsx";
 import { BiomarkersSection } from "../components/BiomarkersSection.jsx";
 import { HealthSheets } from "../components/HealthSheets.jsx";
+import { ShiftWeeklyReport } from "../components/ShiftWeeklyReport.jsx";
 
 const KIND_ICON = {
   run: Flame,
@@ -321,6 +322,11 @@ export function DashboardView({
   onDismissFitbitMessage = null,
   hasSyncConfig = false,
   onOpenSettings = null,
+  habits = {},
+  habitDefs = null,
+  wins = [],
+  reviews = {},
+  onOpenReview = null,
 }) {
   const [subTab, setSubTab] = useState("daily"); // "daily" | "weekly"
   const [activeSheet, setActiveSheet] = useState(null); // null | "recovery" | "sleep" | "strain"
@@ -411,11 +417,6 @@ export function DashboardView({
           <div className="text-[13px] font-medium text-muted">Salud · seguimiento diario y semanal</div>
           <h1 className="text-[34px] font-bold leading-tight tracking-tight">Salud</h1>
         </div>
-        {subTab === "weekly" && cur && (
-          <button onClick={() => { setEditing(null); setShowImport(true); }} className={btnCls("primary")}>
-            <ClipboardPaste size={16} />Importar correo nuevo
-          </button>
-        )}
       </div>
 
       {/* Sub-pestañas: Resumen diario (por defecto) / Reportes semanales */}
@@ -511,149 +512,185 @@ export function DashboardView({
 
       <div role="tabpanel" aria-labelledby="health-tab-weekly" hidden={subTab !== "weekly"}>
         {subTab === "weekly" && (
-          !cur ? (
-            <div className="space-y-5">
-              <Card className="p-6 text-center">
-                <p className="text-sm text-muted">No hay semanas en el historial.</p>
-                <button onClick={() => setShowImport(true)} className={btnCls("primary", "mt-3")}><ClipboardPaste size={16} />Importar correo</button>
-              </Card>
-              <WorkoutsSection workouts={workouts} log={log} setLog={setLog} bevelHistory={bevelHistory} />
-            </div>
-          ) : (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
-                <div className="text-sm text-muted">
-                  Google Health · {weeks.length} {weeks.length === 1 ? "semana" : "semanas"} · Semana {fmtRange(cur)} <span className="text-muted/70">(sáb – vie)</span>
-                </div>
-              </div>
+          <div className="space-y-6">
+            <ShiftWeeklyReport
+              log={log}
+              setLog={setLog}
+              workouts={workouts}
+              habits={habits}
+              habitDefs={habitDefs}
+              sleep={sleep}
+              vitals={vitals}
+              wins={wins}
+              reviews={reviews}
+              onOpenReview={onOpenReview}
+            />
 
-              <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
-                {weeks.map((w, i) => (
-                  <button key={w.weekStart} onClick={() => setSel(i)} aria-pressed={i === selIdx} className={`shrink-0 rounded-xl px-3 py-1.5 font-mono text-xs font-semibold transition ${i === selIdx ? "bg-accent/15 text-accent ring-1 ring-inset ring-accent/40" : "bg-white/[0.06] text-muted hover:bg-white/[0.1]"}`}>{fmtShort(w.weekStart)}</button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6">
-                <Kpi label="Días entrenados" icon={Dumbbell} value={`${sessionsThisWeek}/4`} sub={<span className="inline-flex items-center gap-1"><Flame size={12} className="text-accent" />Racha: {streak} {streak === 1 ? "sesión" : "sesiones"}</span>} />
-                <Kpi label="Mejor día" icon={Trophy} value={cur.bestDay != null ? DAYS[cur.bestDay] : "—"} badge={cur.bestSteps ? fmtInt(cur.bestSteps) : null} sub={cur.bestSteps ? "pasos ese día" : "Sin dato"} />
-                <Kpi label="Pasos / día" icon={Footprints} value={fmtInt(cur.avgSteps)} sub={`${fmtInt(cur.totalSteps)} en la semana`} delta={prev ? pct(cur.avgSteps, prev.avgSteps) : null} />
-                <Kpi label="Zona activa" icon={Activity} value={fmtInt(cur.azmTotal)} sub="minutos" delta={prev ? pct(cur.azmTotal, prev.azmTotal) : null} />
-                <Kpi label="Sueño reparador" icon={Moon} value={cur.sleepAvgMin ? `${Math.floor(cur.sleepAvgMin / 60)}:${pad(cur.sleepAvgMin % 60)}` : "—"} sub="promedio por noche" delta={prev ? pct(cur.sleepAvgMin, prev.sleepAvgMin) : null} />
-                <Kpi label="FC en reposo" icon={Zap} value={cur.restingHr ? `${cur.restingHr}` : "—"} sub="lpm (más bajo es mejor)" delta={prev ? pct(cur.restingHr, prev.restingHr) : null} invert />
-              </div>
-
-              <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            {/* Historial importado de correos de Google Health (sáb–vie) */}
+            <details className="card group p-4 md:p-5">
+              <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <SectionTitle aside={`Prom. ${fmtInt(avgAll)} pasos/día`}>Pasos y zona activa por semana</SectionTitle>
-                  <Card className="min-w-0">
-                    <div className="h-64">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <ComposedChart data={trend} margin={{ top: 8, right: 0, left: -14, bottom: 0 }}>
-                          <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
-                          <XAxis dataKey="week" tick={axisTick} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={8} />
-                          <YAxis yAxisId="l" tick={axisTick} axisLine={false} tickLine={false} tickFormatter={kTick} />
-                          <YAxis yAxisId="r" orientation="right" tick={axisTick} axisLine={false} tickLine={false} width={34} />
-                          <Tooltip {...chartTooltip} formatter={(v, n) => [fmtInt(v), n]} />
-                          <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
-                          <Bar isAnimationActive={false} yAxisId="l" dataKey="pasos" name="Pasos/día" fill="var(--accent)" radius={[4, 4, 0, 0]} onClick={(_, i) => setSel(offset + i)} cursor="pointer">
-                            {trend.map((_, i) => <Cell key={i} fill={offset + i === selIdx ? "var(--accent)" : "var(--accent-dim)"} />)}
-                          </Bar>
-                          <Line isAnimationActive={false} yAxisId="r" type="monotone" dataKey="azm" name="Min. zona activa" stroke="var(--good)" strokeWidth={2} dot={{ r: 2.5, fill: "var(--good)" }} />
-                        </ComposedChart>
-                      </ResponsiveContainer>
+                  <div className="text-base font-bold tracking-tight text-fg">
+                    Historial de correos de Google Health
+                  </div>
+                  <div className="text-xs text-muted">
+                    {weeks.length > 0
+                      ? `${weeks.length} ${weeks.length === 1 ? "semana importada" : "semanas importadas"} (sáb – vie) · toca para ver gráficas e historial`
+                      : "Importa correos semanales de Google Health para conservar pasos y métricas históricas."}
+                  </div>
+                </div>
+                <Chip tone="plain">
+                  {weeks.length > 0 ? `${weeks.length} sem` : "Importar"}
+                </Chip>
+              </summary>
+
+              <div className="mt-4 border-t border-line pt-4">
+                {!cur ? (
+                  <div className="space-y-4 text-center">
+                    <p className="text-sm text-muted">No hay correos semanales de Google Health importados.</p>
+                    <button onClick={() => setShowImport(true)} className={btnCls("primary")}><ClipboardPaste size={16} />Importar correo</button>
+                  </div>
+                ) : (
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-sm text-muted">
+                        Google Health · {weeks.length} {weeks.length === 1 ? "semana" : "semanas"} · Semana {fmtRange(cur)} <span className="text-muted/70">(sáb – vie)</span>
+                      </div>
+                      <button onClick={() => { setEditing(null); setShowImport(true); }} className={btnCls("ghost", "min-h-[40px] px-3.5 text-xs")}>
+                        <ClipboardPaste size={14} />Importar correo nuevo
+                      </button>
                     </div>
-                    <p className="mt-2 text-xs text-muted">Toca una barra para ver esa semana. La barra resaltada es la semana seleccionada.</p>
-                  </Card>
-                </div>
 
-                <div className="min-w-0">
-                  <SectionTitle aside={<span className="flex items-center gap-2 text-xs"><span className="h-2 w-3 rounded-full bg-accent" />actual<span className="h-1.5 w-3 rounded-full bg-cool/60" />anterior</span>}>Vs. semana anterior</SectionTitle>
-                  <Card className="min-w-0">
-                    {prev ? <CompareRows cur={cur} prev={prev} /> : <p className="text-sm text-muted">Es la primera semana del historial.</p>}
-                  </Card>
-                </div>
-              </div>
-
-              <div className="grid gap-5 lg:grid-cols-2">
-                <div className="min-w-0">
-                  <SectionTitle aside={!daily ? `Suele ser ${DAYS_LONG[topDay].toLowerCase()}` : null}>{daily ? "Pasos por día" : "Tu mejor día de la semana"}</SectionTitle>
-                  <Card className="min-w-0">
-                    <div className="h-56">
-                      <ResponsiveContainer width="100%" height="100%">
-                        {daily ? (
-                          <BarChart data={daily} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
-                            <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
-                            <XAxis dataKey="day" tick={axisTick} axisLine={false} tickLine={false} />
-                            <YAxis tick={axisTick} axisLine={false} tickLine={false} tickFormatter={kTick} />
-                            <Tooltip {...chartTooltip} formatter={(v) => [fmtInt(v), "Pasos"]} />
-                            <Bar isAnimationActive={false} dataKey="pasos" fill="var(--accent)" radius={[4, 4, 0, 0]}>
-                              {daily.map((d, i) => <Cell key={i} fill={d.pasos === Math.max(...cur.steps) ? "var(--accent)" : "var(--accent-dim)"} />)}
-                            </Bar>
-                          </BarChart>
-                        ) : (
-                          <BarChart data={bestFreq} margin={{ top: 8, right: 4, left: -24, bottom: 0 }}>
-                            <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
-                            <XAxis dataKey="day" tick={axisTick} axisLine={false} tickLine={false} />
-                            <YAxis tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} />
-                            <Tooltip {...chartTooltip} formatter={(v) => [`${v} ${v === 1 ? "semana" : "semanas"}`, "Mejor día"]} />
-                            <Bar isAnimationActive={false} dataKey="veces" fill="var(--accent)" radius={[4, 4, 0, 0]}>
-                              {bestFreq.map((_, i) => <Cell key={i} fill={i === topDay ? "var(--accent)" : i === cur.bestDay ? "var(--cool)" : "var(--accent-dim)"} />)}
-                            </Bar>
-                          </BarChart>
-                        )}
-                      </ResponsiveContainer>
+                    <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
+                      {weeks.map((w, i) => (
+                        <button key={w.weekStart} onClick={() => setSel(i)} aria-pressed={i === selIdx} className={`shrink-0 rounded-xl px-3 py-1.5 font-mono text-xs font-semibold transition ${i === selIdx ? "bg-accent/15 text-accent ring-1 ring-inset ring-accent/40" : "bg-white/[0.06] text-muted hover:bg-white/[0.1]"}`}>{fmtShort(w.weekStart)}</button>
+                      ))}
                     </div>
-                    <p className="mt-2 text-xs text-muted">{daily ? "Datos diarios que añadiste a mano." : `Cuántas semanas fue cada día tu pico de pasos (${weeks.length} semanas). En azul, el de la semana seleccionada.`}</p>
-                  </Card>
-                </div>
 
-                <div className="min-w-0">
-                  <SectionTitle>Sueño y frecuencia en reposo</SectionTitle>
-                  <Card className="min-w-0">
-                    <div className="h-56">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={trend} margin={{ top: 8, right: 0, left: -20, bottom: 0 }}>
-                          <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
-                          <XAxis dataKey="week" tick={axisTick} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={8} />
-                          <YAxis yAxisId="l" tick={axisTick} axisLine={false} tickLine={false} domain={[6, 9]} ticks={[6, 7, 8, 9]} tickFormatter={(v) => `${v} h`} />
-                          <YAxis yAxisId="r" orientation="right" tick={axisTick} axisLine={false} tickLine={false} domain={[45, 60]} ticks={[45, 50, 55, 60]} width={30} />
-                          <Tooltip {...chartTooltip} cursor={{ stroke: "var(--line)" }} formatter={(v, n) => (n === "Sueño" ? [fmtSleep(Math.round(v * 60)), n] : [`${v} lpm`, n])} />
-                          <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
-                          <Line isAnimationActive={false} yAxisId="l" type="monotone" dataKey="sueño" name="Sueño" stroke="rgb(var(--c-sleep))" strokeWidth={2.5} dot={{ r: 2.5, fill: "rgb(var(--c-sleep))" }} />
-                          <Line isAnimationActive={false} yAxisId="r" type="monotone" dataKey="fc" name="FC reposo" stroke="var(--warn)" strokeWidth={2} strokeDasharray="4 3" dot={false} />
-                        </LineChart>
-                      </ResponsiveContainer>
+                    <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6">
+                      <Kpi label="Días entrenados" icon={Dumbbell} value={`${sessionsThisWeek}/4`} sub={<span className="inline-flex items-center gap-1"><Flame size={12} className="text-accent" />Racha: {streak} {streak === 1 ? "sesión" : "sesiones"}</span>} />
+                      <Kpi label="Mejor día" icon={Trophy} value={cur.bestDay != null ? DAYS[cur.bestDay] : "—"} badge={cur.bestSteps ? fmtInt(cur.bestSteps) : null} sub={cur.bestSteps ? "pasos ese día" : "Sin dato"} />
+                      <Kpi label="Pasos / día" icon={Footprints} value={fmtInt(cur.avgSteps)} sub={`${fmtInt(cur.totalSteps)} en la semana`} delta={prev ? pct(cur.avgSteps, prev.avgSteps) : null} />
+                      <Kpi label="Zona activa" icon={Activity} value={fmtInt(cur.azmTotal)} sub="minutos" delta={prev ? pct(cur.azmTotal, prev.azmTotal) : null} />
+                      <Kpi label="Sueño reparador" icon={Moon} value={cur.sleepAvgMin ? `${Math.floor(cur.sleepAvgMin / 60)}:${pad(cur.sleepAvgMin % 60)}` : "—"} sub="promedio por noche" delta={prev ? pct(cur.sleepAvgMin, prev.sleepAvgMin) : null} />
+                      <Kpi label="FC en reposo" icon={Zap} value={cur.restingHr ? `${cur.restingHr}` : "—"} sub="lpm (más bajo es mejor)" delta={prev ? pct(cur.restingHr, prev.restingHr) : null} invert />
                     </div>
-                  </Card>
-                </div>
-              </div>
 
-              <div>
-                <SectionTitle>Historial</SectionTitle>
-                <Card>
-                  <ul className="divide-y divide-line">
-                    {[...weeks].reverse().map((w) => (
-                      <li key={w.weekStart} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm first:pt-0 last:pb-0">
-                        <span className="inline-flex min-w-[8.5rem] items-center gap-1.5 font-mono text-xs font-bold"><CalendarDays size={14} className="text-muted" />{fmtRange(w)}</span>
-                        <span className="text-muted">{fmtInt(w.avgSteps)} pasos/día</span>
-                        <span className="text-muted">{fmtInt(w.azmTotal)} AZM</span>
-                        <span className="text-muted">{fmtSleep(w.sleepAvgMin)}</span>
-                        {w.source === "gmail" && <Chip>Correo</Chip>}
-                        <span className="ml-auto flex gap-1">
-                          <button onClick={() => { setEditing(w); setShowImport(true); }} className="rounded-xl px-2.5 py-1.5 text-xs text-muted hover:bg-white/[0.08] hover:text-fg">Editar</button>
-                          {confirmDel === w.weekStart ? (
-                            <button onClick={() => hideWeek(w.weekStart)} className="rounded-xl bg-warn/15 px-2.5 py-1.5 text-xs font-semibold text-warn">¿Quitar? Confirmar</button>
-                          ) : (
-                            <button onClick={() => setConfirmDel(w.weekStart)} className="rounded-xl p-1.5 text-muted hover:text-warn" aria-label="Quitar semana"><Trash2 size={14} /></button>
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
+                    <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                      <div className="min-w-0">
+                        <SectionTitle aside={`Prom. ${fmtInt(avgAll)} pasos/día`}>Pasos y zona activa por semana</SectionTitle>
+                        <Card className="min-w-0">
+                          <div className="h-64">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <ComposedChart data={trend} margin={{ top: 8, right: 0, left: -14, bottom: 0 }}>
+                                <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
+                                <XAxis dataKey="week" tick={axisTick} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={8} />
+                                <YAxis yAxisId="l" tick={axisTick} axisLine={false} tickLine={false} tickFormatter={kTick} />
+                                <YAxis yAxisId="r" orientation="right" tick={axisTick} axisLine={false} tickLine={false} width={34} />
+                                <Tooltip {...chartTooltip} formatter={(v, n) => [fmtInt(v), n]} />
+                                <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
+                                <Bar isAnimationActive={false} yAxisId="l" dataKey="pasos" name="Pasos/día" fill="var(--accent)" radius={[4, 4, 0, 0]} onClick={(_, i) => setSel(offset + i)} cursor="pointer">
+                                  {trend.map((_, i) => <Cell key={i} fill={offset + i === selIdx ? "var(--accent)" : "var(--accent-dim)"} />)}
+                                </Bar>
+                                <Line isAnimationActive={false} yAxisId="r" type="monotone" dataKey="azm" name="Min. zona activa" stroke="var(--good)" strokeWidth={2} dot={{ r: 2.5, fill: "var(--good)" }} />
+                              </ComposedChart>
+                            </ResponsiveContainer>
+                          </div>
+                          <p className="mt-2 text-xs text-muted">Toca una barra para ver esa semana. La barra resaltada es la semana seleccionada.</p>
+                        </Card>
+                      </div>
+
+                      <div className="min-w-0">
+                        <SectionTitle aside={<span className="flex items-center gap-2 text-xs"><span className="h-2 w-3 rounded-full bg-accent" />actual<span className="h-1.5 w-3 rounded-full bg-cool/60" />anterior</span>}>Vs. semana anterior</SectionTitle>
+                        <Card className="min-w-0">
+                          {prev ? <CompareRows cur={cur} prev={prev} /> : <p className="text-sm text-muted">Es la primera semana del historial.</p>}
+                        </Card>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-5 lg:grid-cols-2">
+                      <div className="min-w-0">
+                        <SectionTitle aside={!daily ? `Suele ser ${DAYS_LONG[topDay].toLowerCase()}` : null}>{daily ? "Pasos por día" : "Tu mejor día de la semana"}</SectionTitle>
+                        <Card className="min-w-0">
+                          <div className="h-56">
+                            <ResponsiveContainer width="100%" height="100%">
+                              {daily ? (
+                                <BarChart data={daily} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
+                                  <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
+                                  <XAxis dataKey="day" tick={axisTick} axisLine={false} tickLine={false} />
+                                  <YAxis tick={axisTick} axisLine={false} tickLine={false} tickFormatter={kTick} />
+                                  <Tooltip {...chartTooltip} formatter={(v) => [fmtInt(v), "Pasos"]} />
+                                  <Bar isAnimationActive={false} dataKey="pasos" fill="var(--accent)" radius={[4, 4, 0, 0]}>
+                                    {daily.map((d, i) => <Cell key={i} fill={d.pasos === Math.max(...cur.steps) ? "var(--accent)" : "var(--accent-dim)"} />)}
+                                  </Bar>
+                                </BarChart>
+                              ) : (
+                                <BarChart data={bestFreq} margin={{ top: 8, right: 4, left: -24, bottom: 0 }}>
+                                  <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
+                                  <XAxis dataKey="day" tick={axisTick} axisLine={false} tickLine={false} />
+                                  <YAxis tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} />
+                                  <Tooltip {...chartTooltip} formatter={(v) => [`${v} ${v === 1 ? "semana" : "semanas"}`, "Mejor día"]} />
+                                  <Bar isAnimationActive={false} dataKey="veces" fill="var(--accent)" radius={[4, 4, 0, 0]}>
+                                    {bestFreq.map((_, i) => <Cell key={i} fill={i === topDay ? "var(--accent)" : i === cur.bestDay ? "var(--cool)" : "var(--accent-dim)"} />)}
+                                  </Bar>
+                                </BarChart>
+                              )}
+                            </ResponsiveContainer>
+                          </div>
+                          <p className="mt-2 text-xs text-muted">{daily ? "Datos diarios que añadiste a mano." : `Cuántas semanas fue cada día tu pico de pasos (${weeks.length} semanas). En azul, el de la semana seleccionada.`}</p>
+                        </Card>
+                      </div>
+
+                      <div className="min-w-0">
+                        <SectionTitle>Sueño y frecuencia en reposo</SectionTitle>
+                        <Card className="min-w-0">
+                          <div className="h-56">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <LineChart data={trend} margin={{ top: 8, right: 0, left: -20, bottom: 0 }}>
+                                <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
+                                <XAxis dataKey="week" tick={axisTick} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={8} />
+                                <YAxis yAxisId="l" tick={axisTick} axisLine={false} tickLine={false} domain={[6, 9]} ticks={[6, 7, 8, 9]} tickFormatter={(v) => `${v} h`} />
+                                <YAxis yAxisId="r" orientation="right" tick={axisTick} axisLine={false} tickLine={false} domain={[45, 60]} ticks={[45, 50, 55, 60]} width={30} />
+                                <Tooltip {...chartTooltip} cursor={{ stroke: "var(--line)" }} formatter={(v, n) => (n === "Sueño" ? [fmtSleep(Math.round(v * 60)), n] : [`${v} lpm`, n])} />
+                                <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
+                                <Line isAnimationActive={false} yAxisId="l" type="monotone" dataKey="sueño" name="Sueño" stroke="rgb(var(--c-sleep))" strokeWidth={2.5} dot={{ r: 2.5, fill: "rgb(var(--c-sleep))" }} />
+                                <Line isAnimationActive={false} yAxisId="r" type="monotone" dataKey="fc" name="FC reposo" stroke="var(--warn)" strokeWidth={2} strokeDasharray="4 3" dot={false} />
+                              </LineChart>
+                            </ResponsiveContainer>
+                          </div>
+                        </Card>
+                      </div>
+                    </div>
+
+                    <div>
+                      <SectionTitle>Historial</SectionTitle>
+                      <Card>
+                        <ul className="divide-y divide-line">
+                          {[...weeks].reverse().map((w) => (
+                            <li key={w.weekStart} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm first:pt-0 last:pb-0">
+                              <span className="inline-flex min-w-[8.5rem] items-center gap-1.5 font-mono text-xs font-bold"><CalendarDays size={14} className="text-muted" />{fmtRange(w)}</span>
+                              <span className="text-muted">{fmtInt(w.avgSteps)} pasos/día</span>
+                              <span className="text-muted">{fmtInt(w.azmTotal)} AZM</span>
+                              <span className="text-muted">{fmtSleep(w.sleepAvgMin)}</span>
+                              {w.source === "gmail" && <Chip>Correo</Chip>}
+                              <span className="ml-auto flex gap-1">
+                                <button onClick={() => { setEditing(w); setShowImport(true); }} className="rounded-xl px-2.5 py-1.5 text-xs text-muted hover:bg-white/[0.08] hover:text-fg">Editar</button>
+                                {confirmDel === w.weekStart ? (
+                                  <button onClick={() => hideWeek(w.weekStart)} className="rounded-xl bg-warn/15 px-2.5 py-1.5 text-xs font-semibold text-warn">¿Quitar? Confirmar</button>
+                                ) : (
+                                  <button onClick={() => setConfirmDel(w.weekStart)} className="rounded-xl p-1.5 text-muted hover:text-warn" aria-label="Quitar semana"><Trash2 size={14} /></button>
+                                )}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </Card>
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
-          )
+            </details>
+          </div>
         )}
       </div>
 

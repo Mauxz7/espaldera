@@ -5,6 +5,8 @@ import { fmtShort } from "../lib/dates.js";
 import { StatusDot } from "./ui.jsx";
 import { SheetDialog } from "./SheetDialog.jsx";
 import { formatDayLabel } from "./HealthRings.jsx";
+import { MetricGuideBox } from "./MetricGuideBox.jsx";
+import { HEALTH_METRIC_GUIDES } from "../data/healthMetricsInfo.js";
 
 export const LOAD_STATUS_META = Object.freeze({
   calibrating: { label: "Calibrando", tone: "plain", barCls: "bg-muted", dotCls: "bg-muted", stroke: "var(--muted)", textCls: "text-muted" },
@@ -91,6 +93,8 @@ export function TrainingLoadSheet({ kind, load, selectedDate, todayKey, onClose 
           </div>
           <p className="mt-2 font-mono text-[11px] text-muted">{optimalText}</p>
         </section>
+
+        <MetricGuideBox guide={isCardio ? HEALTH_METRIC_GUIDES.loadCardio : HEALTH_METRIC_GUIDES.loadMuscular} />
 
         {/* Gráfico de 30 días: línea + banda óptima */}
         <section className="rounded-2xl bg-white/[0.05] p-4">
