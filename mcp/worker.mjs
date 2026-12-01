@@ -12,6 +12,7 @@ import {
   verifyAccessToken,
   unauthorizedResponse,
   sha256Base64Url,
+  sanitizeSecret,
 } from "./oauth.mjs";
 
 const DEFAULT_REPO = "Mauxz7/espaldera-data";
@@ -63,7 +64,7 @@ function decodeGithubContent(rawText) {
 
 async function createGithubDataLoader(env) {
   const repo = (typeof env?.ESPALDERA_REPO === "string" && env.ESPALDERA_REPO.trim()) || DEFAULT_REPO;
-  const token = typeof env?.GITHUB_TOKEN === "string" ? env.GITHUB_TOKEN.trim() : "";
+  const token = sanitizeSecret(env?.GITHUB_TOKEN).trim();
   const cacheKey = `${repo}::${token ? await sha256Base64Url(token) : "anon"}`;
 
   return async function loadState({ refresh = false } = {}) {
@@ -105,6 +106,21 @@ async function handleMcpEndpoint(request, env) {
     return new Response(null, { status: 204 });
   }
 
+  if (request.method !== "POST" && request.method !== "GET") {
+    return new Response(JSON.stringify({ error: "method_not_allowed" }), {
+      status: 405,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        Allow: "POST, DELETE, OPTIONS",
+      },
+    });
+  }
+
+  const auth = await verifyAccessToken(request.headers.get("authorization"), env);
+  if (!auth.ok) {
+    return unauthorizedResponse(request, auth.error);
+  }
+
   if (request.method === "GET") {
     return new Response(
       JSON.stringify({
@@ -119,21 +135,6 @@ async function handleMcpEndpoint(request, env) {
         },
       },
     );
-  }
-
-  if (request.method !== "POST") {
-    return new Response(JSON.stringify({ error: "method_not_allowed" }), {
-      status: 405,
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        Allow: "POST, DELETE, OPTIONS",
-      },
-    });
-  }
-
-  const auth = await verifyAccessToken(request.headers.get("authorization"), env);
-  if (!auth.ok) {
-    return unauthorizedResponse(request, auth.error);
   }
 
   let payload;

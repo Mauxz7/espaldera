@@ -404,7 +404,10 @@ test("Flujo OAuth 2.1 + PKCE S256 completo: GET/POST /authorize, XSS, Basic/Post
   assert.equal(getRes.status, 200);
   assert.match(getRes.headers.get("content-type"), /text\/html/);
   assert.equal(getRes.headers.get("x-frame-options"), "DENY");
-  assert.match(getRes.headers.get("content-security-policy"), /default-src 'none'/);
+  assert.equal(
+    getRes.headers.get("content-security-policy"),
+    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://gemini.google.com",
+  );
   assert.equal(getRes.headers.get("cache-control"), "no-store");
   const html = await getRes.text();
   assert.ok(!html.includes("<script>alert(1)</script>"));
@@ -437,6 +440,10 @@ test("Flujo OAuth 2.1 + PKCE S256 completo: GET/POST /authorize, XSS, Basic/Post
     TEST_ENV,
   );
   assert.equal(wrongPassRes.status, 403);
+  assert.equal(
+    wrongPassRes.headers.get("content-security-policy"),
+    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://gemini.google.com",
+  );
   assert.match(await wrongPassRes.text(), /Clave incorrecta/);
 
   // Flujo exitoso con client_secret_basic + PKCE S256
@@ -602,6 +609,210 @@ test("Flujo OAuth 2.1 + PKCE S256 completo: GET/POST /authorize, XSS, Basic/Post
   assert.deepEqual((await dcrPing.json()).result, {});
 });
 
+test("Compatibilidad Gemini Cloud MCP: CSP form-action dinámico, Basic + body en /token y saneamiento de saltos de línea en secretos", async () => {
+  clearWorkerDataCache();
+  const redirectUri = "https://oauth.gemini-client.example/v1/callback?src=mcp";
+  const expectedCsp = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://oauth.gemini-client.example";
+
+  // 1. GET /authorize incluye únicamente 'self' y el origen exacto del redirect_uri (sin *)
+  const getUrl = new URL(`${TEST_ORIGIN}/authorize`);
+  getUrl.searchParams.set("response_type", "code");
+  getUrl.searchParams.set("client_id", TEST_ENV.MCP_CLIENT_ID);
+  getUrl.searchParams.set("redirect_uri", redirectUri);
+  getUrl.searchParams.set("state", "csp-check");
+  const getRes = await worker.fetch(new Request(getUrl), TEST_ENV);
+  assert.equal(getRes.status, 200);
+  const getCsp = getRes.headers.get("content-security-policy") || "";
+  assert.equal(getCsp, expectedCsp);
+  assert.ok(!getCsp.includes("*"));
+
+  // 2. POST /authorize con error 403 conserva exactamente el mismo form-action
+  const wrongPassRes = await worker.fetch(
+    new Request(`${TEST_ORIGIN}/authorize`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        response_type: "code",
+        client_id: TEST_ENV.MCP_CLIENT_ID,
+        redirect_uri: redirectUri,
+        state: "csp-check",
+        passcode: "not-the-passcode",
+      }).toString(),
+    }),
+    TEST_ENV,
+  );
+  assert.equal(wrongPassRes.status, 403);
+  assert.equal(wrongPassRes.headers.get("content-security-policy"), expectedCsp);
+
+  // 3. POST /token con Authorization: Basic + client_id/client_secret coincidentes en el body -> 200
+  const verifier = "synthetic-dual-auth-verifier-0123456789";
+  const challenge = await sha256Base64Url(verifier);
+  const authRes = await worker.fetch(
+    new Request(`${TEST_ORIGIN}/authorize`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        response_type: "code",
+        client_id: TEST_ENV.MCP_CLIENT_ID,
+        redirect_uri: redirectUri,
+        code_challenge: challenge,
+        code_challenge_method: "S256",
+        passcode: TEST_ENV.MCP_PASSCODE,
+      }).toString(),
+    }),
+    TEST_ENV,
+  );
+  assert.equal(authRes.status, 302);
+  const code = new URL(authRes.headers.get("location")).searchParams.get("code");
+  assert.ok(code);
+
+  const basicHeader = `Basic ${btoa(`${encodeURIComponent(TEST_ENV.MCP_CLIENT_ID)}:${encodeURIComponent(TEST_ENV.MCP_CLIENT_SECRET)}`)}`;
+
+  // Primero: Basic + body.client_secret discrepante -> 401 invalid_client (y no consume el code)
+  const mismatchRes = await worker.fetch(
+    new Request(`${TEST_ORIGIN}/token`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Authorization: basicHeader,
+      },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirectUri,
+        code_verifier: verifier,
+        client_id: TEST_ENV.MCP_CLIENT_ID,
+        client_secret: "different-body-secret",
+      }).toString(),
+    }),
+    TEST_ENV,
+  );
+  assert.equal(mismatchRes.status, 401);
+  assert.equal((await mismatchRes.json()).error, "invalid_client");
+
+  // Luego: Basic + body.client_secret coincidente -> 200 con tokens
+  const dualAuthRes = await worker.fetch(
+    new Request(`${TEST_ORIGIN}/token`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Authorization: basicHeader,
+      },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirectUri,
+        code_verifier: verifier,
+        client_id: TEST_ENV.MCP_CLIENT_ID,
+        client_secret: TEST_ENV.MCP_CLIENT_SECRET,
+      }).toString(),
+    }),
+    TEST_ENV,
+  );
+  assert.equal(dualAuthRes.status, 200);
+  const dualTokens = await dualAuthRes.json();
+  assert.ok(dualTokens.access_token);
+  assert.ok(dualTokens.refresh_token);
+
+  // 4. Saneamiento de \r\n al inicio/fin de MCP_PASSCODE, MCP_CLIENT_SECRET, MCP_SIGNING_SECRET y GITHUB_TOKEN
+  const cleanSecretEnv = {
+    ESPALDERA_REPO: "synthetic/espaldera-data",
+    GITHUB_TOKEN: "synthetic-gh-token-newline-test",
+    MCP_CLIENT_ID: "synthetic-client-nl",
+    MCP_CLIENT_SECRET: "secret with space+123",
+    MCP_PASSCODE: "pass with space 99",
+    MCP_SIGNING_SECRET: "signing-secret-xyz",
+  };
+  const dirtySecretEnv = {
+    ESPALDERA_REPO: "synthetic/espaldera-data",
+    GITHUB_TOKEN: `\r\n${cleanSecretEnv.GITHUB_TOKEN}\n\r`,
+    MCP_CLIENT_ID: ` ${cleanSecretEnv.MCP_CLIENT_ID}\n`,
+    MCP_CLIENT_SECRET: `\r\n${cleanSecretEnv.MCP_CLIENT_SECRET}\r\n`,
+    MCP_PASSCODE: `\n${cleanSecretEnv.MCP_PASSCODE}\r\n`,
+    MCP_SIGNING_SECRET: `\r\n${cleanSecretEnv.MCP_SIGNING_SECRET}\n`,
+  };
+
+  // El cliente envía las credenciales limpias (sin \r\n) contra un Worker con secretos pegados con \r\n
+  const nlVerifier = "synthetic-nl-verifier-abcdef0123456789";
+  const nlChallenge = await sha256Base64Url(nlVerifier);
+  const nlAuthRes = await worker.fetch(
+    new Request(`${TEST_ORIGIN}/authorize`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        response_type: "code",
+        client_id: cleanSecretEnv.MCP_CLIENT_ID,
+        redirect_uri: redirectUri,
+        code_challenge: nlChallenge,
+        code_challenge_method: "S256",
+        passcode: cleanSecretEnv.MCP_PASSCODE,
+      }).toString(),
+    }),
+    dirtySecretEnv,
+  );
+  assert.equal(nlAuthRes.status, 302);
+  const nlCode = new URL(nlAuthRes.headers.get("location")).searchParams.get("code");
+
+  const nlTokenRes = await worker.fetch(
+    new Request(`${TEST_ORIGIN}/token`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Authorization: `Basic ${btoa(`${encodeURIComponent(cleanSecretEnv.MCP_CLIENT_ID)}:${encodeURIComponent(cleanSecretEnv.MCP_CLIENT_SECRET)}`)}`,
+      },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code: nlCode,
+        redirect_uri: redirectUri,
+        code_verifier: nlVerifier,
+        client_id: cleanSecretEnv.MCP_CLIENT_ID,
+        client_secret: cleanSecretEnv.MCP_CLIENT_SECRET,
+      }).toString(),
+    }),
+    dirtySecretEnv,
+  );
+  assert.equal(nlTokenRes.status, 200);
+  const nlTokens = await nlTokenRes.json();
+
+  // El access_token emitido bajo dirtySecretEnv verifica igual bajo cleanSecretEnv (clave de firma idéntica)
+  const pingClean = await rpcCall("/mcp", nlTokens.access_token, { jsonrpc: "2.0", id: 1, method: "ping" }, cleanSecretEnv);
+  assert.equal(pingClean.status, 200);
+
+  // GITHUB_TOKEN con \r\n llega limpio en Authorization y comparte huella de caché con el token limpio
+  const wrappedData = buildSyntheticWrappedDataJson("2026-11-30");
+  let ghCalls = 0;
+  await withMockedFetch(
+    async (_url, init) => {
+      ghCalls += 1;
+      assert.equal(init.headers.Authorization, `Bearer ${cleanSecretEnv.GITHUB_TOKEN}`);
+      return new Response(JSON.stringify(wrappedData), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    },
+    async () => {
+      const r1 = await rpcCall(
+        "/mcp",
+        nlTokens.access_token,
+        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "get_today_snapshot", arguments: { date: "2026-11-30" } } },
+        dirtySecretEnv,
+      );
+      assert.equal(r1.status, 200);
+      assert.equal(ghCalls, 1);
+
+      // Segunda llamada con cleanSecretEnv reutiliza la misma entrada de caché (misma huella SHA-256)
+      const r2 = await rpcCall(
+        "/mcp",
+        nlTokens.access_token,
+        { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "get_today_snapshot", arguments: { date: "2026-11-30" } } },
+        cleanSecretEnv,
+      );
+      assert.equal(r2.status, 200);
+      assert.equal(ghCalls, 1);
+    },
+  );
+});
+
 // ───────────────────────── 3. Streamable HTTP: 9 tools, 3 resources, 2 prompts ─────────────────────────
 
 test("Streamable HTTP (/mcp y /): protocolo, 9 herramientas, privacidad estricta, 3 recursos, 2 prompts, CORS y errores", async () => {
@@ -613,7 +824,7 @@ test("Streamable HTTP (/mcp y /): protocolo, 9 herramientas, privacidad estricta
   const { tokens } = await performFullOAuthCodeGrant({ authStyle: "basic" });
   const token = tokens.access_token;
 
-  // CORS OPTIONS, DELETE /mcp -> 204, GET /mcp -> 405
+  // CORS OPTIONS, DELETE /mcp -> 204, GET /mcp sin token -> 401, GET /mcp con Bearer -> 405
   const optRes = await worker.fetch(new Request(`${TEST_ORIGIN}/mcp`, { method: "OPTIONS" }), TEST_ENV);
   assert.equal(optRes.status, 204);
   assert.equal(optRes.headers.get("access-control-allow-origin"), "*");
@@ -622,9 +833,22 @@ test("Streamable HTTP (/mcp y /): protocolo, 9 herramientas, privacidad estricta
   const delRes = await worker.fetch(new Request(`${TEST_ORIGIN}/mcp`, { method: "DELETE" }), TEST_ENV);
   assert.equal(delRes.status, 204);
 
-  const getRes = await worker.fetch(new Request(`${TEST_ORIGIN}/mcp`, { method: "GET" }), TEST_ENV);
-  assert.equal(getRes.status, 405);
-  assert.match(getRes.headers.get("allow") || "", /POST/);
+  const getUnauthRes = await worker.fetch(new Request(`${TEST_ORIGIN}/mcp`, { method: "GET" }), TEST_ENV);
+  assert.equal(getUnauthRes.status, 401);
+  assert.match(
+    getUnauthRes.headers.get("www-authenticate") || "",
+    /^Bearer realm="shift-mcp", resource_metadata="https:\/\/shift-mcp\.example\.workers\.dev\/\.well-known\/oauth-protected-resource"$/,
+  );
+
+  const getAuthRes = await worker.fetch(
+    new Request(`${TEST_ORIGIN}/mcp`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+    TEST_ENV,
+  );
+  assert.equal(getAuthRes.status, 405);
+  assert.equal(getAuthRes.headers.get("allow"), "POST, DELETE, OPTIONS");
 
   await withMockedFetch(
     async (url, init) => {
