@@ -533,25 +533,18 @@ function renderAuthorizePage(fields, errorMessage = "") {
   return html;
 }
 
-function htmlResponse(html, status = 200, redirectUri = "") {
-  let redirectOrigin = "";
-  if (typeof redirectUri === "string" && redirectUri) {
-    try {
-      const origin = new URL(redirectUri).origin;
-      if (origin && origin !== "null") {
-        redirectOrigin = origin;
-      }
-    } catch {
-      redirectOrigin = "";
-    }
-  }
-  const formAction = redirectOrigin ? `'self' ${redirectOrigin}` : "'self'";
+// Sin directiva form-action: Chromium/Safari la aplican a cada salto posterior de la
+// cadena de redirects OAuth (p. ej. callback de Google -> gemini.google.com o un esquema
+// de app) y abortan la navegación en silencio si falta algún origen intermedio. El
+// formulario ya queda protegido por default-src 'none' + base-uri 'self' +
+// frame-ancestors 'none' y la validación estricta de redirect_uri en el servidor.
+function htmlResponse(html, status = 200) {
   return new Response(html, {
     status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "X-Frame-Options": "DENY",
-      "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; form-action ${formAction}`,
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'self'; frame-ancestors 'none'",
       "Cache-Control": "no-store",
       "Referrer-Policy": "no-referrer",
     },
@@ -625,7 +618,7 @@ export async function handleAuthorize(request, env) {
     if (!check.ok) {
       return noStoreJson({ error: check.error, error_description: check.description }, check.status);
     }
-    return htmlResponse(renderAuthorizePage(check.fields), 200, check.fields.redirect_uri);
+    return htmlResponse(renderAuthorizePage(check.fields));
   }
 
   if (request.method === "POST") {
@@ -639,11 +632,7 @@ export async function handleAuthorize(request, env) {
     const submitted = typeof params.passcode === "string" ? params.passcode : "";
     const validPass = await timingSafeEqualStrings(submitted, sanitizeSecret(env?.MCP_PASSCODE));
     if (!validPass) {
-      return htmlResponse(
-        renderAuthorizePage(check.fields, "Clave incorrecta. Intenta de nuevo."),
-        403,
-        check.fields.redirect_uri,
-      );
+      return htmlResponse(renderAuthorizePage(check.fields, "Clave incorrecta. Intenta de nuevo."), 403);
     }
 
     const nowSec = Math.floor(Date.now() / 1000);
