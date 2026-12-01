@@ -83,10 +83,14 @@ export async function timingSafeEqualStrings(a, b) {
   return diff === 0;
 }
 
+export function sanitizeSecret(value) {
+  return typeof value === "string" ? value.replace(/^[\r\n]+|[\r\n]+$/g, "") : "";
+}
+
 async function deriveSigningKey(env) {
-  const explicit = typeof env?.MCP_SIGNING_SECRET === "string" ? env.MCP_SIGNING_SECRET.trim() : "";
-  const passcode = typeof env?.MCP_PASSCODE === "string" ? env.MCP_PASSCODE : "";
-  const clientSecret = typeof env?.MCP_CLIENT_SECRET === "string" ? env.MCP_CLIENT_SECRET : "";
+  const explicit = sanitizeSecret(env?.MCP_SIGNING_SECRET);
+  const passcode = sanitizeSecret(env?.MCP_PASSCODE);
+  const clientSecret = sanitizeSecret(env?.MCP_CLIENT_SECRET);
 
   let rawKey;
   if (explicit.length > 0) {
@@ -283,7 +287,7 @@ async function resolveClient(clientId, env) {
   if (typeof clientId !== "string" || !clientId.trim()) return null;
 
   const ownerId = typeof env?.MCP_CLIENT_ID === "string" ? env.MCP_CLIENT_ID.trim() : "";
-  const ownerSecret = typeof env?.MCP_CLIENT_SECRET === "string" ? env.MCP_CLIENT_SECRET : "";
+  const ownerSecret = sanitizeSecret(env?.MCP_CLIENT_SECRET);
 
   if (ownerId && (await timingSafeEqualStrings(clientId, ownerId))) {
     return {
@@ -529,13 +533,25 @@ function renderAuthorizePage(fields, errorMessage = "") {
   return html;
 }
 
-function htmlResponse(html, status = 200) {
+function htmlResponse(html, status = 200, redirectUri = "") {
+  let redirectOrigin = "";
+  if (typeof redirectUri === "string" && redirectUri) {
+    try {
+      const origin = new URL(redirectUri).origin;
+      if (origin && origin !== "null") {
+        redirectOrigin = origin;
+      }
+    } catch {
+      redirectOrigin = "";
+    }
+  }
+  const formAction = redirectOrigin ? `'self' ${redirectOrigin}` : "'self'";
   return new Response(html, {
     status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "X-Frame-Options": "DENY",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'",
+      "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; form-action ${formAction}`,
       "Cache-Control": "no-store",
       "Referrer-Policy": "no-referrer",
     },
@@ -543,7 +559,8 @@ function htmlResponse(html, status = 200) {
 }
 
 async function validateAuthorizeParams(params, env) {
-  if (!env?.MCP_PASSCODE || typeof env.MCP_PASSCODE !== "string") {
+  const expectedPasscode = sanitizeSecret(env?.MCP_PASSCODE);
+  if (!expectedPasscode) {
     return { status: 503, error: "server_error", description: "Falta configurar MCP_PASSCODE en el servidor." };
   }
 
@@ -608,7 +625,7 @@ export async function handleAuthorize(request, env) {
     if (!check.ok) {
       return noStoreJson({ error: check.error, error_description: check.description }, check.status);
     }
-    return htmlResponse(renderAuthorizePage(check.fields), 200);
+    return htmlResponse(renderAuthorizePage(check.fields), 200, check.fields.redirect_uri);
   }
 
   if (request.method === "POST") {
@@ -620,9 +637,13 @@ export async function handleAuthorize(request, env) {
     }
 
     const submitted = typeof params.passcode === "string" ? params.passcode : "";
-    const validPass = await timingSafeEqualStrings(submitted, env.MCP_PASSCODE);
+    const validPass = await timingSafeEqualStrings(submitted, sanitizeSecret(env?.MCP_PASSCODE));
     if (!validPass) {
-      return htmlResponse(renderAuthorizePage(check.fields, "Clave incorrecta. Intenta de nuevo."), 403);
+      return htmlResponse(
+        renderAuthorizePage(check.fields, "Clave incorrecta. Intenta de nuevo."),
+        403,
+        check.fields.redirect_uri,
+      );
     }
 
     const nowSec = Math.floor(Date.now() / 1000);
@@ -669,7 +690,13 @@ async function authenticateTokenClient(request, body, env) {
   const bodyClientSecret = typeof body.client_secret === "string" ? body.client_secret : "";
 
   if (basic && bodyClientSecret) {
-    return { ok: false, status: 400, error: "invalid_request", description: "Usa un solo método de autenticación de cliente." };
+    const matchesDecoded = await timingSafeEqualStrings(bodyClientSecret, basic.secret);
+    const matchesRaw = basic.rawSecret !== basic.secret
+      ? await timingSafeEqualStrings(bodyClientSecret, basic.rawSecret)
+      : false;
+    if (!matchesDecoded && !matchesRaw) {
+      return { ok: false, status: 401, error: "invalid_client", description: "client_secret no coincide con Authorization Basic." };
+    }
   }
 
   const clientIdCandidates = [];
@@ -702,6 +729,12 @@ async function authenticateTokenClient(request, body, env) {
         : false;
       if (!okDecoded && !okRaw) {
         return { ok: false, status: 401, error: "invalid_client", description: "Credenciales de cliente inválidas." };
+      }
+      if (bodyClientSecret) {
+        const okPost = await timingSafeEqualStrings(bodyClientSecret, client.expectedSecret);
+        if (!okPost) {
+          return { ok: false, status: 401, error: "invalid_client", description: "Credenciales de cliente inválidas." };
+        }
       }
     } else if (bodyClientSecret) {
       const okPost = await timingSafeEqualStrings(bodyClientSecret, client.expectedSecret);
