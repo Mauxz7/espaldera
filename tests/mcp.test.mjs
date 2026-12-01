@@ -341,6 +341,15 @@ async function rpcCall(pathName, token, body, env = TEST_ENV) {
   );
 }
 
+// CSP de /authorize: protege el formulario sin form-action (rompería redirects multi-salto).
+function assertAuthorizeCsp(csp) {
+  assert.ok(csp, "falta Content-Security-Policy");
+  assert.ok(csp.includes("default-src 'none'"));
+  assert.ok(csp.includes("base-uri 'self'"));
+  assert.ok(csp.includes("frame-ancestors 'none'"));
+  assert.ok(!csp.includes("form-action"), `CSP no debe incluir form-action: ${csp}`);
+}
+
 // ───────────────────────── 1. Discovery OAuth y 401 ─────────────────────────
 
 test("OAuth metadata RFC 9728 / RFC 8414 / OIDC, /health y 401 con WWW-Authenticate", async () => {
@@ -404,10 +413,7 @@ test("Flujo OAuth 2.1 + PKCE S256 completo: GET/POST /authorize, XSS, Basic/Post
   assert.equal(getRes.status, 200);
   assert.match(getRes.headers.get("content-type"), /text\/html/);
   assert.equal(getRes.headers.get("x-frame-options"), "DENY");
-  assert.equal(
-    getRes.headers.get("content-security-policy"),
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://gemini.google.com",
-  );
+  assertAuthorizeCsp(getRes.headers.get("content-security-policy"));
   assert.equal(getRes.headers.get("cache-control"), "no-store");
   const html = await getRes.text();
   assert.ok(!html.includes("<script>alert(1)</script>"));
@@ -440,10 +446,7 @@ test("Flujo OAuth 2.1 + PKCE S256 completo: GET/POST /authorize, XSS, Basic/Post
     TEST_ENV,
   );
   assert.equal(wrongPassRes.status, 403);
-  assert.equal(
-    wrongPassRes.headers.get("content-security-policy"),
-    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://gemini.google.com",
-  );
+  assertAuthorizeCsp(wrongPassRes.headers.get("content-security-policy"));
   assert.match(await wrongPassRes.text(), /Clave incorrecta/);
 
   // Flujo exitoso con client_secret_basic + PKCE S256
@@ -609,12 +612,11 @@ test("Flujo OAuth 2.1 + PKCE S256 completo: GET/POST /authorize, XSS, Basic/Post
   assert.deepEqual((await dcrPing.json()).result, {});
 });
 
-test("Compatibilidad Gemini Cloud MCP: CSP form-action dinámico, Basic + body en /token y saneamiento de saltos de línea en secretos", async () => {
+test("Compatibilidad Gemini Cloud MCP: CSP sin form-action (redirects multi-salto), Basic + body en /token y saneamiento de saltos de línea en secretos", async () => {
   clearWorkerDataCache();
   const redirectUri = "https://oauth.gemini-client.example/v1/callback?src=mcp";
-  const expectedCsp = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://oauth.gemini-client.example";
 
-  // 1. GET /authorize incluye únicamente 'self' y el origen exacto del redirect_uri (sin *)
+  // 1. GET /authorize no restringe form-action (rompe redirects multi-salto de Google)
   const getUrl = new URL(`${TEST_ORIGIN}/authorize`);
   getUrl.searchParams.set("response_type", "code");
   getUrl.searchParams.set("client_id", TEST_ENV.MCP_CLIENT_ID);
@@ -623,10 +625,10 @@ test("Compatibilidad Gemini Cloud MCP: CSP form-action dinámico, Basic + body e
   const getRes = await worker.fetch(new Request(getUrl), TEST_ENV);
   assert.equal(getRes.status, 200);
   const getCsp = getRes.headers.get("content-security-policy") || "";
-  assert.equal(getCsp, expectedCsp);
+  assertAuthorizeCsp(getCsp);
   assert.ok(!getCsp.includes("*"));
 
-  // 2. POST /authorize con error 403 conserva exactamente el mismo form-action
+  // 2. POST /authorize con error 403 usa la misma CSP sin form-action
   const wrongPassRes = await worker.fetch(
     new Request(`${TEST_ORIGIN}/authorize`, {
       method: "POST",
@@ -642,7 +644,7 @@ test("Compatibilidad Gemini Cloud MCP: CSP form-action dinámico, Basic + body e
     TEST_ENV,
   );
   assert.equal(wrongPassRes.status, 403);
-  assert.equal(wrongPassRes.headers.get("content-security-policy"), expectedCsp);
+  assertAuthorizeCsp(wrongPassRes.headers.get("content-security-policy"));
 
   // 3. POST /token con Authorization: Basic + client_id/client_secret coincidentes en el body -> 200
   const verifier = "synthetic-dual-auth-verifier-0123456789";
