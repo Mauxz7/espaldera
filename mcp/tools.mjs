@@ -25,7 +25,7 @@ import {
   STRESS_LEVELS,
   hasFreeWorkout,
 } from "../src/lib/metrics.js";
-import { validWorkouts, WORKOUT_KINDS, KIND_LABELS } from "../src/lib/workouts.js";
+import { validWorkouts, WORKOUT_KINDS, KIND_LABELS, resolveFitbitWeek } from "../src/lib/workouts.js";
 import {
   normalizeDopamineDefs,
   dopamineDayCount,
@@ -328,9 +328,9 @@ function buildMetricsSchemaDocument() {
         overtraining: ">= 1.5",
       },
       muscleFreshness: {
-        depleted: "< 34 %",
-        fatigued: "34–69 %",
-        recovered: ">= 70 %",
+        depleted: "< 50 %",
+        fatigued: "50–79 %",
+        recovered: ">= 80 %",
       },
       correlations: {
         defaultMinGroupN: 5,
@@ -789,16 +789,29 @@ export function createShiftRegistry({ loadState }) {
         const rec = bevel.byDate[dateKey]?.recovery || null;
         const recoveryScore = rec && isNum(rec.score) ? rec.score : null;
         const wp = resolveWeekPlanDay(state, dateKey);
+        const mkDate = fromKey(wp.mondayKey);
+        const weekKeys = Array.from({ length: 7 }, (_, i) => dkey(addDays(mkDate, i)));
+        const weekEntry = isPlainObject(state.weekPlan) ? state.weekPlan[wp.mondayKey] : null;
+        const targets = weekEntry?.targets || state.weekPlan?.defaultTargets || null;
+        const planned = Array.isArray(weekEntry?.plan) ? weekEntry.plan : null;
+        const fit = resolveFitbitWeek(cleanWorkouts, weekKeys, {
+          workoutLinks: isPlainObject(state.workoutLinks) ? state.workoutLinks : {},
+          targets,
+          planned,
+          log: isPlainObject(state.log) ? state.log : {},
+        });
 
         const weekDone = [];
         const span = Math.max(0, dayDiff(dateKey, wp.mondayKey));
         for (let i = 0; i <= span; i++) {
           const dk = shiftDate(wp.mondayKey, i);
-          if (state.log?.[dk]?.r && MAIN_ROUTINES.has(state.log[dk].r)) {
-            weekDone.push(state.log[dk].r);
-          }
+          const rid = (state.log?.[dk]?.r && MAIN_ROUTINES.has(state.log[dk].r))
+            ? state.log[dk].r
+            : (fit[i]?.sessionSlot && MAIN_ROUTINES.has(fit[i].sessionSlot) ? fit[i].sessionSlot : null);
+          if (rid) weekDone.push(rid);
         }
         const doneToday = state.log?.[dateKey]?.r
+          || fit[span]?.sessionSlot
           || (hasFreeWorkout(state.setLog, dateKey) ? "free" : null);
 
         const mg = muscleGroups(state.setLog || {}, dateKey, {
@@ -818,6 +831,7 @@ export function createShiftRegistry({ loadState }) {
           routineVariants: state.routineVariants || {},
           setLog: state.setLog || null,
           today: dateKey,
+          workouts: cleanWorkouts,
         });
 
         const routineMetaById = Object.fromEntries(ROUTINES.map((r) => [r.id, r]));

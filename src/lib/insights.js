@@ -25,7 +25,7 @@ import {
 import { SLEEP_GOAL_MIN, POOR_SLEEP_MIN, bedMinutes, isRested } from "./sleep.js";
 import { suggestProgression } from "./progression.js";
 import { parseLoad, isTimedSpec, seriesVolume, exerciseRecord } from "./workout.js";
-import { validWorkouts, WORKOUT_KINDS, KIND_LABELS, isExtraActivity, isTrainingWorkout } from "./workouts.js";
+import { validWorkouts, WORKOUT_KINDS, KIND_LABELS, isExtraActivity, isTrainingWorkout, resolveFitbitWeek } from "./workouts.js";
 import { resolveFreeExercise } from "./freeWorkout.js";
 import { deriveWeek } from "./health.js";
 import { DEFAULT_IDENTITIES, ATHLETE_ID, habitIdentity } from "../data/identities.js";
@@ -72,6 +72,7 @@ const ALLOWED_STATE_KEYS = Object.freeze([
   "customExercises",
   "freeSessions",
   "soreness",
+  "workoutLinks",
 ]);
 
 const ALLOWED_KEY_SET = new Set(ALLOWED_STATE_KEYS);
@@ -278,7 +279,44 @@ function normalizeIdentitiesPure(list) {
   return out;
 }
 
-function computeIdentityVotesForDates(state, dates, workoutsByDate) {
+function resolveWindowWorkoutLinks(state, cleanWorkouts, dates) {
+  const fromFitbitByDate = {};
+  const linkById = {};
+  if (!Array.isArray(dates) || !dates.length) return { fromFitbitByDate, linkById };
+  const workoutLinks = state.workoutLinks && typeof state.workoutLinks === "object" ? state.workoutLinks : {};
+  const weekPlan = state.weekPlan && typeof state.weekPlan === "object" ? state.weekPlan : {};
+  const log = state.log && typeof state.log === "object" ? state.log : {};
+  const mondays = new Set();
+  for (const d of dates) {
+    if (isDateKey(d)) mondays.add(dkey(mondayOf(fromKey(d))));
+  }
+  for (const mk of mondays) {
+    const base = fromKey(mk);
+    const keys = Array.from({ length: 7 }, (_, i) => dkey(addDays(base, i)));
+    const stored = weekPlan[mk];
+    const targets = stored?.targets || weekPlan.defaultTargets || null;
+    const planned = Array.isArray(stored?.plan) ? stored.plan : null;
+    const fit = resolveFitbitWeek(cleanWorkouts, keys, { workoutLinks, targets, planned, log });
+    fit.forEach((f, i) => {
+      if (!f) return;
+      const k = keys[i];
+      if (f.sessionSlot && !log[k]?.r) {
+        fromFitbitByDate[k] = f.sessionSlot;
+      }
+      for (const link of f.links || []) {
+        if (link?.workout?.id) {
+          linkById[link.workout.id] = {
+            linkedTo: link.resolvedSlot || null,
+            linkSource: link.linkSource || "none",
+          };
+        }
+      }
+    });
+  }
+  return { fromFitbitByDate, linkById };
+}
+
+function computeIdentityVotesForDates(state, dates, workoutsByDate, fromFitbitByDate = {}) {
   const ids = normalizeIdentitiesPure(state.identities);
   const defs = resolveHabitDefs(state.habitDefs);
   const dopaDefs = normalizeDopamineDefs(state.dopamineDefs).filter((d) => d.kind === "good" && d.identity);
@@ -297,10 +335,10 @@ function computeIdentityVotesForDates(state, dates, workoutsByDate) {
       }
     }
     const dayWorkouts = workoutsByDate[k] || [];
-    const hasFitbitSession = dayWorkouts.some(
+    const hasLegacyFitbitSession = dayWorkouts.some(
       (w) => (w.kind === "strength" || w.kind === "run") && (w.min || 0) >= FIT_SESSION_MIN,
     );
-    if (state.log?.[k] || hasFitbitSession || hasFreeWorkout(state.setLog, k)) {
+    if (state.log?.[k] || fromFitbitByDate[k] || hasLegacyFitbitSession || hasFreeWorkout(state.setLog, k)) {
       add(ATHLETE_ID);
     }
     const dopaDay = state.dopamine?.[k];
@@ -480,6 +518,7 @@ export function summarizeWindow(state, { from, to, bevelHistory = null } = {}) {
   const dates = datesInRange(fromNorm, toNorm);
 
   const { valid: allWorkouts, byDate: workoutsByDate } = extractWorkouts(st);
+  const { fromFitbitByDate } = resolveWindowWorkoutLinks(st, allWorkouts, dates);
   const bevel = ensureBevelHistory(st, toNorm, dates.length, bevelHistory, allWorkouts);
   const prefs = normalizeHealthPrefs(st.healthPrefs);
   const hrvSeries = seriesOf(st.vitals || {}, "hrv");
@@ -586,6 +625,7 @@ export function summarizeWindow(state, { from, to, bevelHistory = null } = {}) {
   // 4. Training
   let sessionsShift = 0;
   let sessionsFree = 0;
+  let sessionsFitbit = 0;
   let activeDays = 0;
   const strainScores = [];
   const cardioLoads = [];
@@ -595,10 +635,12 @@ export function summarizeWindow(state, { from, to, bevelHistory = null } = {}) {
     const logR = st.log?.[d]?.r || null;
     const isShift = Boolean(logR && logR !== "free");
     const isFree = logR === "free" || hasFreeWorkout(st.setLog, d);
+    const isFitbitSession = Boolean(!logR && fromFitbitByDate[d]);
     const hasFit = (workoutsByDate[d] || []).some(isTrainingWorkout);
     if (isShift) sessionsShift += 1;
     if (isFree) sessionsFree += 1;
-    if (isShift || isFree || hasFit) activeDays += 1;
+    if (isFitbitSession) sessionsFitbit += 1;
+    if (isShift || isFree || hasFit || isFitbitSession) activeDays += 1;
 
     if (hasDayDataRecord(st, d, workoutsByDate) && bevel.byDate[d]?.strain) {
       const s = bevel.byDate[d].strain;
@@ -630,6 +672,7 @@ export function summarizeWindow(state, { from, to, bevelHistory = null } = {}) {
   const training = {
     sessionsShift,
     sessionsFree,
+    sessionsFitbit,
     workoutsFitbit,
     totalMin,
     byKind,
@@ -730,7 +773,7 @@ export function summarizeWindow(state, { from, to, bevelHistory = null } = {}) {
   };
 
   // 7. Identity votes
-  const identityVotes = computeIdentityVotesForDates(st, dates, workoutsByDate);
+  const identityVotes = computeIdentityVotesForDates(st, dates, workoutsByDate, fromFitbitByDate);
 
   return {
     range: { from: fromNorm, to: toNorm, days: dates.length },
@@ -1153,6 +1196,7 @@ export function computeCorrelations(state, { days = 60, minGroupN = 5, today = n
   const dates = datesInRange(fromKeyStr, todayKey);
 
   const { valid: allWorkouts, byDate: workoutsByDate } = extractWorkouts(st);
+  const { fromFitbitByDate: corrFitbit } = resolveWindowWorkoutLinks(st, allWorkouts, dates);
   const bevel = ensureBevelHistory(st, todayKey, winDays, bevelHistory, allWorkouts);
   const activeDefs = resolveHabitDefs(st.habitDefs);
   const reqDefs = activeDefs.filter((d) => !d.group || d.group === "req");
@@ -1244,7 +1288,7 @@ export function computeCorrelations(state, { days = 60, minGroupN = 5, today = n
         pushPair("office_sleep_min", wpDay.office, nextSleepMin);
         if (hasDayDataRecord(st, d, workoutsByDate) || hasHabitsDay) {
           const dayW = workoutsByDate[d] || [];
-          const fitSession = dayW.some((w) => (w.kind === "strength" || w.kind === "run") && (w.min || 0) >= FIT_SESSION_MIN);
+          const fitSession = Boolean(corrFitbit[d]) || dayW.some((w) => (w.kind === "strength" || w.kind === "run") && (w.min || 0) >= FIT_SESSION_MIN);
           const sessionDone = Boolean(st.log?.[d] || hasFreeWorkout(st.setLog, d) || fitSession);
           pushPair("office_session", wpDay.office, sessionDone ? 100 : 0);
         }
@@ -1426,11 +1470,14 @@ export function buildCoachDigest(state, { today = null, includeJournal = false }
   const wpToday = resolveWeekPlanDay(st, todayKey);
   const thisMon = dkey(mondayOf(fromKey(todayKey)));
   const weekDates = datesInRange(thisMon, todayKey);
+  const { fromFitbitByDate: weekFitbit } = resolveWindowWorkoutLinks(st, cleanWorkouts, weekDates);
   const weekDone = [];
   for (const d of weekDates) {
-    if (st.log?.[d]?.r && MAIN_ROUTINES.has(st.log[d].r)) weekDone.push(st.log[d].r);
+    const rid = st.log?.[d]?.r || weekFitbit[d] || null;
+    if (rid && MAIN_ROUTINES.has(rid)) weekDone.push(rid);
   }
   const doneToday = st.log?.[todayKey]?.r
+    || weekFitbit[todayKey]
     || (hasFreeWorkout(st.setLog, todayKey) ? "free" : null);
 
   const mg = muscleGroups(st.setLog || {}, todayKey, {
@@ -1448,6 +1495,7 @@ export function buildCoachDigest(state, { today = null, includeJournal = false }
     routineVariants: st.routineVariants || {},
     setLog: st.setLog || null,
     today: todayKey,
+    workouts: cleanWorkouts,
   });
 
   // Hábitos de hoy y 30d
@@ -1702,6 +1750,7 @@ export function getDayDetail(state, { from = null, to = null, includeJournal = f
 
   const dates = datesInRange(fromNorm, toNorm);
   const { valid: cleanWorkouts, byDate: workoutsByDate } = extractWorkouts(st);
+  const { linkById } = resolveWindowWorkoutLinks(st, cleanWorkouts, dates);
   const bevel = ensureBevelHistory(st, toNorm, span, null, cleanWorkouts);
 
   const winsByDate = {};
@@ -1715,12 +1764,17 @@ export function getDayDetail(state, { from = null, to = null, includeJournal = f
 
   return dates.map((date) => {
     const bDay = bevel.byDate[date] || null;
-    const dayWorkouts = (workoutsByDate[date] || []).map((w) => ({
-      ...w,
-      kindLabel: KIND_LABELS[w.kind] || "Otro",
-      extraActivity: isExtraActivity(w),
-      zones: w.noHr ? null : (w.zones || null),
-    }));
+    const dayWorkouts = (workoutsByDate[date] || []).map((w) => {
+      const linkInfo = linkById[w.id] || null;
+      return {
+        ...w,
+        kindLabel: KIND_LABELS[w.kind] || "Otro",
+        extraActivity: isExtraActivity(w),
+        linkedTo: linkInfo ? linkInfo.linkedTo : null,
+        linkSource: linkInfo ? linkInfo.linkSource : "none",
+        zones: w.noHr ? null : (w.zones || null),
+      };
+    });
 
     const row = {
       date,

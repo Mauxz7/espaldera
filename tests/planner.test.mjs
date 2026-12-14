@@ -38,19 +38,32 @@ test("entrenar en día de oficina penaliza", () => {
 });
 
 // N2 · entrenos de Fitbit en el plan semanal
-import { weekState, fitbitWeek, fitbitSession, FIT_SESSION_MIN } from "../src/lib/planner.js";
+import { weekState, buildWeekState, fitbitWeek, fitbitSession, FIT_SESSION_MIN, pruneWorkoutLinks } from "../src/lib/planner.js";
 
 const MK = "2026-11-09"; // lunes
 const at = (day, h, kind, min, type = "Entreno") => ({ id: `${day}-${kind}`, kind, min, type, start: new Date(2026, 10, day, h, 0).toISOString() });
 
 test("fitbitWeek agrupa por día local y distingue sesión de esfuerzo", () => {
   const keys = Array.from({ length: 7 }, (_, i) => `2026-11-${String(9 + i).padStart(2, "0")}`);
-  const fit = fitbitWeek([at(9, 7, "strength", 45, "Fuerza"), at(10, 18, "other", 60, "Racket sports"), at(11, 7, "walk", 15), at(20, 7, "run", 30)], keys);
+  const fit = fitbitWeek([
+    at(9, 7, "strength", 45, "Fuerza"),
+    at(10, 18, "other", 60, "Racket sports"),
+    at(11, 7, "walk", 15),
+    { id: "golf-1", kind: "sport", type: "Golf", exerciseType: "GOLF", min: 90, start: new Date(2026, 10, 12, 8, 0).toISOString() },
+    { id: "yoga-1", kind: "mobility", type: "Yoga", exerciseType: "YOGA", min: 35, start: new Date(2026, 10, 13, 7, 0).toISOString() },
+    at(20, 7, "run", 30),
+  ], keys);
   assert.equal(fit[0].session.kind, "strength");
-  assert.equal(fit[1].session, null);
+  assert.equal(fit[0].sessionSlot, "d1");
+  assert.equal(fit[1].session.kind, "sport");
+  assert.equal(fit[1].sessionSlot, "d3");
   assert.equal(fit[1].effort, true);
   assert.equal(fit[2].effort, false);
-  assert.ok(fit.slice(3).every((f) => f === null), "un entreno de otra semana no cuenta");
+  assert.equal(fit[3].session, null, "Golf no sustituye rutina por defecto");
+  assert.equal(fit[3].effort, true);
+  assert.equal(fit[4].session, null, "Yoga no sustituye rutina por defecto");
+  assert.equal(fit[4].effort, true);
+  assert.ok(fit.slice(5).every((f) => f === null), "un entreno de otra semana no cuenta");
   assert.equal(fitbitWeek([at(9, 7, "strength", FIT_SESSION_MIN - 1)], keys)[0].session, null);
 });
 
@@ -533,4 +546,99 @@ test("retrocompatibilidad completa cuando weekPlan no trae targets", () => {
   assert.equal(ws.doneCount, 1);
   assert.deepEqual(ws.remainingTargets, { d1: 0, d2: 1, d3: 1, d4: 1 });
   assert.deepEqual(ws.arr, ["d1", "d2", null, "d3", null, "d4", null]);
+});
+
+test("PR 2: Fútbol y cardio/bici cubren d3 automáticamente sin volver a programar d3", () => {
+  const weekPlan = { [MK]: { office: HOME, night: HOME, plan: ["d1", null, null, "d3", "d2", "d4", null] } };
+  const soccer = {
+    id: "2026-11-10-soccer",
+    type: "Fútbol",
+    kind: "sport",
+    exerciseType: "SOCCER",
+    min: 60,
+    start: new Date(2026, 10, 10, 19, 0).toISOString(),
+  };
+
+  const ws = buildWeekState(weekPlan, {}, MK, [soccer], null, { today: "2026-11-10" });
+  assert.equal(ws.fromFitbit[1], "d3");
+  assert.equal(ws.fixed[1], "d3");
+  assert.equal(ws.doneCount, 1);
+  assert.equal(ws.remainingTargets.d3, 0);
+  assert.equal(ws.arr[3], null, "no vuelve a programar d3 en el resto de la semana");
+  assert.equal(ws.fitLinks[soccer.id].resolvedSlot, "d3");
+  assert.equal(ws.fitLinks[soccer.id].linkSource, "auto");
+
+  // Bici, Natación, Elíptica, HIIT también cubren d3 si queda cuota; Circuit/Crossfit prefieren d4
+  assert.equal(fitbitSession({ id: "b1", kind: "bike", exerciseType: "BIKING", min: 35 }, null, []), "d3");
+  assert.equal(fitbitSession({ id: "c1", kind: "cardio", exerciseType: "SWIMMING", min: 30 }, null, []), "d3");
+  assert.equal(fitbitSession({ id: "c2", kind: "cardio", exerciseType: "ELLIPTICAL", min: 25 }, null, []), "d3");
+  assert.equal(fitbitSession({ id: "c3", kind: "cardio", exerciseType: "HIIT", min: 25 }, null, []), "d3");
+  assert.equal(fitbitSession({ id: "s1", kind: "strength", exerciseType: "CROSSFIT", min: 40 }, null, []), "d4");
+  assert.equal(fitbitSession({ id: "h1", kind: "walk", type: "Senderismo", exerciseType: "HIKING", min: 50 }, null, []), null);
+});
+
+test("PR 2: workoutLinks manual ('none', 'd4', quitar para volver a automático) y pruneWorkoutLinks", () => {
+  const soccer = {
+    id: "2026-11-09T19:00-sport",
+    type: "Fútbol",
+    kind: "sport",
+    exerciseType: "SOCCER",
+    min: 60,
+    start: new Date(2026, 10, 9, 19, 0).toISOString(),
+  };
+  const hiit = {
+    id: "2026-11-11T07:00-cardio",
+    type: "HIIT",
+    kind: "cardio",
+    exerciseType: "HIIT",
+    min: 30,
+    start: new Date(2026, 10, 11, 7, 0).toISOString(),
+  };
+  const yoga = {
+    id: "2026-11-12T07:00-mobility",
+    type: "Yoga",
+    kind: "mobility",
+    exerciseType: "YOGA",
+    min: 30,
+    start: new Date(2026, 10, 12, 7, 0).toISOString(),
+  };
+
+  // Forzar 'none' en fútbol permite que HIIT cubra d3
+  const wsNone = weekState({}, {}, MK, [soccer, hiit], null, {
+    today: "2026-11-12",
+    workoutLinks: { [soccer.id]: "none" },
+  });
+  assert.equal(wsNone.fromFitbit[0], undefined);
+  assert.equal(wsNone.fitLinks[soccer.id].resolvedSlot, null);
+  assert.equal(wsNone.fitLinks[soccer.id].manualLink, "none");
+  assert.equal(wsNone.fromFitbit[2], "d3");
+  assert.equal(wsNone.fitLinks[hiit.id].linkSource, "auto");
+
+  // Reasignar HIIT manualmente a 'd4' y Yoga a 'd1'
+  const wsManual = weekState({}, {}, MK, [soccer, hiit, yoga], null, {
+    today: "2026-11-12",
+    workoutLinks: { [hiit.id]: "d4", [yoga.id]: "d1" },
+  });
+  assert.equal(wsManual.fromFitbit[0], "d3");
+  assert.equal(wsManual.fromFitbit[2], "d4");
+  assert.equal(wsManual.fromFitbit[3], "d1");
+  assert.equal(wsManual.fitLinks[hiit.id].linkSource, "manual");
+
+  // Quitar clave vuelve a automático
+  const wsAuto = weekState({}, {}, MK, [soccer], null, { today: "2026-11-12", workoutLinks: {} });
+  assert.equal(wsAuto.fromFitbit[0], "d3");
+  assert.equal(wsAuto.fitLinks[soccer.id].linkSource, "auto");
+
+  // pruneWorkoutLinks limpia entradas viejas (> 400 días) y valores inválidos
+  const pruned = pruneWorkoutLinks({
+    "2025-01-01T10:00-sport": "d3",
+    "2026-11-09T19:00-sport": "none",
+    "custom-id-sin-fecha": "d4",
+    "2026-11-10-bad": "low",
+    "2026-11-10-bad2": "d5",
+  }, "2026-12-14", 400);
+  assert.deepEqual(pruned, {
+    "2026-11-09T19:00-sport": "none",
+    "custom-id-sin-fecha": "d4",
+  });
 });

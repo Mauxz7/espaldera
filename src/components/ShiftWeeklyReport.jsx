@@ -85,11 +85,14 @@ export function ShiftWeeklyReport({
   wins = [],
   reviews = {},
   onOpenReview = null,
+  workoutLinks: workoutLinksProp = undefined,
 }) {
   const [weekPlan] = usePersisted("weekPlan", {});
   const [identities] = usePersisted("identities", DEFAULT_IDENTITIES);
   const [dopamine] = usePersisted("dopamine", {});
   const [dopamineDefs] = usePersisted("dopamineDefs", DEFAULT_DOPAMINE_DEFS);
+  const [localWorkoutLinks] = usePersisted("workoutLinks", {});
+  const workoutLinks = workoutLinksProp !== undefined ? workoutLinksProp : localWorkoutLinks;
 
   const today = dkey();
   const currentMk = currentWeekMonday();
@@ -130,9 +133,10 @@ export function ShiftWeeklyReport({
           wins,
           reviews,
           weekPlan,
+          workoutLinks,
         }),
       ),
-    [weekMondays, today, log, setLog, workouts, habits, habitDefs, identities, dopamine, dopamineDefs, sleep, wins, reviews, weekPlan],
+    [weekMondays, today, log, setLog, workouts, habits, habitDefs, identities, dopamine, dopamineDefs, sleep, wins, reviews, weekPlan, workoutLinks],
   );
 
   const defaultMk = useMemo(() => pickDefaultReportWeek(reports) || currentMk, [reports, currentMk]);
@@ -439,7 +443,7 @@ export function ShiftWeeklyReport({
           )}
 
           <p className="rounded-xl bg-white/[0.04] px-3 py-2 text-[11px] leading-relaxed text-muted">
-            Cómo se cuentan las sesiones ({cur.sessions.value}/{cur.sessions.goal}): suman las rutinas principales registradas en Shift, entrenos libres y entrenos de Fuerza o Running de Fitbit ≥ 20 min (máximo 1 sesión principal por día). Bici, deportes, cardio y movilidad suman a tus entrenos y minutos activos; las caminatas cotidianas aparecen aparte como actividad extra.
+            Cómo se cuentan las sesiones ({cur.sessions.value}/{cur.sessions.goal}): suman las rutinas principales registradas en Shift, entrenos libres y entrenos de fuerza, running, bici, deporte o cardio de Fitbit ≥ 20 min (máximo 1 sesión principal por día, salvo que cambies su asociación). Movilidad suma a tus entrenos y minutos activos; las caminatas cotidianas aparecen aparte como actividad extra.
           </p>
         </Card>
       </div>

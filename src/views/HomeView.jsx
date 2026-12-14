@@ -10,6 +10,7 @@ import { lastNight, isPoorSleep, fmtSleep } from "../lib/sleep.js";
 import { Ring, Card, SectionTitle, btnCls } from "../components/ui.jsx";
 import { recoveryTone } from "../components/HealthRings.jsx";
 import { SheetDialog } from "../components/SheetDialog.jsx";
+import { WorkoutLinkSheet } from "../components/WorkoutLinkSheet.jsx";
 import { WorkoutIcon } from "../components/WorkoutIcon.jsx";
 import { BlockCard } from "../components/BlockCard.jsx";
 import { IdentityCard } from "../components/IdentityCard.jsx";
@@ -211,7 +212,15 @@ function WeekTargetsSheet({ targets, fixed, onApply, onClose }) {
   );
 }
 
-function WeekSection({ wp, log, routineVariants, onOpenTargets }) {
+function fitSlotLabel(slot, workout) {
+  if (slot === "d3") return workout?.kind === "run" ? "Running" : "Cardio";
+  if (slot === "d1") return "Torso";
+  if (slot === "d2") return "Pierna";
+  if (slot === "d4") return "Full Body";
+  return "";
+}
+
+function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink }) {
   const today = dkey();
   const t = wp.info(today);
   const tm = wp.info(dkey(addDays(new Date(), 1)));
@@ -289,23 +298,57 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets }) {
           <span>Toca un ícono para cambiarlo.</span>
         </p>
         {fitDays.length > 0 && (
-          <div className="mt-3 rounded-2xl bg-good/10 px-3.5 py-2.5 text-xs">
-            <div className="mb-1 inline-flex items-center gap-1 font-semibold text-good"><Watch size={12} />Fitbit esta semana</div>
+          <div className="mt-3 rounded-2xl bg-good/10 px-3 py-2.5 text-xs">
+            <div className="mb-1.5 inline-flex items-center gap-1 px-1 font-semibold text-good"><Watch size={12} />Fitbit esta semana</div>
             <ul className="space-y-1">
-              {fitDays.map(({ i, f }) => (
-                <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-muted">{DAYS[i]}:</span>
-                  <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                    {f.training.map((w, idx) => (
-                      <span key={w.id || `${w.type}-${idx}`} className="inline-flex items-center gap-1">
-                        <WorkoutIcon workout={w} size={13} className="shrink-0 text-good" />
-                        <span>{w.type} {w.min} min</span>
-                      </span>
-                    ))}
-                  </span>
-                  {wp.fromFitbit && wp.fromFitbit[i] && !log[wp.keys[i]] && <span className="text-good">→ cuenta como {getActiveRoutine(wp.fromFitbit[i], { routineVariants }).name}</span>}
-                </li>
-              ))}
+              {fitDays.map(({ i, f }) => {
+                const entries = Array.isArray(f.links) && f.links.length
+                  ? f.links
+                  : f.training.map((w) => ({
+                      workout: w,
+                      resolvedSlot: f.session && f.session.id === w.id && !log[wp.keys[i]] ? wp.fromFitbit?.[i] || null : null,
+                      linkSource: f.session && f.session.id === w.id && !log[wp.keys[i]] ? "auto" : "none",
+                      manualLink: null,
+                    }));
+                return entries.map((entry, idx) => {
+                  const w = entry.workout;
+                  const slotLabel = entry.resolvedSlot ? fitSlotLabel(entry.resolvedSlot, w) : null;
+                  const hasShiftLog = Boolean(log[wp.keys[i]]);
+                  return (
+                    <li key={w.id || `${i}-${w.type}-${idx}`}>
+                      <button
+                        type="button"
+                        onClick={() => onOpenLink?.(w.id, i, entry)}
+                        aria-label={`${DAYS_LONG[i]}: ${w.type} ${w.min} min${slotLabel ? `, asociado a ${slotLabel}` : ", actividad extra"}. Tocar para cambiar`}
+                        className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left transition hover:bg-white/[0.07] active:scale-[0.99]"
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                          <span className="shrink-0 text-muted">{DAYS[i]}:</span>
+                          <WorkoutIcon workout={w} size={14} className="shrink-0 text-good" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                              <span className="truncate font-medium text-fg">{w.type} {w.min} min</span>
+                              {slotLabel ? (
+                                <span className="font-semibold text-good">→ {slotLabel}</span>
+                              ) : (
+                                <span className="text-muted">{hasShiftLog ? "· Ya registrada en Shift" : "· Actividad extra"}</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted">
+                          {entry.manualLink && (
+                            <span className="rounded-full bg-white/[0.09] px-1.5 py-0.5 text-[10px] font-semibold text-fg/85">
+                              Manual
+                            </span>
+                          )}
+                          <ChevronRight size={14} aria-hidden="true" />
+                        </span>
+                      </button>
+                    </li>
+                  );
+                });
+              })}
             </ul>
           </div>
         )}
@@ -327,25 +370,27 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets }) {
           <div><span className="text-muted">Mañana:</span> {line(tm)}</div>
         </div>
         {wp.late && <p className="mt-2.5 text-xs text-warn">Quedó una sesión atrás. Toca «Reacomodar» para repartirla en lo que queda de la semana.</p>}
-        <p className="mt-2.5 text-[11px] text-muted">Running nunca cae el día después de pierna, se evita repetir la misma rutina en días seguidos y los días de oficina se dejan para descanso o la sesión más corta. Si un día de oficina tiene la noche libre, la sesión va de noche y se evita madrugar a entrenar al día siguiente si también es de oficina. Un entreno de fuerza o running de Fitbit de 20 min o más cuenta como la sesión de ese día, tras 30 min o más de otro deporte no se pone pierna al día siguiente, y las caminatas cotidianas aparecen aparte como actividad extra.</p>
+        <p className="mt-2.5 text-[11px] text-muted">Running nunca cae el día después de pierna, se evita repetir la misma rutina en días seguidos y los días de oficina se dejan para descanso o la sesión más corta. Si un día de oficina tiene la noche libre, la sesión va de noche y se evita madrugar a entrenar al día siguiente si también es de oficina. Los entrenos de fuerza, running, bici o deporte de Fitbit de 20 min o más cubren automáticamente su sesión semanal (toca cualquiera para cambiarlo), tras 30 min o más de otro deporte no se pone pierna al día siguiente, y las caminatas cotidianas aparecen aparte como actividad extra.</p>
       </Card>
     </div>
   );
 }
 
-export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs, block, setBlock, goTrain, goHealth, wins, setWins, reviews, openReview, routineVariants, bevelHistory }) {
+export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs, block, setBlock, goTrain, goHealth, wins, setWins, reviews, openReview, routineVariants, bevelHistory, workoutLinks = {}, onChangeWorkoutLink = null }) {
   const today = dkey();
   const [targetsOpen, setTargetsOpen] = useState(false);
+  const [linkingWorkout, setLinkingWorkout] = useState(null);
   const [workouts] = usePersisted("workouts", []);
   const [fitbit] = useFitbitShortcut();
   const [sleep] = usePersisted("sleep", null);
   const night = lastNight(sleep, today);
   const info = wp.info(today);
   const plan = todayPlan({ info, logged: log[today], fromFitbit: wp.fromFitbit && wp.fromFitbit[wp.todayIdx] });
+  const todayFitSession = wp.fit?.[wp.todayIdx]?.session || null;
   const routine = plan.rid ? getActiveRoutine(plan.rid, { routineVariants: plan.state === "done" && log[today]?.v ? { [plan.rid]: log[today].v } : routineVariants }) : null;
   const prog = useMemo(
-    () => weekProgress({ keys: wp.keys, todayIdx: wp.todayIdx, fixed: wp.fixed, habits, habitDefs, workouts, setLog, targets: wp.targets }),
-    [wp.keys, wp.todayIdx, wp.fixed, habits, habitDefs, workouts, setLog, wp.targets],
+    () => weekProgress({ keys: wp.keys, todayIdx: wp.todayIdx, fixed: wp.fixed, habits, habitDefs, workouts, setLog, targets: wp.targets, workoutLinks, log }),
+    [wp.keys, wp.todayIdx, wp.fixed, habits, habitDefs, workouts, setLog, wp.targets, workoutLinks, log],
   );
   const week = (block && block.week) || 1;
   const bw = BLOCK_WEEKS[week - 1];
@@ -438,7 +483,12 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
                   <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-good"><Check size={16} />Hecha hoy</p>
                 )}
                 {plan.state === "fitbit" && (
-                  <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-good"><Watch size={16} />Fitbit ya la registró hoy</p>
+                  <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-good">
+                    <Watch size={16} />
+                    {todayFitSession
+                      ? `Fitbit ya la registró hoy (${todayFitSession.type} · ${todayFitSession.min} min)`
+                      : "Fitbit ya la registró hoy"}
+                  </p>
                 )}
                 <div className="mt-4 flex gap-2.5">
                   {plan.state === "planned" ? (
@@ -485,7 +535,13 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
           </Card>
         </div>
 
-        <WeekSection wp={wp} log={log} routineVariants={routineVariants} onOpenTargets={() => setTargetsOpen(true)} />
+        <WeekSection
+          wp={wp}
+          log={log}
+          routineVariants={routineVariants}
+          onOpenTargets={() => setTargetsOpen(true)}
+          onOpenLink={(workoutId, dayIdx, fallbackEntry) => setLinkingWorkout({ workoutId, dayIdx, fallbackEntry })}
+        />
       </div>
 
       <aside className="grid min-w-0 content-start gap-5 md:grid-cols-2 xl:grid-cols-1">
@@ -495,7 +551,7 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
             <HabitsMini habits={habits} setHabits={setHabits} habitDefs={habitDefs} />
           </Card>
         </div>
-        <IdentityCard wp={wp} log={log} setLog={setLog} habits={habits} habitDefs={habitDefs} />
+        <IdentityCard wp={wp} log={log} setLog={setLog} habits={habits} habitDefs={habitDefs} workoutLinks={workoutLinks} />
         <ReviewCard wins={wins} setWins={setWins} reviews={reviews} onOpenReview={openReview} />
         <BlockCard block={block} setBlock={setBlock} />
       </aside>
@@ -508,6 +564,23 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
           onClose={() => setTargetsOpen(false)}
         />
       )}
+
+      {linkingWorkout && (() => {
+        const liveEntry = wp.fitLinks?.[linkingWorkout.workoutId] || linkingWorkout.fallbackEntry;
+        const handleUpdate = onChangeWorkoutLink || wp.setWorkoutLink;
+        return liveEntry?.workout ? (
+          <WorkoutLinkSheet
+            workout={liveEntry.workout}
+            resolvedSlot={liveEntry.resolvedSlot}
+            linkSource={liveEntry.linkSource}
+            manualLink={liveEntry.manualLink}
+            dayLabel={DAYS_LONG[linkingWorkout.dayIdx] || ""}
+            onSelect={(id, val) => handleUpdate?.(id, val)}
+            onResetAuto={(id) => handleUpdate?.(id, "auto")}
+            onClose={() => setLinkingWorkout(null)}
+          />
+        ) : null;
+      })()}
     </div>
   );
 }

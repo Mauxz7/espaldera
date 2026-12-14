@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { trendCard, seriesOf, dailyStress, stressLevel, loadStatus, trainingLoad, muscleFreshness, muscleGroups, routineMuscles, recommendTraining, exercisePattern, exerciseMuscles, rirFactor, eccentricFactor, recoveryDecay, toggleSoreness, cardioFocus, hasFreeWorkout } from "../src/lib/metrics.js";
+import { trendCard, seriesOf, dailyStress, stressLevel, loadStatus, trainingLoad, muscleFreshness, muscleGroups, routineMuscles, recommendTraining, exercisePattern, exerciseMuscles, rirFactor, eccentricFactor, recoveryDecay, toggleSoreness, cardioFocus, hasFreeWorkout, SPORT_MUSCLE_LOAD, workoutMuscleProfile, findYesterdayLowerBodyStress } from "../src/lib/metrics.js";
 import { dkey, fromKey, addDays } from "../src/lib/dates.js";
 
 const day = (base, n) => dkey(addDays(fromKey(base), n));
@@ -313,4 +313,84 @@ test("muscleGroups usa la hora real de la sesión (log.at) en vez de sessionHour
   const early = muscleGroups(setLog, "2026-03-11", { now }).groups.find((g) => g.group === "lats").pct;
   const real = muscleGroups(setLog, "2026-03-11", { now, log: { [day]: { r: "free", at } } }).groups.find((g) => g.group === "lats").pct;
   assert.ok(real < early, `sesión a la 1 p. m. debe dejar más fatiga (${real}) que asumir las 7 a. m. (${early})`);
+});
+
+test("PR 2: Fútbol fatiga piernas y recommendTraining protege rodilla/tobillo al día siguiente", () => {
+  const yesterday = day(D, -1);
+  const soccer = [
+    { id: "soc-1", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", min: 60, azm: 45, start: `${yesterday}T18:00:00` },
+  ];
+  assert.equal(SPORT_MUSCLE_LOAD.SOCCER.lowerBodyStress, true);
+  assert.equal(findYesterdayLowerBodyStress(soccer, D)?.type, "Fútbol");
+
+  const { groups } = muscleGroups({}, D, { workouts: soccer });
+  const byG = Object.fromEntries(groups.map((g) => [g.group, g]));
+  for (const leg of ["calves", "quads", "hamstrings", "glutes"]) {
+    assert.ok(byG[leg].pct < 80, `${leg} tras fútbol debe bajar de 80 % (fue ${byG[leg].pct} %)`);
+    assert.ok(byG[leg].trained);
+  }
+  assert.equal(byG.chest.pct, 100);
+
+  const rec = recommendTraining({ groups, recovery: 85, plannedRid: "d2", workouts: soccer, today: D });
+  assert.equal(rec.kind, "train");
+  assert.ok(rec.rid === "d1" || rec.rid === "d4", `no debe recomendar pierna ni running tras fútbol (fue ${rec.rid})`);
+  assert.notEqual(rec.rid, "d2");
+  assert.notEqual(rec.rid, "d3");
+  assert.match(rec.reason, /Fútbol/i);
+  assert.match(rec.reason, /rodilla y tobillo/i);
+  assert.ok(rec.lowerBodyProtection);
+});
+
+test("PR 2: d1 Torso en Shift + Fútbol en Fitbit el mismo día suma ambos en muscleGroups y evita doble conteo por tipo", () => {
+  const yesterday = day(D, -1);
+  const setLog = {
+    [yesterday]: {
+      d1: {
+        d1a1: Array(4).fill({ reps: 6 }),
+        d1a2: Array(4).fill({ reps: 8 }),
+      },
+    },
+  };
+  const log = { [yesterday]: { r: "d1", at: new Date(`${yesterday}T07:00:00`).getTime() } };
+  const workouts = [
+    { id: "soc-same", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", min: 60, start: `${yesterday}T19:00:00` },
+    { id: "str-dup", type: "Pesas", kind: "strength", exerciseType: "WEIGHTLIFTING", min: 45, start: `${yesterday}T07:00:00` },
+  ];
+
+  const { groups } = muscleGroups(setLog, D, { log, workouts });
+  const byG = Object.fromEntries(groups.map((g) => [g.group, g]));
+  // Torso (d1) + Fútbol sumados sin doble contar la entrada strength de Fitbit
+  assert.ok(byG.chest.pct < 85 && byG.chest.sets === 4, `chest sets=${byG.chest.sets}`);
+  assert.ok(byG.lats.pct < 85 && byG.lats.sets === 4, `lats sets=${byG.lats.sets}`);
+  assert.ok(byG.quads.pct < 80, `quads pct=${byG.quads.pct}`);
+  assert.ok(byG.calves.pct < 80, `calves pct=${byG.calves.pct}`);
+
+  // Running de Shift (d3) + Running de Fitbit mismo día no duplica
+  const runDay = day(D, -2);
+  const runDedup = muscleGroups({}, D, {
+    log: { [runDay]: { r: "d3" } },
+    workouts: [{ id: "run-dup", type: "Correr", kind: "run", exerciseType: "RUNNING", min: 40, start: `${runDay}T07:00:00` }],
+  }).groups.find((g) => g.group === "calves");
+  const runShiftOnly = muscleGroups({}, D, { log: { [runDay]: { r: "d3" } } }).groups.find((g) => g.group === "calves");
+  assert.equal(runDedup.sets, runShiftOnly.sets);
+});
+
+test("PR 2: duración/esfuerzo ponderan fatiga y solo deportes de impacto bloquean pierna/running", () => {
+  const yesterday = day(D, -1);
+  const lightBike = [{ id: "b-25", type: "Bici", kind: "bike", exerciseType: "BIKING", min: 25, azm: 8, start: `${yesterday}T07:00:00` }];
+  const hardSoccer = [{ id: "s-75", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", min: 75, azm: 65, start: `${yesterday}T18:00:00` }];
+
+  const bikeQuads = muscleGroups({}, D, { workouts: lightBike }).groups.find((g) => g.group === "quads").pct;
+  const soccerQuads = muscleGroups({}, D, { workouts: hardSoccer }).groups.find((g) => g.group === "quads").pct;
+  assert.ok(soccerQuads < bikeQuads, `75 min fútbol (${soccerQuads}%) debe fatigar más que 25 min bici (${bikeQuads}%)`);
+
+  // Bici 60 min y Natación 45 min NO bloquean d2/d3
+  assert.equal(findYesterdayLowerBodyStress([{ id: "b", kind: "bike", exerciseType: "BIKING", min: 60, start: `${yesterday}T07:00:00` }], D), null);
+  assert.equal(findYesterdayLowerBodyStress([{ id: "sw", kind: "cardio", exerciseType: "SWIMMING", min: 45, start: `${yesterday}T07:00:00` }], D), null);
+
+  // Running < 30 min no bloquea; >= 30 min sí; Jump rope >= 20 min sí
+  assert.equal(findYesterdayLowerBodyStress([{ id: "r20", kind: "run", exerciseType: "RUNNING", min: 20, start: `${yesterday}T07:00:00` }], D), null);
+  assert.ok(findYesterdayLowerBodyStress([{ id: "r35", type: "Correr", kind: "run", exerciseType: "RUNNING", min: 35, start: `${yesterday}T07:00:00` }], D));
+  assert.ok(findYesterdayLowerBodyStress([{ id: "jr20", type: "Saltar cuerda", kind: "cardio", exerciseType: "JUMP_ROPE", min: 20, start: `${yesterday}T07:00:00` }], D));
+  assert.ok(workoutMuscleProfile({ type: "Natación", kind: "cardio", exerciseType: "SWIMMING" }).muscles.lats > 0);
 });

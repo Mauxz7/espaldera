@@ -370,6 +370,7 @@ export function DashboardView({
   customExercises = [],
   soreness = {},
   setSoreness = null,
+  workoutLinks = {},
   fitbitSync = null,
   onSyncFitbit = null,
   onDismissFitbitMessage = null,
@@ -577,6 +578,7 @@ export function DashboardView({
               wins={wins}
               reviews={reviews}
               onOpenReview={onOpenReview}
+              workoutLinks={workoutLinks}
             />
 
             {/* Historial importado de correos de Google Health (sáb–vie) */}

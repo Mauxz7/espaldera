@@ -160,3 +160,14 @@ test("buildTodayBevelBanner unifica ajuste Bevel y sueño < 6 h sin duplicar avi
   });
   assert.equal(noSignalGoodSleep, null);
 });
+
+test("weekProgress resuelve asociaciones de Fútbol y workoutLinks cuando no se pasa fixed", () => {
+  const workouts = [
+    { id: "w-soc", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", start: new Date(2026, 10, 9, 19, 0).toISOString(), min: 60 },
+  ];
+  const auto = weekProgress({ keys, todayIdx: 1, habits: {}, habitDefs: defs, workouts });
+  assert.equal(auto.sessions.value, 1);
+
+  const manualNone = weekProgress({ keys, todayIdx: 1, habits: {}, habitDefs: defs, workouts, workoutLinks: { "w-soc": "none" } });
+  assert.equal(manualNone.sessions.value, 0);
+});

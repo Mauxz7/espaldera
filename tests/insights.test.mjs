@@ -723,3 +723,37 @@ test("insights soporta las 8 categorías y separa caminatas cotidianas como acti
   assert.equal(lt.summary.totalExtraActivities, 1);
   assert.equal(lt.summary.totalExtraMin, 40);
 });
+
+test("insights maneja workoutLinks, linkedTo en getDayDetail y protección de rodilla tras Fútbol", () => {
+  const st = {
+    workouts: [
+      { id: "2026-11-24T19:00-sport", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", start: "2026-11-24T19:00:00", min: 60 },
+      { id: "2026-11-25T07:00-cardio", type: "HIIT", kind: "cardio", exerciseType: "HIIT", start: "2026-11-25T07:00:00", min: 30 },
+    ],
+    workoutLinks: {
+      "2026-11-25T07:00-cardio": "d4",
+    },
+  };
+
+  const unpacked = unpackDataJson(st);
+  assert.deepEqual(unpacked.workoutLinks, { "2026-11-25T07:00-cardio": "d4" });
+
+  const det = getDayDetail(st, { from: "2026-11-24", to: "2026-11-25" });
+  assert.equal(det[0].workouts[0].linkedTo, "d3");
+  assert.equal(det[0].workouts[0].linkSource, "auto");
+  assert.equal(det[1].workouts[0].linkedTo, "d4");
+  assert.equal(det[1].workouts[0].linkSource, "manual");
+
+  const sum = summarizeWindow(st, { from: "2026-11-23", to: "2026-11-29" });
+  assert.equal(sum.training.sessionsFitbit, 2);
+
+  // Al día siguiente de fútbol (2026-11-25), buildCoachDigest no recomienda d2 ni d3
+  const digest = buildCoachDigest({
+    workouts: [{ id: "2026-11-24T19:00-sport", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", start: "2026-11-24T19:00:00", min: 60 }],
+    weekPlan: { "2026-11-23": { office: Array(7).fill(false), night: Array(7).fill(false), plan: ["d1", "d2", "d3", null, "d4", null, null] } },
+  }, { today: "2026-11-25" });
+  const rec = digest.today.muscleReadiness.recommendation;
+  assert.notEqual(rec.rid, "d2");
+  assert.notEqual(rec.rid, "d3");
+  assert.match(rec.reason, /Fútbol/i);
+});

@@ -1,6 +1,18 @@
-import { dkey, mondayOf, fmtShort } from "./dates.js";
+import { dkey, fromKey, mondayOf, dayDiff, fmtShort } from "./dates.js";
 
 export const WORKOUT_KINDS = ["run", "sport", "cardio", "bike", "strength", "walk", "mobility", "other"];
+
+export const WORKOUT_LINK_VALUES = Object.freeze(["d1", "d2", "d3", "d4", "none"]);
+export const FIT_SESSION_MIN = 20;
+export const FIT_EFFORT_MIN = 30;
+
+const MAIN_CODES = ["d1", "d2", "d3", "d4"];
+const DEFAULT_WEEK_TARGETS_PURE = { d1: 1, d2: 1, d3: 1, d4: 1 };
+const STRENGTH_ORDER = ["d1", "d4", "d2"];
+const STRENGTH_CODES = new Set(["d1", "d2", "d4"]);
+const WORKOUT_LINK_VALUE_SET = new Set(WORKOUT_LINK_VALUES);
+const DATE_PREFIX_RE = /^(\d{4}-\d{2}-\d{2})/;
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const KIND_LABELS = {
   run: "Running",
@@ -399,6 +411,255 @@ export function groupWorkoutsByWeek(workouts, maxWeeks) {
     return sorted.slice(-maxWeeks);
   }
   return sorted;
+}
+
+/**
+ * Limpia el mapa de asociaciones manuales (`workoutLinks`), descartando valores inválidos
+ * y entradas cuyo ID comience por una fecha YYYY-MM-DD más antigua que `keepDays`.
+ */
+export function pruneWorkoutLinks(links, todayKey = dkey(), keepDays = 400) {
+  if (!links || typeof links !== "object" || Array.isArray(links)) return {};
+  const ref = typeof todayKey === "string" && DATE_ONLY_RE.test(todayKey) ? todayKey : dkey();
+  const maxAge = Number.isFinite(Number(keepDays)) && Number(keepDays) >= 0 ? Number(keepDays) : 400;
+  const out = {};
+  for (const [id, value] of Object.entries(links)) {
+    if (typeof id !== "string" || !id.trim()) continue;
+    if (typeof value !== "string" || !WORKOUT_LINK_VALUE_SET.has(value)) continue;
+    const m = id.match(DATE_PREFIX_RE);
+    if (m) {
+      const parsed = fromKey(m[1]);
+      if (!isNaN(parsed.getTime()) && dkey(parsed) === m[1] && dayDiff(ref, m[1]) > maxAge) {
+        continue;
+      }
+    }
+    out[id] = value;
+  }
+  return out;
+}
+
+function parseTargetCountPure(val) {
+  if (val == null || val === "" || typeof val === "boolean") return 0;
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(7, Math.floor(n)));
+}
+
+function normalizeTargetsPure(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ...DEFAULT_WEEK_TARGETS_PURE };
+  }
+  const out = {};
+  let sum = 0;
+  for (const c of MAIN_CODES) {
+    const v = parseTargetCountPure(raw[c]);
+    out[c] = v;
+    sum += v;
+  }
+  if (sum < 1) return { ...DEFAULT_WEEK_TARGETS_PURE };
+  if (sum > 7) {
+    let remaining = 7;
+    for (const c of MAIN_CODES) {
+      out[c] = Math.min(out[c], remaining);
+      remaining -= out[c];
+    }
+  }
+  return out;
+}
+
+function countMainCodesPure(items) {
+  const counts = { d1: 0, d2: 0, d3: 0, d4: 0 };
+  const list = Array.isArray(items) ? items : Object.values(items || {});
+  for (const r of list) {
+    if (r && Object.prototype.hasOwnProperty.call(counts, r)) counts[r] += 1;
+  }
+  return counts;
+}
+
+function isGolfWorkout(w) {
+  if (!w || typeof w !== "object") return false;
+  const exType = typeof w.exerciseType === "string" ? w.exerciseType.trim().toUpperCase() : "";
+  if (exType === "GOLF") return true;
+  const t = stripAccents(w.type || "").toLowerCase();
+  return /\bgolf\b/.test(t);
+}
+
+function isFullBodyStrengthWorkout(w) {
+  if (!w || typeof w !== "object") return false;
+  const exType = typeof w.exerciseType === "string" ? w.exerciseType.trim().toUpperCase() : "";
+  if (exType === "CIRCUIT_TRAINING" || exType === "CROSSFIT" || exType === "BOOTCAMP") return true;
+  const t = stripAccents(w.type || "").toLowerCase();
+  return /\bcircuit|\bcrossfit|\bbootcamp/.test(t);
+}
+
+function getManualWorkoutLink(w, workoutLinks) {
+  if (!w || typeof w !== "object" || !w.id || !workoutLinks || typeof workoutLinks !== "object") return null;
+  const val = workoutLinks[w.id];
+  return typeof val === "string" && WORKOUT_LINK_VALUE_SET.has(val) ? val : null;
+}
+
+/**
+ * Resuelve qué slot semanal (`d1`..`d4` o `null`) cubre un entreno de Fitbit.
+ * Acepta tanto un objeto workout normalizado como un string `kind` (retrocompatibilidad).
+ */
+export function resolveFitbitSessionSlot(workoutOrKind, planned, done, targets = DEFAULT_WEEK_TARGETS_PURE, workoutLinks = null) {
+  const isObj = Boolean(workoutOrKind && typeof workoutOrKind === "object");
+  const wObj = isObj ? workoutOrKind : null;
+  const kind = isObj ? resolveWorkoutKind(wObj) : workoutOrKind;
+
+  if (wObj) {
+    const manual = getManualWorkoutLink(wObj, workoutLinks);
+    if (manual === "none") return null;
+    if (manual && MAIN_CODES.includes(manual)) return manual;
+    if (isExtraActivity(wObj)) return null;
+    if (wObj.min != null && Math.round(Number(wObj.min)) < FIT_SESSION_MIN) return null;
+  }
+
+  const norm = normalizeTargetsPure(targets);
+  const doneCounts = countMainCodesPure(done);
+  const hasRemaining = (code) => (doneCounts[code] || 0) < (norm[code] || 0);
+
+  if (kind === "run") return hasRemaining("d3") ? "d3" : null;
+  if (kind === "sport") {
+    if (wObj && isGolfWorkout(wObj)) return null;
+    return hasRemaining("d3") ? "d3" : null;
+  }
+  if (kind === "bike" || kind === "cardio") return hasRemaining("d3") ? "d3" : null;
+  if (kind === "strength") {
+    if (planned && STRENGTH_CODES.has(planned) && hasRemaining(planned)) return planned;
+    if (wObj && isFullBodyStrengthWorkout(wObj) && hasRemaining("d4")) return "d4";
+    return STRENGTH_ORDER.find((r) => hasRemaining(r)) || null;
+  }
+  return null;
+}
+
+/**
+ * Agrupa entrenos de Fitbit por día dentro de `keys` y resuelve asociaciones automáticas/manuales
+ * respetando `workoutLinks`, `targets`, `planned` y `log`.
+ */
+export function resolveFitbitWeek(workouts, keys, third = {}, fourth = null) {
+  const safeKeys = Array.isArray(keys) ? keys : [];
+  let workoutLinks = {};
+  let targets = DEFAULT_WEEK_TARGETS_PURE;
+  let planned = null;
+  let log = null;
+
+  if (third && typeof third === "object" && !Array.isArray(third)) {
+    const hasOptsShape = (
+      (Object.prototype.hasOwnProperty.call(third, "workoutLinks") && typeof third.workoutLinks === "object")
+      || (Object.prototype.hasOwnProperty.call(third, "targets") && typeof third.targets === "object")
+      || (Object.prototype.hasOwnProperty.call(third, "planned") && (third.planned == null || Array.isArray(third.planned)))
+      || (Object.prototype.hasOwnProperty.call(third, "log") && typeof third.log === "object")
+    );
+    if (hasOptsShape) {
+      workoutLinks = third.workoutLinks && typeof third.workoutLinks === "object" ? third.workoutLinks : {};
+      targets = third.targets || DEFAULT_WEEK_TARGETS_PURE;
+      planned = Array.isArray(third.planned) ? third.planned : null;
+      log = third.log && typeof third.log === "object" ? third.log : null;
+    } else {
+      workoutLinks = third;
+      targets = fourth || DEFAULT_WEEK_TARGETS_PURE;
+    }
+  } else if (fourth && typeof fourth === "object") {
+    targets = fourth;
+  }
+
+  const byDay = safeKeys.map(() => ({ training: [], extra: [] }));
+  for (const raw of Array.isArray(workouts) ? workouts : []) {
+    const nw = normalizeWorkout(raw);
+    if (!nw) continue;
+    const i = safeKeys.indexOf(nw.date);
+    if (i < 0) continue;
+    const item = {
+      id: nw.id,
+      kind: nw.kind,
+      type: nw.type || "Entreno",
+      min: nw.min != null && nw.min > 0 ? Math.round(nw.min) : 0,
+      ...(nw.exerciseType ? { exerciseType: nw.exerciseType } : {}),
+      ...(nw.start ? { start: nw.start } : {}),
+      ...(nw.date ? { date: nw.date } : {}),
+      ...(nw.avgHr != null ? { avgHr: nw.avgHr } : {}),
+      ...(nw.azm != null ? { azm: nw.azm } : {}),
+    };
+    if (isTrainingWorkout(nw)) byDay[i].training.push(item);
+    else byDay[i].extra.push(item);
+  }
+
+  const runningDone = [];
+  if (log) {
+    for (const k of safeKeys) {
+      if (log[k]?.r) runningDone.push(log[k].r);
+    }
+  }
+
+  return byDay.map(({ training, extra }, i) => {
+    if (!training.length && !extra.length) return null;
+    const total = training.reduce((a, w) => a + w.min, 0);
+    const extraMin = extra.reduce((a, w) => a + w.min, 0);
+    const main = training.slice().sort((a, b) => b.min - a.min)[0] || null;
+    const hasShiftLog = Boolean(log && log[safeKeys[i]] && log[safeKeys[i]].r);
+
+    let win = null;
+    let winSlot = null;
+    let winSource = "none";
+
+    if (!hasShiftLog && training.length > 0) {
+      const manualWinner = training
+        .filter((w) => {
+          const m = getManualWorkoutLink(w, workoutLinks);
+          return Boolean(m && MAIN_CODES.includes(m));
+        })
+        .sort((a, b) => b.min - a.min)[0] || null;
+
+      if (manualWinner) {
+        win = manualWinner;
+        winSlot = getManualWorkoutLink(manualWinner, workoutLinks);
+        winSource = "manual";
+      } else {
+        const autoCandidates = training
+          .filter((w) => getManualWorkoutLink(w, workoutLinks) !== "none" && w.min >= FIT_SESSION_MIN)
+          .sort((a, b) => b.min - a.min);
+        const plannedDay = planned ? planned[i] : null;
+        for (const w of autoCandidates) {
+          const slot = resolveFitbitSessionSlot(w, plannedDay, runningDone, targets, workoutLinks);
+          if (slot) {
+            win = w;
+            winSlot = slot;
+            winSource = "auto";
+            break;
+          }
+        }
+      }
+      if (winSlot) runningDone.push(winSlot);
+    }
+
+    const links = training.map((w) => {
+      const manualLink = getManualWorkoutLink(w, workoutLinks);
+      const isWinner = Boolean(win && w === win && winSlot);
+      return {
+        workout: w,
+        resolvedSlot: isWinner ? winSlot : null,
+        linkSource: isWinner ? winSource : "none",
+        manualLink,
+      };
+    });
+
+    const session = winSlot ? win : null;
+    return {
+      list: training,
+      training,
+      extra,
+      count: training.length,
+      total,
+      extraCount: extra.length,
+      extraMin,
+      main: session || main,
+      session,
+      sessionSlot: winSlot || null,
+      sessionSource: winSlot ? winSource : "none",
+      links,
+      effort: training.some((w) => w.min >= FIT_EFFORT_MIN) || !!session,
+    };
+  });
 }
 
 /**

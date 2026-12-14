@@ -8,6 +8,7 @@ import { DEFAULT_IDENTITIES, IDENTITY_COLORS, ATHLETE_ID, habitIdentity } from "
 import { normalizeDopamineDefs, isGoalMet } from "./dopamine.js";
 import { isRested } from "./sleep.js";
 import { hasFreeWorkout } from "./metrics.js";
+import { resolveFitbitWeek } from "./workouts.js";
 
 export const REST_ID = "descanso";
 
@@ -35,7 +36,7 @@ export function normalizeIdentities(list) {
 // - votes: hábitos cumplidos + sesiones registradas + 1 por día por elemento de dopamina buena;
 //   days: días con al menos un voto.
 // Los hábitos archivados, sin identidad o con una identidad que ya no existe no votan.
-export function weekVotes({ keys, todayIdx, habits, habitDefs, identities, log, fromFitbit, dopamine, dopamineDefs, sleep, setLog = null }) {
+export function weekVotes({ keys, todayIdx, habits, habitDefs, identities, log, fromFitbit, dopamine, dopamineDefs, sleep, setLog = null, workouts = null, workoutLinks = null, weekPlan = null }) {
   const ids = normalizeIdentities(identities);
   const defs = (Array.isArray(habitDefs) ? habitDefs : DEFAULT_HABIT_DEFS).filter((d) => d && d.id && !d.archived);
   const dopaDefs = normalizeDopamineDefs(dopamineDefs).filter((d) => d.kind === "good" && d.identity);
@@ -43,13 +44,30 @@ export function weekVotes({ keys, todayIdx, habits, habitDefs, identities, log, 
   const byId = new Map(rows.map((r) => [r.id, r]));
   const week = Array.isArray(keys) ? keys : [];
   const last = Math.min(week.length - 1, Number.isFinite(todayIdx) ? todayIdx : week.length - 1);
+  let resolvedFromFitbit = fromFitbit;
+  if (!resolvedFromFitbit && Array.isArray(workouts) && workouts.length && week.length) {
+    const scopedLog = {};
+    for (let i = 0; i <= last; i++) {
+      const k = week[i];
+      if (log && log[k]) scopedLog[k] = log[k];
+    }
+    const mk = week[0];
+    const stored = weekPlan && typeof weekPlan === "object" ? weekPlan[mk] : null;
+    const targets = stored?.targets || weekPlan?.defaultTargets || null;
+    const planned = Array.isArray(stored?.plan) ? stored.plan : null;
+    const fit = resolveFitbitWeek(workouts, week, { workoutLinks: workoutLinks || {}, targets, planned, log: scopedLog });
+    resolvedFromFitbit = {};
+    fit.forEach((f, idx) => {
+      if (f && f.sessionSlot && !scopedLog[week[idx]]) resolvedFromFitbit[idx] = f.sessionSlot;
+    });
+  }
   for (let i = 0; i <= last; i++) {
     const k = week[i];
     const dayVotes = new Map();
     const add = (id) => { if (byId.has(id)) dayVotes.set(id, (dayVotes.get(id) || 0) + 1); };
     const h = (habits || {})[k] || {};
     defs.forEach((d) => { if (isHabitDoneOrMini(d, h)) add(habitIdentity(d)); });
-    if ((log && log[k]) || (fromFitbit && fromFitbit[i]) || hasFreeWorkout(setLog, k)) add(ATHLETE_ID); // sesión hecha en Shift (rutina o libre) o registrada solo con Fitbit
+    if ((log && log[k]) || (resolvedFromFitbit && resolvedFromFitbit[i]) || hasFreeWorkout(setLog, k)) add(ATHLETE_ID); // sesión hecha en Shift (rutina o libre) o registrada solo con Fitbit
     const dopaDay = (dopamine || {})[k] || {};
     dopaDefs.forEach((d) => { if (isGoalMet(d, Number(dopaDay[d.id]) || 0)) add(d.identity); });
     if (isRested(sleep && sleep[k])) add(REST_ID); // la noche que terminó ese día
