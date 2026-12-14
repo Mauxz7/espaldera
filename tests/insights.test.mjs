@@ -757,3 +757,33 @@ test("insights maneja workoutLinks, linkedTo en getDayDetail y protección de ro
   assert.notEqual(rec.rid, "d3");
   assert.match(rec.reason, /Fútbol/i);
 });
+
+test("PR 3: insights buildCoachDigest contempla weekPlan.pinned y weekPlan.plannedFitbit sin errores", () => {
+  const digestPinned = buildCoachDigest({
+    weekPlan: {
+      "2026-11-23": {
+        office: Array(7).fill(false),
+        night: Array(7).fill(false),
+        pinned: { 0: "d3" },
+        plan: ["d1", null, "d2", "d3", null, "d4", null],
+      },
+    },
+  }, { today: "2026-11-23" });
+  assert.equal(digestPinned.today.calendar.plannedRid, "d3");
+  assert.equal(digestPinned.today.calendar.pinned, true);
+
+  const digestSport = buildCoachDigest({
+    weekPlan: {
+      "2026-11-23": {
+        office: Array(7).fill(false),
+        night: Array(7).fill(false),
+        plannedFitbit: {
+          1: { exerciseType: "SOCCER", label: "Fútbol", kind: "sport", countAs: "d3" },
+        },
+        plan: ["d1", "d2", null, null, "d4", null, null],
+      },
+    },
+  }, { today: "2026-11-24" });
+  assert.equal(digestSport.today.calendar.plannedRid, null);
+  assert.equal(digestSport.today.calendar.plannedFitbit.exerciseType, "SOCCER");
+});

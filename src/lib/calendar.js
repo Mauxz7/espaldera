@@ -30,9 +30,31 @@ export function calExamSoon(calBusy, keys) {
   return keys.map((k) => !!((day(calBusy, k) || {}).exam || (day(calBusy, nextDay(k)) || {}).exam));
 }
 
-// Lo que se manda al calendario: una entrada por día con sesión, desde hoy.
+const COUNT_AS_LABELS = {
+  d3: "Cardio / Running (d3)",
+  d1: "Torso (d1)",
+  d2: "Pierna & Core (d2)",
+  d4: "Full Body (d4)",
+  none: "Actividad extra",
+};
+
+// Lo que se manda al calendario: una entrada por día con sesión o deporte planeado, desde hoy.
 export function buildCalPlan(days, routineVariants = null) {
-  return (days || []).filter((d) => d && d.rid).map((d) => {
+  return (days || []).filter((d) => d && (d.rid || d.plannedFitbit)).map((d) => {
+    if (!d.rid && d.plannedFitbit) {
+      const pf = d.plannedFitbit;
+      const head = d.evening ? "Deporte planeado para la noche." : d.office ? "Día de oficina." : "Día en casa.";
+      const countText = COUNT_AS_LABELS[pf.countAs] || "Actividad extra";
+      return {
+        date: d.date,
+        rid: null,
+        plannedFitbit: pf,
+        title: `🏅 ${pf.label} (Fitbit)`,
+        start: d.evening || d.office ? EVENING_START : MORNING_START,
+        min: 60,
+        desc: [head, `Deporte de Fitbit · Cuenta como: ${countText}.`, "", "Plan de Shift: se actualiza solo al reacomodar la semana."].join("\n"),
+      };
+    }
     const r = routineById(d.rid, undefined, resolveVariantId(d.rid, routineVariants));
     const lines = (r.exercises || []).map((e) => `• ${e.name}: ${e.sets} × ${e.reps}`);
     const head = d.evening ? "Entreno de noche (día de oficina con la noche libre)." : d.office ? "Día de oficina: sesión temprano." : "Día en casa.";

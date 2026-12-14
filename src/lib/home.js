@@ -70,6 +70,7 @@ export function weekProgress({ keys, todayIdx, fixed, habits, habitDefs, workout
 export function todayPlan({ info, logged, fromFitbit }) {
   if (logged) return { state: "done", rid: logged.r };
   if (fromFitbit) return { state: "fitbit", rid: fromFitbit };
+  if (info && info.plannedFitbit) return { state: "planned_fitbit", rid: null, plannedFitbit: info.plannedFitbit, office: !!info.office };
   if (info && info.rid) return { state: "planned", rid: info.rid, evening: !!info.evening, office: !!info.office };
   return { state: "rest", rid: null, office: !!(info && info.office) };
 }

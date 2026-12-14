@@ -92,9 +92,11 @@ test("weekProgress excluye caminatas cotidianas del anillo de minutos y las sepa
   assert.equal(p.extraMin, 48); // 28 + 20
 });
 
-test("todayPlan prioriza lo registrado, luego Fitbit, luego el plan", () => {
-  assert.deepEqual(todayPlan({ info: { rid: "d2" }, logged: { r: "d4" } }), { state: "done", rid: "d4" });
-  assert.deepEqual(todayPlan({ info: { rid: "d2" }, fromFitbit: "d1" }), { state: "fitbit", rid: "d1" });
+test("todayPlan prioriza lo registrado, luego Fitbit, luego deporte planeado y plan", () => {
+  const soccer = { exerciseType: "SOCCER", label: "Fútbol", kind: "sport", countAs: "d3" };
+  assert.deepEqual(todayPlan({ info: { rid: "d2", plannedFitbit: soccer }, logged: { r: "d4" } }), { state: "done", rid: "d4" });
+  assert.deepEqual(todayPlan({ info: { rid: "d2", plannedFitbit: soccer }, fromFitbit: "d1" }), { state: "fitbit", rid: "d1" });
+  assert.deepEqual(todayPlan({ info: { rid: null, plannedFitbit: soccer, office: false } }), { state: "planned_fitbit", rid: null, plannedFitbit: soccer, office: false });
   assert.deepEqual(todayPlan({ info: { rid: "d2", evening: true, office: true } }), { state: "planned", rid: "d2", evening: true, office: true });
   assert.deepEqual(todayPlan({ info: { rid: null, office: true } }), { state: "rest", rid: null, office: true });
 });
