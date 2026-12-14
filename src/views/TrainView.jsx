@@ -4,7 +4,7 @@ import { dkey, pruneDays } from "../lib/dates.js";
 import { usePersisted } from "../lib/storage.js";
 import { MAIN, DEFAULT_WEEK_TARGETS, countMainCodes } from "../lib/planner.js";
 import { getLastExerciseLog, resolveDefaultSet, recordSet, removeSet, updateExerciseLoad } from "../lib/setLog.js";
-import { DEFAULT_RUN_LEVEL, getDisplayRunLevel, undoRunSession, hasInactivityDecay, applyInactivityDecay, recordRunSession } from "../lib/runProgress.js";
+import { DEFAULT_RUN_LEVEL, getDisplayRunLevel, undoRunSession, hasInactivityDecay, applyInactivityDecay, recordRunSession, didActualRun } from "../lib/runProgress.js";
 import { MAX_RUN_LEVEL, getRunLevel } from "../data/runPlan.js";
 import { ROUTINES, BLOCK_WEEKS, effSets, routineById, variantsFor } from "../data/program.js";
 import { altFor } from "../data/subs.js";
@@ -99,7 +99,7 @@ export function TrainView({
         for (let n = 0; n < doneBefore - target + 1; n++) effectiveWeekDone.push(c);
       }
     }
-    return recommendTraining({ groups, recovery, plannedRid, doneToday, weekDone: effectiveWeekDone, routineVariants, setLog: seriesLog, today });
+    return recommendTraining({ groups, recovery, plannedRid, doneToday, weekDone: effectiveWeekDone, routineVariants, setLog: seriesLog, today, workouts });
   }, [seriesLog, log, workouts, customExercises, soreness, bevelHistory, today, plannedRid, doneToday, wp.keys, wp.fromFitbit, weekTargets, routineVariants]);
   const [rid, setRid] = useState(() => initialRid || log[dkey()]?.r || (hasFreeWorkout(seriesLog, dkey()) ? "free" : null) || (rec && rec.rid) || plannedRid || wp.nextRid || "d1");
   const [swapFor, setSwapFor] = useState(null);
@@ -124,6 +124,8 @@ export function TrainView({
   const dayLoads = (loads[today] || {})[rid] || {};
   const daySetLog = (seriesLog[today] || {})[rid] || {};
   const daySkips = ((skips || {})[today] || {})[rid] || {};
+  const d3Swaps = (swaps?.[today] || {}).d3 || {};
+  const d3Skips = ((skips || {})[today] || {}).d3 || {};
 
   const pickVariant = (variantId) => {
     if (!setRoutineVariants) return;
@@ -272,10 +274,10 @@ export function TrainView({
   }, [isFree, total, progress, logged, rid, activeVariantId, today, setLog]);
 
   useEffect(() => {
-    if (logged && logged.r === "d3") {
+    if (logged && logged.r === "d3" && didActualRun(d3Swaps, d3Skips)) {
       setRunLevel((prev) => recordRunSession(prev, { date: today, done: true }));
     }
-  }, [logged, today, setRunLevel]);
+  }, [logged, d3Swaps, d3Skips, today, setRunLevel]);
 
   // Acciones del modo entreno libre
   const freeExIds = useMemo(() => getFreeExIds(freeSessions, seriesLog, today), [freeSessions, seriesLog, today]);

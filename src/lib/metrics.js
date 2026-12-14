@@ -5,6 +5,7 @@ import { dkey, fromKey, addDays, dayDiff, pruneDays } from "./dates.js";
 import { median, mad, clamp, MAD_SCALE } from "./baselines.js";
 import { ROUTINES, day3Exercises, routineById } from "../data/program.js";
 import { SUBS, EXERCISE_LIBRARY } from "../data/subs.js";
+import { normalizeWorkout, isExtraActivity, resolveWorkoutKind } from "./workouts.js";
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -395,19 +396,228 @@ const firstInt = (txt, fallback) => {
   return m ? Number(m[0]) : fallback;
 };
 
+const BASE_SPORT_SETS = 6;
+const STRENGTH_LOG_IDS = new Set(["d1", "d2", "d4", "low"]);
+
+const LOWER_SPORT_SOCCER = Object.freeze({
+  muscles: Object.freeze({ calves: 1.0, quads: 0.9, hamstrings: 0.9, glutes: 0.7 }),
+  lowerBodyStress: true,
+  minStressMin: 1,
+});
+const LOWER_SPORT_COURT = Object.freeze({
+  muscles: Object.freeze({ calves: 0.9, quads: 0.7, glutes: 0.6, hamstrings: 0.5, shoulders: 0.4 }),
+  lowerBodyStress: true,
+  minStressMin: 1,
+});
+const LOWER_SPORT_FIELD = Object.freeze({
+  muscles: Object.freeze({ calves: 0.9, quads: 0.8, hamstrings: 0.7, glutes: 0.7 }),
+  lowerBodyStress: true,
+  minStressMin: 1,
+});
+const BIKE_LOAD = Object.freeze({
+  muscles: Object.freeze({ quads: 0.9, glutes: 0.5, calves: 0.4 }),
+  lowerBodyStress: false,
+});
+const SWIM_LOAD = Object.freeze({
+  muscles: Object.freeze({ lats: 0.7, shoulders: 0.8, upperBack: 0.5, core: 0.4 }),
+  lowerBodyStress: false,
+});
+const ROW_LOAD = Object.freeze({
+  muscles: Object.freeze({ upperBack: 0.7, lats: 0.7, quads: 0.6, hamstrings: 0.5, biceps: 0.4, core: 0.4 }),
+  lowerBodyStress: false,
+});
+const ELLIPTICAL_LOAD = Object.freeze({
+  muscles: Object.freeze({ quads: 0.7, glutes: 0.6, calves: 0.5 }),
+  lowerBodyStress: false,
+});
+const HIIT_LOAD = Object.freeze({
+  muscles: Object.freeze({ quads: 0.6, glutes: 0.5, chest: 0.4, shoulders: 0.4, core: 0.5 }),
+  lowerBodyStress: false,
+});
+const JUMP_ROPE_LOAD = Object.freeze({
+  muscles: Object.freeze({ calves: 1.0, quads: 0.4 }),
+  lowerBodyStress: true,
+  minStressMin: 20,
+});
+const RUN_LOAD = Object.freeze({
+  muscles: Object.freeze({ calves: 0.8, quads: 0.6, hamstrings: 0.4, glutes: 0.4 }),
+  lowerBodyStress: true,
+  minStressMin: 30,
+});
+const HIKE_LOAD = Object.freeze({
+  muscles: Object.freeze({ quads: 0.5, glutes: 0.5, calves: 0.6 }),
+  lowerBodyStress: false,
+});
+const MARTIAL_LOAD = Object.freeze({
+  muscles: Object.freeze({ shoulders: 0.7, upperBack: 0.5, core: 0.6, quads: 0.4 }),
+  lowerBodyStress: false,
+});
+const KICKBOX_LOAD = Object.freeze({
+  muscles: Object.freeze({ calves: 0.7, quads: 0.6, shoulders: 0.6, core: 0.5 }),
+  lowerBodyStress: true,
+  minStressMin: 20,
+});
+const PADDLE_LOAD = Object.freeze({
+  muscles: Object.freeze({ upperBack: 0.6, lats: 0.6, shoulders: 0.5, core: 0.5 }),
+  lowerBodyStress: false,
+});
+const SKI_LOAD = Object.freeze({
+  muscles: Object.freeze({ quads: 0.8, glutes: 0.6, core: 0.4 }),
+  lowerBodyStress: false,
+});
+const DANCE_SKATE_LOAD = Object.freeze({
+  muscles: Object.freeze({ calves: 0.6, quads: 0.5, glutes: 0.4 }),
+  lowerBodyStress: false,
+});
+const STRENGTH_GEN_LOAD = Object.freeze({
+  muscles: Object.freeze({ chest: 0.5, lats: 0.5, upperBack: 0.5, shoulders: 0.5, quads: 0.4, core: 0.4 }),
+  lowerBodyStress: false,
+});
+
+export const SPORT_MUSCLE_LOAD = Object.freeze({
+  SOCCER: LOWER_SPORT_SOCCER,
+  BASKETBALL: LOWER_SPORT_COURT,
+  VOLLEYBALL: LOWER_SPORT_COURT,
+  TENNIS: LOWER_SPORT_COURT,
+  BADMINTON: LOWER_SPORT_COURT,
+  SQUASH: LOWER_SPORT_COURT,
+  RACQUETBALL: LOWER_SPORT_COURT,
+  FOOTBALL: LOWER_SPORT_FIELD,
+  RUGBY: LOWER_SPORT_FIELD,
+  HOCKEY: LOWER_SPORT_FIELD,
+  BIKING: BIKE_LOAD,
+  CYCLING: BIKE_LOAD,
+  INDOOR_BIKING: BIKE_LOAD,
+  SPINNING: BIKE_LOAD,
+  MOUNTAIN_BIKING: BIKE_LOAD,
+  SWIMMING: SWIM_LOAD,
+  OPEN_WATER_SWIMMING: SWIM_LOAD,
+  ROWING: ROW_LOAD,
+  ROWING_MACHINE: ROW_LOAD,
+  ELLIPTICAL: ELLIPTICAL_LOAD,
+  STAIR_CLIMBING: ELLIPTICAL_LOAD,
+  STAIR_STEPPER: ELLIPTICAL_LOAD,
+  HIIT: HIIT_LOAD,
+  INTERVAL_TRAINING: HIIT_LOAD,
+  CIRCUIT_TRAINING: HIIT_LOAD,
+  CROSSFIT: HIIT_LOAD,
+  BOOTCAMP: HIIT_LOAD,
+  JUMP_ROPE: JUMP_ROPE_LOAD,
+  RUNNING: RUN_LOAD,
+  TREADMILL_RUNNING: RUN_LOAD,
+  TRAIL_RUNNING: RUN_LOAD,
+  HIKING: HIKE_LOAD,
+  MARTIAL_ARTS: MARTIAL_LOAD,
+  BOXING: MARTIAL_LOAD,
+  WRESTLING: MARTIAL_LOAD,
+  KICKBOXING: KICKBOX_LOAD,
+  KAYAKING: PADDLE_LOAD,
+  PADDLEBOARDING: PADDLE_LOAD,
+  CANOEING: PADDLE_LOAD,
+  SKIING: SKI_LOAD,
+  SNOWBOARDING: SKI_LOAD,
+  CROSS_COUNTRY_SKIING: SKI_LOAD,
+  SKATING: DANCE_SKATE_LOAD,
+  ROLLER_SKATING: DANCE_SKATE_LOAD,
+  DANCING: DANCE_SKATE_LOAD,
+  AEROBICS: DANCE_SKATE_LOAD,
+  WEIGHTLIFTING: STRENGTH_GEN_LOAD,
+  STRENGTH_TRAINING: STRENGTH_GEN_LOAD,
+  WEIGHTS: STRENGTH_GEN_LOAD,
+  WEIGHT_MACHINES: STRENGTH_GEN_LOAD,
+  CALISTHENICS: STRENGTH_GEN_LOAD,
+  SPORT: LOWER_SPORT_COURT,
+});
+
+function stripAccents(str) {
+  return String(str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
 /**
- * Series de trabajo por día y ejercicio: lo registrado en setLog y, para sesiones marcadas
- * con «Ya la hice» (log) sin series, las series planeadas de esa rutina. Entrenos de Fitbit
- * tipo «run» en días sin sesión de Shift cuentan como trote (patrón run).
- * @returns {Array<{ day: string, exId: string|null, pattern: string|null, muscles: object|null, sets: number, effSets: number, reps: number }>}
+ * Devuelve `{ muscles, lowerBodyStress, minStressMin? }` para un entreno de Fitbit o null si no carga grupos.
+ */
+export function workoutMuscleProfile(workout) {
+  if (!workout || typeof workout !== "object") return null;
+  const exType = typeof workout.exerciseType === "string" ? workout.exerciseType.trim().toUpperCase() : "";
+  if (exType === "GOLF" || exType === "WALKING" || exType === "TREADMILL_WALKING" || exType === "YOGA" || exType === "STRETCHING" || exType === "FLEXIBILITY" || exType === "MOBILITY") {
+    return null;
+  }
+  if (exType && SPORT_MUSCLE_LOAD[exType]) return SPORT_MUSCLE_LOAD[exType];
+
+  const t = stripAccents(workout.type || "").replace(/_/g, " ").toLowerCase();
+  if (/\bgolf\b|\byoga|\bstretch|\bestiram|\bflexib|\bmovilid|\bmobility/.test(t)) return null;
+  if (/\bpilates/.test(t)) return { muscles: { core: 0.6, glutes: 0.3 }, lowerBodyStress: false };
+  if (/\bfutbol americano|\bfootball|\brugby|\bhockey/.test(t)) return LOWER_SPORT_FIELD;
+  if (/\bfutbol|\bsoccer/.test(t)) return LOWER_SPORT_SOCCER;
+  if (/\bbasquet|\bbasket|\bbaloncesto|\bvoleib|\bvolley|\btenis|\btennis|\bpadel|\bbadminton|\bsquash|\bracquet|\braquet|\bracket/.test(t)) return LOWER_SPORT_COURT;
+  if (/\bjump.?rope|\bsaltar cuerda|\bcomba/.test(t)) return JUMP_ROPE_LOAD;
+  if (/\btrail|\bcorr|\brun|\btrote|\bcarrera|\bjog/.test(t)) return RUN_LOAD;
+  if (/\bbici|\bbik|\bcycl|\bciclis|\bspinning|\bride\b/.test(t)) return BIKE_LOAD;
+  if (/\bnatac|\bswim|\baguas abiertas/.test(t)) return SWIM_LOAD;
+  if (/\bremo\b|\browing/.test(t)) return ROW_LOAD;
+  if (/\belliptic|\beliptic|\bstair|\bescalador/.test(t)) return ELLIPTICAL_LOAD;
+  if (/\bhiit\b|\binterval|\bcircuit|\bcrossfit|\bbootcamp/.test(t)) return HIIT_LOAD;
+  if (/\bsenderis|\bhik/.test(t)) return HIKE_LOAD;
+  if (/\bkickbox/.test(t)) return KICKBOX_LOAD;
+  if (/\bmartial|\bartes marcial|\bbox(eo|ing)?\b|\bwrestl|\blucha\b/.test(t)) return MARTIAL_LOAD;
+  if (/\bkayak|\bpaddleboard|\bcano[ea]/.test(t)) return PADDLE_LOAD;
+  if (/\bski|\besqui|\bsnowboard/.test(t)) return SKI_LOAD;
+  if (/\bskat|\bpatin|\bdanc|\bbail|\baerobic/.test(t)) return DANCE_SKATE_LOAD;
+  if (/\bpesas|\bweight|\bstrength|\bfuerza|\bcalisten|\bmaquinas?\b/.test(t)) return STRENGTH_GEN_LOAD;
+
+  const kind = resolveWorkoutKind(workout);
+  if (kind === "run") return RUN_LOAD;
+  if (kind === "bike") return BIKE_LOAD;
+  if (kind === "sport") return LOWER_SPORT_COURT;
+  if (kind === "cardio") return HIIT_LOAD;
+  if (kind === "strength") return STRENGTH_GEN_LOAD;
+  return null;
+}
+
+/**
+ * Busca si ayer hubo un entreno externo de Fitbit que genere estrés de impacto en pierna/tobillo.
+ */
+export function findYesterdayLowerBodyStress(workouts, dateKey) {
+  if (!dateKey || !Array.isArray(workouts) || !workouts.length) return null;
+  const yesterday = shift(dateKey, -1);
+  let best = null;
+  for (const raw of workouts) {
+    const w = normalizeWorkout(raw);
+    if (!w || w.date !== yesterday || isExtraActivity(w) || !isNum(w.min) || w.min <= 0) continue;
+    const profile = workoutMuscleProfile(w);
+    if (!profile || !profile.lowerBodyStress) continue;
+    const minReq = profile.minStressMin ?? 20;
+    if (w.min < minReq) continue;
+    if (!best || w.min > best.min) {
+      best = {
+        id: w.id,
+        type: w.type,
+        kind: w.kind,
+        ...(w.exerciseType ? { exerciseType: w.exerciseType } : {}),
+        min: Math.round(w.min),
+      };
+    }
+  }
+  return best;
+}
+
+/**
+ * Series de trabajo por día y ejercicio: lo registrado en setLog, sesiones marcadas
+ * con «Ya la hice» (log) sin series, y deportes/entrenos de Fitbit (con anti-doble-conteo
+ * inteligente por tipo).
+ * @returns {Array<{ day: string, exId: string|null, pattern: string|null, muscles: object|null, sets: number, effSets: number, reps: number, at?: number|null }>}
  */
 function workEntries(setLog, { log = null, workouts = null, customExercises = null } = {}) {
   const out = [];
+  const daysWithSets = new Set();
   for (const [day, routines] of Object.entries(setLog || {})) {
     for (const exs of Object.values(routines || {})) {
       for (const [exId, series] of Object.entries(exs || {})) {
         const ok = (Array.isArray(series) ? series : []).filter((x) => x && isNum(x.reps) && x.reps > 0);
         if (!ok.length) continue;
+        daysWithSets.add(day);
         const custom = findCustomExercise(exId, customExercises);
         const meta = custom ? null : lookupExercise(exId);
         const muscles = exerciseMuscles(exId, customExercises);
@@ -449,12 +659,37 @@ function workEntries(setLog, { log = null, workouts = null, customExercises = nu
       });
     }
   }
-  for (const w of Array.isArray(workouts) ? workouts : []) {
-    if (!w || w.kind !== "run" || !w.start || !isNum(w.min)) continue;
-    const day = dkey(new Date(w.start));
-    if (log?.[day]?.r) continue;
-    const sets = Math.max(1, Math.round(w.min / 10));
-    out.push({ day, exId: null, pattern: "run", muscles: null, sets, effSets: sets, reps: sets * 10 });
+  for (const raw of Array.isArray(workouts) ? workouts : []) {
+    const w = normalizeWorkout(raw);
+    if (!w || !isNum(w.min) || w.min <= 0 || isExtraActivity(w)) continue;
+    const profile = workoutMuscleProfile(w);
+    if (!profile || !profile.muscles) continue;
+    const day = w.date;
+    const dayLogRid = log?.[day]?.r || null;
+    if (w.kind === "strength" && (STRENGTH_LOG_IDS.has(dayLogRid) || daysWithSets.has(day))) continue;
+    if (w.kind === "run" && dayLogRid === "d3") continue;
+
+    const durFactor = Math.min(2, w.min / 45);
+    let effortFactor = 1;
+    if (w.zones) {
+      const hi = (w.zones.vigorous || 0) + (w.zones.peak || 0);
+      effortFactor = clamp(0.85 + (hi / Math.max(1, w.min)) * 0.7, 0.85, 1.4);
+    } else if (isNum(w.azm)) {
+      effortFactor = clamp(0.85 + (w.azm / Math.max(1, w.min)) * 0.35, 0.85, 1.4);
+    }
+    const sets = Math.max(1, r1(BASE_SPORT_SETS * durFactor));
+    const effSets = BASE_SPORT_SETS * durFactor * effortFactor;
+    const startMs = w.start ? new Date(w.start).getTime() : NaN;
+    out.push({
+      day,
+      exId: null,
+      pattern: w.kind === "run" ? "run" : "sport",
+      muscles: profile.muscles,
+      sets,
+      effSets,
+      reps: Math.round(sets * 10),
+      at: Number.isFinite(startMs) ? startMs : null,
+    });
   }
   return out;
 }
@@ -471,34 +706,43 @@ function workEntries(setLog, { log = null, workouts = null, customExercises = nu
 export function muscleGroups(setLog, dateKey, { log = null, workouts = null, customExercises = null, soreness = null, now = null, sessionHour = 7, days = 7 } = {}) {
   // Hoy se mide «ahora»; un día pasado, al final de ese día.
   const ref = now instanceof Date ? now : dateKey === dkey() ? new Date() : new Date(fromKey(dateKey).getTime() + 23.99 * 3600e3);
-  // Hora real de la sesión: cuando se marcó en el log (si cae ese mismo día); si no, `sessionHour`.
-  const sessionStart = (day) => {
+  const entries = workEntries(setLog, { log, workouts, customExercises });
+  // Hora real de la sesión: prioridad a la marca propia del entreno (p. ej. Fitbit por la tarde), luego `log.at`, luego `sessionHour`.
+  const logStart = (day) => {
     const at = Number(log?.[day]?.at);
     if (Number.isFinite(at) && at > 0 && dkey(new Date(at)) === day) return at;
     return fromKey(day).getTime() + sessionHour * 3600e3;
   };
-  const entries = workEntries(setLog, { log, workouts, customExercises });
+  const groupAtByDay = {};
   const trainedDaysByGroup = {};
   for (const e of entries) {
     if (!(e.sets > 0)) continue;
+    const entryAt = isNum(e.at) && e.at > 0 && dkey(new Date(e.at)) === e.day ? e.at : null;
     for (const [g, w] of Object.entries(e.muscles || PATTERN_MUSCLES[e.pattern] || {})) {
       if (!(w > 0)) continue;
       if (!trainedDaysByGroup[g]) trainedDaysByGroup[g] = new Set();
       trainedDaysByGroup[g].add(e.day);
+      if (entryAt) {
+        if (!groupAtByDay[e.day]) groupAtByDay[e.day] = {};
+        if (!groupAtByDay[e.day][g] || entryAt > groupAtByDay[e.day][g]) groupAtByDay[e.day][g] = entryAt;
+      }
     }
   }
+  const sessionStart = (day, group = null) => (group && groupAtByDay[day]?.[group]) || logStart(day);
 
   const dayEffLoad = {};
   const last = {};
   const sets = {};
   const reps = {};
   for (const e of entries) {
-    const hoursAgo = (ref - sessionStart(e.day)) / 3600e3;
-    if (hoursAgo < 0) continue;
-    const inWindow = hoursAgo <= days * 24;
+    const baseHoursAgo = (ref - sessionStart(e.day)) / 3600e3;
+    if (baseHoursAgo < 0 && !groupAtByDay[e.day]) continue;
     if (!dayEffLoad[e.day]) dayEffLoad[e.day] = {};
     for (const [g, w] of Object.entries(e.muscles || PATTERN_MUSCLES[e.pattern] || {})) {
       if (!(w > 0)) continue;
+      const hoursAgo = (ref - sessionStart(e.day, g)) / 3600e3;
+      if (hoursAgo < 0) continue;
+      const inWindow = hoursAgo <= days * 24;
       dayEffLoad[e.day][g] = (dayEffLoad[e.day][g] || 0) + e.effSets * w;
       if (inWindow) {
         sets[g] = (sets[g] || 0) + e.sets * w;
@@ -510,9 +754,9 @@ export function muscleGroups(setLog, dateKey, { log = null, workouts = null, cus
 
   const fatigue = {};
   for (const [day, groupMap] of Object.entries(dayEffLoad)) {
-    const hoursAgo = (ref - sessionStart(day)) / 3600e3;
-    if (hoursAgo < 0) continue;
     for (const [g, rawEff] of Object.entries(groupMap)) {
+      const hoursAgo = (ref - sessionStart(day, g)) / 3600e3;
+      if (hoursAgo < 0) continue;
       const profile = MUSCLE_PROFILE[g] || DEFAULT_PROFILE;
       const decay = recoveryDecay(hoursAgo, profile.recoveryHours);
       if (decay <= 0) continue;
@@ -586,7 +830,9 @@ const RECOMMENDABLE = ["d1", "d2", "d3", "d4"];
  * @returns {{ rid: string|null, kind: "train"|"low"|"done", readiness: number|null, reason: string,
  *            fresh: Array, tired: Array, ranking: Array<{ rid, readiness, score }> }}
  */
-export function recommendTraining({ groups, recovery = null, plannedRid = null, doneToday = null, weekDone = [], routineVariants = {}, setLog = null, today = null }) {
+export function recommendTraining({ groups, recovery = null, plannedRid = null, doneToday = null, weekDone = [], routineVariants = {}, setLog = null, today = null, workouts = null }) {
+  const refDate = today || dkey();
+  const stress = findYesterdayLowerBodyStress(workouts, refDate);
   const byGroup = Object.fromEntries((groups || []).map((g) => [g.group, g]));
   const ranking = RECOMMENDABLE.map((rid) => {
     const weights = routineMuscles(rid, routineVariants?.[rid]);
@@ -594,28 +840,41 @@ export function recommendTraining({ groups, recovery = null, plannedRid = null, 
     const tot = main.reduce((a, [, w]) => a + w, 0);
     const readiness = tot ? Math.round(main.reduce((a, [g, w]) => a + w * (byGroup[g]?.pct ?? 100), 0) / tot) : 100;
     const timesThisWeek = weekDone.filter((r) => r === rid).length;
-    const score = readiness + (rid === plannedRid ? 6 : 0) + (timesThisWeek ? -10 * timesThisWeek : 6);
-    return { rid, readiness, score, main: main.sort((a, b) => b[1] - a[1]).map(([g]) => g) };
+    const avoided = Boolean(stress && (rid === "d2" || rid === "d3"));
+    const score = readiness + (rid === plannedRid ? 6 : 0) + (timesThisWeek ? -10 * timesThisWeek : 6) - (avoided ? 100 : 0);
+    return { rid, readiness, score, main: main.sort((a, b) => b[1] - a[1]).map(([g]) => g), ...(avoided ? { avoided: true } : {}) };
   }).sort((a, b) => b.score - a.score);
+
+  const verb = stress ? (stress.kind === "sport" ? "jugaste" : "hiciste") : null;
+  const stressMessage = stress
+    ? `Ayer ${verb} ${stress.type} (${stress.min} min): priorizamos descanso de rodilla y tobillo antes de cargar pierna.`
+    : null;
+  const lowerBodyProtection = stress
+    ? { workout: stress, avoided: ["d2", "d3"], message: stressMessage }
+    : null;
 
   const tired = (groups || []).filter((g) => g.status !== "recovered").sort((a, b) => a.pct - b.pct);
   const didToday = doneToday || (setLog && today && hasFreeWorkout(setLog, today) ? "free" : null);
   if (didToday) {
-    return { rid: null, kind: "done", readiness: null, reason: "Ya entrenaste hoy: deja que los músculos recuperen.", fresh: [], tired, ranking };
+    return { rid: null, kind: "done", readiness: null, reason: "Ya entrenaste hoy: deja que los músculos recuperen.", fresh: [], tired, ranking, lowerBodyProtection };
   }
-  const top = ranking[0];
+  const eligible = stress ? ranking.filter((r) => r.rid !== "d2" && r.rid !== "d3") : ranking;
+  const top = eligible[0] || ranking[0];
   const fresh = top.main.map((g) => byGroup[g]).filter(Boolean).slice(0, 3);
   if (isNum(recovery) && (recovery < 34 || (recovery < 50 && top.readiness < 70))) {
     return {
       rid: "low", kind: "low", readiness: top.readiness,
-      reason: `Recuperación ${Math.round(recovery)} %: hoy rinde más una sesión suave que cargar músculos.`,
-      fresh, tired, ranking,
+      reason: stress
+        ? `Recuperación ${Math.round(recovery)} % tras ${stress.type} (${stress.min} min): hoy rinde más una sesión suave para cuidar rodilla y tobillo.`
+        : `Recuperación ${Math.round(recovery)} %: hoy rinde más una sesión suave que cargar músculos.`,
+      fresh, tired, ranking, lowerBodyProtection,
     };
   }
   const avoid = tired.find((g) => !top.main.includes(g.group));
-  const reason = (top.readiness >= 80 ? "Los músculos de esta rutina están frescos." : "Es la rutina con los músculos más recuperados.")
-    + (avoid ? ` Dejas descansar ${avoid.label.toLowerCase()} (${avoid.pct} %).` : "");
-  return { rid: top.rid, kind: "train", readiness: top.readiness, reason, fresh, tired, ranking };
+  const reason = stressMessage
+    || ((top.readiness >= 80 ? "Los músculos de esta rutina están frescos." : "Es la rutina con los músculos más recuperados.")
+      + (avoid ? ` Dejas descansar ${avoid.label.toLowerCase()} (${avoid.pct} %).` : ""));
+  return { rid: top.rid, kind: "train", readiness: top.readiness, reason, fresh, tired, ranking, lowerBodyProtection };
 }
 
 // ───────────────────────── Cardio Focus y zonas ─────────────────────────

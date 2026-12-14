@@ -194,3 +194,20 @@ test("buildWeekReview integra votos por identidad, sesiones, Fitbit, hábitos, d
   assert.equal(withFree.sessions.value, 3);
   assert.equal(withFree.votes.find((r) => r.id === "atleta").votes, 6);
 });
+
+test("buildWeekReview cuenta Fútbol en d3 automáticamente y respeta workoutLinks 'none'", () => {
+  const soccer = { id: "soc-rev", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", start: new Date(2026, 10, 10, 19, 0).toISOString(), min: 60 };
+  const auto = buildWeekReview({ mondayKey: mk, today: "2026-11-11", workouts: [soccer], identities: DEFAULT_IDENTITIES });
+  assert.equal(auto.sessions.value, 1);
+  assert.equal(auto.votes.find((r) => r.id === "atleta").votes, 1);
+
+  const manualNone = buildWeekReview({
+    mondayKey: mk,
+    today: "2026-11-11",
+    workouts: [soccer],
+    workoutLinks: { "soc-rev": "none" },
+    identities: DEFAULT_IDENTITIES,
+  });
+  assert.equal(manualNone.sessions.value, 0);
+  assert.equal(manualNone.votes.find((r) => r.id === "atleta").votes, 0);
+});

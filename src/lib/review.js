@@ -1,6 +1,6 @@
 // Revisión semanal y frasco de logros (D3). Lógica pura sin interfaz; pruebas en tests/review.test.mjs.
 import { dkey, fromKey, addDays, mondayOf, dayDiff, pruneDays } from "./dates.js";
-import { fitbitWeek, fitbitSession } from "./planner.js";
+import { fitbitWeek, resolveWeekTargets } from "./planner.js";
 import { weekProgress } from "./home.js";
 import { weekVotes, topIdentity, votesPhrase } from "./identity.js";
 import { dopamineWeekStats } from "./dopamine.js";
@@ -120,28 +120,29 @@ export function sleepWeekStats(sleep, keys, todayIdx = 6) {
   };
 }
 
-function weekSessionCoverage(keys, todayIdx, log, workouts, weekPlan) {
+function weekSessionCoverage(keys, todayIdx, log, workouts, weekPlan, workoutLinks = {}) {
   const last = keys.length ? Math.min(keys.length - 1, Number.isFinite(todayIdx) ? todayIdx : keys.length - 1) : -1;
   const fixed = {};
+  const scopedLog = {};
   for (let i = 0; i <= last; i++) {
     const k = keys[i];
-    if (log && log[k] && log[k].r) fixed[i] = log[k].r;
+    if (log && log[k] && log[k].r) {
+      fixed[i] = log[k].r;
+      scopedLog[k] = log[k];
+    }
   }
-  const fit = fitbitWeek(workouts, keys);
   const mk = keys[0];
+  const targets = resolveWeekTargets(weekPlan, mk);
   const storedPlan = weekPlan && weekPlan[mk] && Array.isArray(weekPlan[mk].plan) ? weekPlan[mk].plan : null;
+  const fit = fitbitWeek(workouts, keys, { workoutLinks, targets, planned: storedPlan, log: scopedLog });
   const fromFitbit = {};
   for (let i = 0; i <= last; i++) {
     const f = fit[i];
-    if (!f || !f.session || fixed[i]) continue;
-    const planned = storedPlan ? storedPlan[i] : null;
-    const r = fitbitSession(f.session.kind, planned, Object.values(fixed));
-    if (r) {
-      fixed[i] = r;
-      fromFitbit[i] = r;
-    }
+    if (!f || !f.sessionSlot || fixed[i]) continue;
+    fixed[i] = f.sessionSlot;
+    fromFitbit[i] = f.sessionSlot;
   }
-  return { fixed, fromFitbit };
+  return { fixed, fromFitbit, targets };
 }
 
 // Resumen completo de una semana para la vista «Revisión semanal».
@@ -157,7 +158,9 @@ export function buildWeekReview({
   fixed,
   fromFitbit,
   workouts,
+  workoutLinks = {},
   weekPlan,
+  targets = null,
   dopamine,
   dopamineDefs,
   sleep,
@@ -167,9 +170,10 @@ export function buildWeekReview({
   const mk = mondayKey || currentWeekMonday();
   const keys = weekKeys(mk);
   const idx = Number.isFinite(todayIdx) ? todayIdx : resolveWeekTodayIdx(keys, today || dkey());
-  const derived = fixed && fromFitbit ? null : weekSessionCoverage(keys, idx, log, workouts, weekPlan);
+  const derived = fixed && fromFitbit ? null : weekSessionCoverage(keys, idx, log, workouts, weekPlan, workoutLinks);
   const resolvedFixed = fixed || derived.fixed;
   const resolvedFromFitbit = fromFitbit || derived.fromFitbit;
+  const resolvedTargets = targets || (derived && derived.targets) || resolveWeekTargets(weekPlan, mk);
 
   const votes = weekVotes({
     keys,
@@ -180,12 +184,15 @@ export function buildWeekReview({
     log,
     setLog,
     fromFitbit: resolvedFromFitbit,
+    workouts,
+    workoutLinks,
+    weekPlan,
     dopamine,
     dopamineDefs,
     sleep,
   });
   const top = topIdentity(votes);
-  const progress = weekProgress({ keys, todayIdx: idx, fixed: resolvedFixed, habits, habitDefs, workouts, setLog });
+  const progress = weekProgress({ keys, todayIdx: idx, fixed: resolvedFixed, habits, habitDefs, workouts, setLog, targets: resolvedTargets, workoutLinks, log });
   const dopa = dopamineWeekStats({ keys, todayIdx: idx, dopamine, dopamineDefs });
   const sleepStats = sleepWeekStats(sleep, keys, idx);
   const weekWins = winsForWeek(wins, keys);

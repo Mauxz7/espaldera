@@ -36,8 +36,11 @@ export function ReviewView({
   onDismissWeeklyEmailMessage = null,
   hasSyncConfig = false,
   onOpenSettings = null,
+  workoutLinks: workoutLinksProp = undefined,
 }) {
   const [workouts] = usePersisted("workouts", []);
+  const [localWorkoutLinks] = usePersisted("workoutLinks", {});
+  const workoutLinks = workoutLinksProp !== undefined ? workoutLinksProp : localWorkoutLinks;
   const [identities] = usePersisted("identities", DEFAULT_IDENTITIES);
   const [dopamine] = usePersisted("dopamine", {});
   const [dopamineDefs] = usePersisted("dopamineDefs", DEFAULT_DOPAMINE_DEFS);
@@ -80,6 +83,7 @@ export function ReviewView({
         log,
         setLog,
         workouts,
+        workoutLinks,
         weekPlan,
         dopamine,
         dopamineDefs,
@@ -87,7 +91,7 @@ export function ReviewView({
         wins,
         reviews,
       }),
-    [activeKey, isCurrent, wp.todayIdx, wp.fixed, wp.fromFitbit, habits, habitDefs, identities, log, setLog, workouts, weekPlan, dopamine, dopamineDefs, sleep, wins, reviews],
+    [activeKey, isCurrent, wp.todayIdx, wp.fixed, wp.fromFitbit, habits, habitDefs, identities, log, setLog, workouts, workoutLinks, weekPlan, dopamine, dopamineDefs, sleep, wins, reviews],
   );
 
   // Calcula sesiones y meta dinámica semanal (soporta rutinas repetidas y metas distintas de 4).
@@ -100,11 +104,12 @@ export function ReviewView({
         habits,
         habitDefs,
         workouts,
+        workoutLinks,
         setLog,
         targets: wp.targets,
       }).sessions;
     }
-    const past = weekState(weekPlan, log, activeKey, workouts, null, { noTail: true });
+    const past = weekState(weekPlan, log, activeKey, workouts, null, { noTail: true, workoutLinks });
     return weekProgress({
       keys: summary.keys,
       todayIdx: summary.todayIdx,
@@ -112,10 +117,11 @@ export function ReviewView({
       habits,
       habitDefs,
       workouts,
+      workoutLinks,
       setLog,
       targets: past.targets,
     }).sessions;
-  }, [isCurrent, summary.keys, summary.todayIdx, wp.fixed, wp.targets, weekPlan, log, activeKey, workouts, habits, habitDefs, setLog]);
+  }, [isCurrent, summary.keys, summary.todayIdx, wp.fixed, wp.targets, weekPlan, log, activeKey, workouts, workoutLinks, habits, habitDefs, setLog]);
 
   const [winText, setWinText] = useState("");
   const [emailWeek, setEmailWeek] = useState("anterior");

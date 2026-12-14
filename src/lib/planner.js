@@ -4,7 +4,16 @@ import { dkey, fromKey, addDays, mondayOf, dayDiff, pruneDays, DAYS_LONG } from 
 import { routineById } from "../data/program.js";
 import { calNight, calExamSoon } from "./calendar.js";
 import { hasFreeWorkout } from "./metrics.js";
-import { normalizeWorkout, isTrainingWorkout } from "./workouts.js";
+import {
+  FIT_SESSION_MIN,
+  FIT_EFFORT_MIN,
+  WORKOUT_LINK_VALUES,
+  pruneWorkoutLinks,
+  resolveFitbitSessionSlot,
+  resolveFitbitWeek,
+} from "./workouts.js";
+
+export { FIT_SESSION_MIN, FIT_EFFORT_MIN, WORKOUT_LINK_VALUES, pruneWorkoutLinks };
 
 export const MAIN = ["d1", "d2", "d3", "d4"];
 
@@ -272,66 +281,24 @@ export function rankPlans(office, fixed, fromIdx, night, effort, exam, tail, bev
 }
 
 // Entrenos de Fitbit (clave `workouts`, solo lectura) por día de la semana.
-// Fuerza o running de FIT_SESSION_MIN o más cuentan como la sesión del día; cualquier entreno
-// de FIT_EFFORT_MIN o más (raqueta, fútbol, «Activity»…) cuenta como esfuerzo para no poner pierna al día siguiente.
-export const FIT_SESSION_MIN = 20;
-export const FIT_EFFORT_MIN = 30;
-const STRENGTH_ORDER = ["d1", "d4", "d2"];
-
-export function fitbitWeek(workouts, keys) {
-  const byDay = keys.map(() => ({ training: [], extra: [] }));
-  for (const raw of Array.isArray(workouts) ? workouts : []) {
-    const nw = normalizeWorkout(raw);
-    if (!nw) continue;
-    const i = keys.indexOf(nw.date);
-    if (i < 0) continue;
-    const item = {
-      id: nw.id,
-      kind: nw.kind,
-      type: nw.type || "Entreno",
-      min: nw.min != null && nw.min > 0 ? Math.round(nw.min) : 0,
-      ...(nw.exerciseType ? { exerciseType: nw.exerciseType } : {}),
-    };
-    if (isTrainingWorkout(nw)) byDay[i].training.push(item);
-    else byDay[i].extra.push(item);
-  }
-  return byDay.map(({ training, extra }) => {
-    if (!training.length && !extra.length) return null;
-    const total = training.reduce((a, w) => a + w.min, 0);
-    const extraMin = extra.reduce((a, w) => a + w.min, 0);
-    const main = training.slice().sort((a, b) => b.min - a.min)[0] || null;
-    const session = training.filter((w) => (w.kind === "strength" || w.kind === "run") && w.min >= FIT_SESSION_MIN).sort((a, b) => b.min - a.min)[0] || null;
-    return {
-      list: training,
-      training,
-      extra,
-      count: training.length,
-      total,
-      extraCount: extra.length,
-      extraMin,
-      main: session || main,
-      session,
-      effort: training.some((w) => w.min >= FIT_EFFORT_MIN) || !!session,
-    };
-  });
+// Fuerza, running, deportes (salvo golf), bici y cardio de FIT_SESSION_MIN o más cubren
+// automáticamente un slot semanal (respetando overrides en `workoutLinks`); cualquier entreno
+// de FIT_EFFORT_MIN o más cuenta como esfuerzo para no poner pierna al día siguiente.
+export function fitbitWeek(workouts, keys, optsOrLinks = {}, targets = null) {
+  return resolveFitbitWeek(workouts, keys, optsOrLinks, targets);
 }
 
-// Qué sesión del plan cubre un entreno de Fitbit: la planeada ese día si es del mismo tipo y queda pendiente; si no, la siguiente pendiente según targets.
-export function fitbitSession(kind, planned, done, targets = DEFAULT_WEEK_TARGETS) {
-  const norm = normalizeWeekTargets(targets);
-  const doneCounts = countMainCodes(done);
-  const hasRemaining = (code) => (doneCounts[code] || 0) < (norm[code] || 0);
-  if (kind === "run") return hasRemaining("d3") ? "d3" : null;
-  if (kind !== "strength") return null;
-  if (planned && STRENGTH_ORDER.includes(planned) && hasRemaining(planned)) return planned;
-  return STRENGTH_ORDER.find((r) => hasRemaining(r)) || null;
+// Qué sesión del plan cubre un entreno de Fitbit: usa `workoutLinks` manual si existe,
+// o la regla automática por categoría/tipo respetando las cuotas pendientes en `targets`.
+export function fitbitSession(workoutOrKind, planned, done, targets = DEFAULT_WEEK_TARGETS, workoutLinks = null) {
+  return resolveFitbitSessionSlot(workoutOrKind, planned, done, targets, workoutLinks);
 }
 
 // Cola de la semana anterior: lo hecho (registro o Fitbit) en sábado y domingo; si esos días todavía no
 // pasan (vista previa desde el fin de semana), lo planeado. Un día que ya pasó sin entreno cuenta como descanso.
-export function weekTail(weekPlan, log, mk, workouts, calBusy, today = dkey()) {
+export function weekTail(weekPlan, log, mk, workouts, calBusy, today = dkey(), workoutLinks = {}) {
   const prevMk = dkey(addDays(fromKey(mk), -7));
-  const pw = weekState(weekPlan, log, prevMk, workouts, calBusy, { noTail: true });
+  const pw = weekState(weekPlan, log, prevMk, workouts, calBusy, { noTail: true, workoutLinks });
   const pick = (i) => (pw.fixed[i] || (pw.keys[i] >= today ? pw.arr[i] : null)) || null;
   const r1 = pick(6);
   return { r1, r2: pick(5), effort1: !!pw.effort[6], eve1: !!r1 && isEvening(pw.office, pw.night, 6) };
@@ -561,6 +528,7 @@ export function applyBevelAdjustment({ arr, keys, office, night, fixed, effort, 
 export function weekState(weekPlan, log, mk, workouts, calBusy, opts = {}) {
   const keys = Array.from({ length: 7 }, (_, i) => dkey(addDays(fromKey(mk), i)));
   const stored = (weekPlan || {})[mk];
+  const workoutLinks = opts.workoutLinks && typeof opts.workoutLinks === "object" ? opts.workoutLinks : {};
   const lastKey = Object.keys(weekPlan || {})
     .filter((k) => DATE_KEY_RE.test(k) && k <= mk && weekPlan[k] && weekPlan[k].office)
     .sort()
@@ -570,21 +538,34 @@ export function weekState(weekPlan, log, mk, workouts, calBusy, opts = {}) {
   // Las marcas no se heredan de otra semana.
   const night = (stored && Array.isArray(stored.night) && stored.night) || calNight(calBusy, keys);
   const exam = calExamSoon(calBusy, keys);
-  const tail = opts.noTail ? null : weekTail(weekPlan, log, mk, workouts, calBusy, opts.today);
+  const tail = opts.noTail ? null : weekTail(weekPlan, log, mk, workouts, calBusy, opts.today, workoutLinks);
   const defaultTargets = resolveDefaultTargets(weekPlan, mk);
   const targets = opts.targets ? normalizeWeekTargets(opts.targets) : resolveWeekTargets(weekPlan, mk);
   const totalTarget = sumTargets(targets);
 
   const fixed = {};
   keys.forEach((k, i) => { if (log && log[k]) fixed[i] = log[k].r; });
-  const fit = fitbitWeek(workouts, keys);
+  const fit = fitbitWeek(workouts, keys, {
+    workoutLinks,
+    targets,
+    planned: stored && Array.isArray(stored.plan) ? stored.plan : null,
+    log,
+  });
   const effort = fit.map((f) => !!(f && f.effort));
   const fromFitbit = {};
+  const fitLinks = {};
   fit.forEach((f, i) => {
-    if (!f || !f.session || fixed[i]) return;
-    const planned = stored && Array.isArray(stored.plan) ? stored.plan[i] : null;
-    const r = fitbitSession(f.session.kind, planned, Object.values(fixed), targets);
-    if (r) { fixed[i] = r; fromFitbit[i] = r; }
+    if (!f) return;
+    if (Array.isArray(f.links)) {
+      for (const link of f.links) {
+        if (link?.workout?.id) {
+          fitLinks[link.workout.id] = { ...link, dayIdx: i, date: keys[i] };
+        }
+      }
+    }
+    if (!f.sessionSlot || fixed[i]) return;
+    fixed[i] = f.sessionSlot;
+    fromFitbit[i] = f.sessionSlot;
   });
 
   const doneCounts = countMainCodes(fixed);
@@ -644,6 +625,8 @@ export function weekState(weekPlan, log, mk, workouts, calBusy, opts = {}) {
     fit,
     effort,
     fromFitbit,
+    fitLinks,
+    workoutLinks,
     exam,
     tail,
     bevelAdjustment,
@@ -655,13 +638,15 @@ export function weekState(weekPlan, log, mk, workouts, calBusy, opts = {}) {
   };
 }
 
+export const buildWeekState = weekState;
+
 /**
  * Actualiza la mezcla semanal de sesiones dentro de `weekPlan` (sin tocar días ya completados)
  * y recalcula el plan desde hoy en adelante.
  */
-export function applyWeekTargets(weekPlan, mk, nextTargets, { applyFuture = false, log = {}, workouts = [], calBusy = null, today = dkey() } = {}) {
+export function applyWeekTargets(weekPlan, mk, nextTargets, { applyFuture = false, log = {}, workouts = [], calBusy = null, workoutLinks = {}, today = dkey() } = {}) {
   const normalized = normalizeWeekTargets(nextTargets);
-  const cur = weekState(weekPlan, log, mk, workouts, calBusy, { targets: normalized, today });
+  const cur = weekState(weekPlan, log, mk, workouts, calBusy, { targets: normalized, workoutLinks, today });
   const todayIdx = cur.keys.indexOf(today);
   const fromIdx = todayIdx >= 0 ? todayIdx : 0;
   const ranked = rankPlans(cur.office, cur.fixed, fromIdx, cur.night, cur.effort, cur.exam, cur.tail, null, normalized);
@@ -679,13 +664,16 @@ export function useWeekPlan(log, opts = {}) {
   const [weekPlan, setWeekPlan] = usePersisted("weekPlan", {});
   const [workouts] = usePersisted("workouts", []); // de Fitbit; solo lectura
   const [calBusy] = usePersisted("calBusy", null); // de Google Calendar; solo lectura
+  const [localWorkoutLinks, setLocalWorkoutLinks] = usePersisted("workoutLinks", {});
+  const workoutLinks = opts && opts.workoutLinks !== undefined ? opts.workoutLinks : localWorkoutLinks;
+  const setWorkoutLinks = (opts && opts.setWorkoutLinks) || setLocalWorkoutLinks;
   const today = dkey();
   const mk = dkey(mondayOf(new Date()));
   const todayIdx = dayDiff(today, mk);
   const bevel = opts && typeof opts === "object" ? (opts.bevelDay || opts.bevel || (opts.recovery ? opts : null)) : null;
   const ws = useMemo(
-    () => weekState(weekPlan, log, mk, workouts, calBusy, bevel ? { bevel, today } : { today }),
-    [weekPlan, log, mk, workouts, calBusy, bevel, today],
+    () => weekState(weekPlan, log, mk, workouts, calBusy, bevel ? { bevel, workoutLinks, today } : { workoutLinks, today }),
+    [weekPlan, log, mk, workouts, calBusy, workoutLinks, bevel, today],
   );
 
   const save = (all, office, plan, night) => {
@@ -698,7 +686,7 @@ export function useWeekPlan(log, opts = {}) {
   };
   // Reacomodar: recoloca lo pendiente de hoy en adelante y, en cada toque, pasa a la siguiente mejor opción.
   const shuffle = () => setWeekPlan((all) => {
-    const cur = weekState(all, log, mk, workouts, calBusy, { today });
+    const cur = weekState(all, log, mk, workouts, calBusy, { workoutLinks, today });
     const ranked = rankPlans(cur.office, cur.fixed, todayIdx, cur.night, cur.effort, cur.exam, cur.tail, null, cur.targets);
     const ok = ranked.filter((p) => p.score < 1000);
     const pool = (ok.length ? ok : ranked).slice(0, 6);
@@ -706,18 +694,30 @@ export function useWeekPlan(log, opts = {}) {
     return save(all, cur.office, pool[(idx + 1) % pool.length].arr, cur.night);
   });
   const toggleOffice = (i) => setWeekPlan((all) => {
-    const cur = weekState(all, log, mk, workouts, calBusy, { today });
+    const cur = weekState(all, log, mk, workouts, calBusy, { workoutLinks, today });
     const office = cur.office.map((v, k) => (k === i ? !v : v));
     return save(all, office, rankPlans(office, cur.fixed, todayIdx, cur.night, cur.effort, cur.exam, cur.tail, null, cur.targets)[0].arr, cur.night);
   });
   const toggleNight = (i) => setWeekPlan((all) => {
-    const cur = weekState(all, log, mk, workouts, calBusy, { today });
+    const cur = weekState(all, log, mk, workouts, calBusy, { workoutLinks, today });
     const night = cur.night.map((v, k) => (k === i ? !v : v));
     return save(all, cur.office, rankPlans(cur.office, cur.fixed, todayIdx, night, cur.effort, cur.exam, cur.tail, null, cur.targets)[0].arr, night);
   });
   const setTargets = (nextTargets, { applyFuture = false } = {}) => setWeekPlan((all) => (
-    applyWeekTargets(all, mk, nextTargets, { applyFuture, log, workouts, calBusy, today })
+    applyWeekTargets(all, mk, nextTargets, { applyFuture, log, workouts, calBusy, workoutLinks, today })
   ));
+  const setWorkoutLink = (workoutId, value) => {
+    if (!workoutId || typeof workoutId !== "string") return;
+    setWorkoutLinks((all) => {
+      const next = { ...(all && typeof all === "object" && !Array.isArray(all) ? all : {}) };
+      if (!value || value === "auto") {
+        delete next[workoutId];
+      } else if (WORKOUT_LINK_VALUES.includes(value)) {
+        next[workoutId] = value;
+      }
+      return pruneWorkoutLinks(next, today);
+    });
+  };
   const dayInfo = (w, m, dateKey) => {
     const i = dayDiff(dateKey, m);
     const rid = w.arr[i] || null;
@@ -728,7 +728,7 @@ export function useWeekPlan(log, opts = {}) {
   };
   const info = (dateKey) => {
     const m = dkey(mondayOf(fromKey(dateKey)));
-    return dayInfo(m === mk ? ws : weekState(weekPlan, log, m, workouts, calBusy, { today }), m, dateKey);
+    return dayInfo(m === mk ? ws : weekState(weekPlan, log, m, workouts, calBusy, { workoutLinks, today }), m, dateKey);
   };
   // Próximos 14 días (para Google Calendar), calculando cada semana una sola vez.
   const upcoming = useMemo(() => {
@@ -736,14 +736,14 @@ export function useWeekPlan(log, opts = {}) {
     return Array.from({ length: 14 }, (_, n) => {
       const k = dkey(addDays(fromKey(today), n));
       const m = dkey(mondayOf(fromKey(k)));
-      if (!cache[m]) cache[m] = weekState(weekPlan, log, m, workouts, calBusy, { today });
+      if (!cache[m]) cache[m] = weekState(weekPlan, log, m, workouts, calBusy, { workoutLinks, today });
       return dayInfo(cache[m], m, k);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ws, today, weekPlan, log, workouts, calBusy]);
+  }, [ws, today, weekPlan, log, workouts, calBusy, workoutLinks]);
   const nextRid = ws.arr.slice(todayIdx).find((r, k) => r && !ws.fixed[todayIdx + k]) || null;
   const late = ws.arr.some((r, i) => r && i < todayIdx && !ws.fixed[i]);
-  return { ...ws, todayIdx, shuffle, toggleOffice, toggleNight, setTargets, info, nextRid, late, upcoming };
+  return { ...ws, todayIdx, shuffle, toggleOffice, toggleNight, setTargets, setWorkoutLink, info, nextRid, late, upcoming };
 }
 
 export function computeStreak(log, setLog = null) {

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { Flame, Dumbbell, HeartPulse, ChevronRight } from "lucide-react";
-import { trainingLoads, cardioFocus, muscleGroups, FRESH_STATUS } from "../lib/metrics.js";
+import { Flame, Dumbbell, HeartPulse, ChevronRight, ShieldAlert } from "lucide-react";
+import { trainingLoads, cardioFocus, muscleGroups, recommendTraining, FRESH_STATUS } from "../lib/metrics.js";
+import { routineById } from "../data/program.js";
 import { Card, SectionTitle, StatusDot } from "./ui.jsx";
 import { LOAD_STATUS_META, TrainingLoadSheet } from "./TrainingLoadSheet.jsx";
 import { MuscleGroupsSheet } from "./MuscleGroupsSheet.jsx";
@@ -131,6 +132,20 @@ export function FitnessSection({ bevelHistory, workouts, setLog, log, customExer
     () => muscleGroups(setLog, selectedDate, { log, workouts, customExercises, soreness }),
     [setLog, log, workouts, customExercises, soreness, selectedDate],
   );
+  const recDay = bevelHistory?.byDate?.[selectedDate]?.recovery;
+  const recoveryScore = recDay && recDay.mode !== "missing" && typeof recDay.score === "number" ? recDay.score : null;
+  const trainRec = useMemo(
+    () => recommendTraining({
+      groups: muscles.groups,
+      recovery: recoveryScore,
+      doneToday: log?.[selectedDate]?.r || null,
+      setLog,
+      today: selectedDate,
+      workouts,
+    }),
+    [muscles.groups, recoveryScore, log, selectedDate, setLog, workouts],
+  );
+  const safeRoutine = trainRec?.rid && trainRec.rid !== "low" ? routineById(trainRec.rid) : null;
   const tiredest = muscles.groups.filter((g) => g.status !== "recovered").sort((a, b) => a.pct - b.pct).slice(0, 3);
   const previewColor = (group) => {
     const g = muscles.groups.find((x) => x.group === group);
@@ -259,6 +274,22 @@ export function FitnessSection({ bevelHistory, workouts, setLog, log, customExer
             </div>
           </div>
         </Card>
+        {trainRec?.lowerBodyProtection && (
+          <Card glow="warn" className="mt-3">
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert size={18} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-semibold text-warn">Protección de rodilla y tobillo</div>
+                <p className="mt-0.5 text-xs leading-snug text-fg/90">{trainRec.lowerBodyProtection.message}</p>
+                {safeRoutine && (
+                  <p className="mt-1 text-xs font-medium text-good">
+                    Sugerido: {safeRoutine.short} · {safeRoutine.name}
+                  </p>
+                )}
+              </div>
+            </div>
+          </Card>
+        )}
       </div>
 
       {openMuscles && (

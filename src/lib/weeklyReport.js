@@ -7,7 +7,7 @@ import { weekProgress } from "./home.js";
 import { buildWeekReview, currentWeekMonday, weekKeys, resolveWeekTodayIdx } from "./review.js";
 import { routineById } from "../data/program.js";
 import { DEFAULT_HABIT_DEFS, isHabitDoneOrMini } from "../data/habits.js";
-import { WORKOUT_KINDS, KIND_LABELS, normalizeWorkout, isExtraActivity } from "./workouts.js";
+import { WORKOUT_KINDS, KIND_LABELS, normalizeWorkout, isExtraActivity, resolveFitbitSessionSlot } from "./workouts.js";
 import { hasFreeWorkout } from "./metrics.js";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -115,6 +115,7 @@ export function buildShiftWeeklyReport({
   wins = [],
   reviews = {},
   weekPlan = {},
+  workoutLinks = {},
 } = {}) {
   const curMk = currentWeekMonday(fromKey(today));
   const mk = toMondayKey(mondayKey) || curMk;
@@ -123,7 +124,7 @@ export function buildShiftWeeklyReport({
   const todayIdx = isCurrent ? resolveWeekTodayIdx(keys, today) : 6;
 
   // Estado semanal (incluye sesiones registradas, cubiertas por Fitbit y metas dinámicas)
-  const ws = weekState(weekPlan, log, mk, workouts, null, { noTail: true });
+  const ws = weekState(weekPlan, log, mk, workouts, null, { noTail: true, workoutLinks });
   const reviewData = buildWeekReview({
     mondayKey: mk,
     today,
@@ -136,7 +137,9 @@ export function buildShiftWeeklyReport({
     log,
     setLog,
     workouts,
+    workoutLinks,
     weekPlan,
+    targets: ws.targets,
     dopamine,
     dopamineDefs,
     sleep,
@@ -190,10 +193,9 @@ export function buildShiftWeeklyReport({
     const fitRoutine = fitCode ? routineById(fitCode) : null;
     const free = hasFreeWorkout(setLog, date);
     const dayWorkouts = workoutsByDate[date] || [];
-    const primaryFitWorkout = dayWorkouts
-      .filter((w) => (w.kind === "strength" || w.kind === "run") && (w.min != null ? Math.round(w.min) : 0) >= FIT_SESSION_MIN)
-      .slice()
-      .sort((a, b) => (b.min || 0) - (a.min || 0))[0] || null;
+    const dayFit = ws.fit?.[i] || null;
+    const dayLinksById = new Map((dayFit?.links || []).map((l) => [l.workout.id, l]));
+    const primaryFitWorkout = dayFit?.session || null;
 
     let counted = false;
     let source = null;
@@ -210,7 +212,10 @@ export function buildShiftWeeklyReport({
         counted = true;
         source = "fitbit";
         label = fitRoutine ? fitRoutine.short : fitCode.toUpperCase();
-        reason = "Cubierta automáticamente por Fitbit (≥ 20 min)";
+        const winLink = primaryFitWorkout ? dayLinksById.get(primaryFitWorkout.id) : null;
+        reason = winLink?.linkSource === "manual"
+          ? "Asociada manualmente desde Fitbit"
+          : "Cubierta automáticamente por Fitbit (≥ 20 min)";
       } else if (free) {
         counted = true;
         source = "free";
@@ -226,8 +231,9 @@ export function buildShiftWeeklyReport({
 
     const auditedWorkouts = dayWorkouts.map((w) => {
       const extra = isExtraActivity(w);
-      const isEligibleKind = !extra && (w.kind === "strength" || w.kind === "run");
+      const linkInfo = dayLinksById.get(w.id) || null;
       const min = w.min != null ? Math.round(w.min) : 0;
+      const eligibleByDefault = !extra && Boolean(resolveFitbitSessionSlot(w, null, [], { d1: 1, d2: 1, d3: 1, d4: 1 }, null));
       let workoutNote = "";
       let countedAsSession = false;
 
@@ -235,12 +241,14 @@ export function buildShiftWeeklyReport({
         workoutNote = "Caminata · actividad extra (no cuenta como entrenamiento)";
       } else if (source === "fitbit" && primaryFitWorkout && w.id === primaryFitWorkout.id) {
         countedAsSession = true;
-        workoutNote = "Contó como sesión principal";
+        workoutNote = linkInfo?.linkSource === "manual" ? "Asociada manualmente como sesión principal" : "Contó como sesión principal";
+      } else if (linkInfo?.manualLink === "none") {
+        workoutNote = "Marcada solo como actividad extra";
       } else if (source === "shift" || source === "free") {
         workoutNote = "Mismo día que tu sesión en Shift (suma minutos)";
       } else if (source === "fitbit") {
         workoutNote = "Otro entreno del mismo día (suma minutos)";
-      } else if (!isEligibleKind) {
+      } else if (!eligibleByDefault && min >= FIT_SESSION_MIN) {
         workoutNote = `${KIND_LABELS[w.kind] || "Actividad"}: suma minutos, no sesión principal`;
       } else if (min < FIT_SESSION_MIN) {
         workoutNote = `Menos de ${FIT_SESSION_MIN} min (suma minutos)`;
@@ -257,6 +265,8 @@ export function buildShiftWeeklyReport({
         extraActivity: extra,
         min,
         avgHr: w.avgHr ?? null,
+        linkedTo: linkInfo?.resolvedSlot || null,
+        linkSource: linkInfo?.linkSource || "none",
         countedAsSession,
         note: workoutNote,
       };

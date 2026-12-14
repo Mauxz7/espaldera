@@ -98,6 +98,17 @@ test("weekVotes: una sesión cubierta solo por Fitbit también vota por Atleta (
   assert.equal(atleta.days, 2);
 });
 
+test("weekVotes respeta Fútbol automático y workoutLinks cuando se pasan workouts", () => {
+  const workouts = [
+    { id: "soc-1", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", start: new Date(2026, 10, 9, 19, 0).toISOString(), min: 60 },
+  ];
+  const withSoccer = weekVotes({ keys, todayIdx: 1, habits: {}, habitDefs: [], identities: ids, workouts });
+  assert.equal(withSoccer.find((r) => r.id === "atleta").votes, 1);
+
+  const unlinked = weekVotes({ keys, todayIdx: 1, habits: {}, habitDefs: [], identities: ids, workouts, workoutLinks: { "soc-1": "none" } });
+  assert.equal(unlinked.find((r) => r.id === "atleta").votes, 0);
+});
+
 test("weekVotes cuenta hábitos marcados en versión de 2 minutos (_mini)", () => {
   const defs = [
     { id: "r", kind: "check", identity: "lector", mini: "1 página" },
@@ -165,4 +176,15 @@ test("weekVotes cuenta entreno libre como voto de Atleta sin contar doble", () =
   const atleta = rows.find((r) => r.id === "atleta");
   assert.equal(atleta.votes, 2);
   assert.equal(atleta.days, 2);
+});
+
+test("weekVotes respeta Fútbol automático y workoutLinks cuando se pasan workouts", () => {
+  const workouts = [
+    { id: "soc-1", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", start: new Date(2026, 10, 9, 19, 0).toISOString(), min: 60 },
+  ];
+  const withSoccer = weekVotes({ keys, todayIdx: 1, habits: {}, habitDefs: [], identities: ids, workouts });
+  assert.equal(withSoccer.find((r) => r.id === "atleta").votes, 1);
+
+  const unlinked = weekVotes({ keys, todayIdx: 1, habits: {}, habitDefs: [], identities: ids, workouts, workoutLinks: { "soc-1": "none" } });
+  assert.equal(unlinked.find((r) => r.id === "atleta").votes, 0);
 });

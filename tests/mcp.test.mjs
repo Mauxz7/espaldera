@@ -1259,3 +1259,52 @@ test("Integración stdio real con `node mcp/server.mjs` y ESPALDERA_DATA_DIR sin
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("MCP get_muscle_readiness y get_raw_day_detail soportan workoutLinks y deportes", async () => {
+  clearWorkerDataCache();
+  const TODAY = "2026-11-25";
+  const data = {
+    workouts: {
+      v: [
+        { id: "2026-11-24T19:00-sport", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", start: "2026-11-24T19:00:00", min: 60 },
+      ],
+      at: 1796000000000,
+    },
+    workoutLinks: {
+      v: { "2026-11-24T19:00-sport": "d3" },
+      at: 1796000000000,
+    },
+    weekPlan: {
+      v: { "2026-11-23": { office: Array(7).fill(false), night: Array(7).fill(false), plan: ["d1", null, "d2", "d3", null, "d4", null] } },
+      at: 1796000000000,
+    },
+  };
+  const { tokens } = await performFullOAuthCodeGrant({ authStyle: "basic" });
+
+  await withMockedFetch(
+    async () => new Response(JSON.stringify(data), { status: 200 }),
+    async () => {
+      const readinessRes = await rpcCall("/mcp", tokens.access_token, {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "get_muscle_readiness", arguments: { date: TODAY, days: 7 } },
+      });
+      const readiness = (await readinessRes.json()).result.structuredContent;
+      assert.ok(readiness.weekDone.includes("d3"));
+      assert.notEqual(readiness.recommendation.rid, "d2");
+      assert.notEqual(readiness.recommendation.rid, "d3");
+      assert.match(readiness.recommendation.reason, /Fútbol/i);
+
+      const rawRes = await rpcCall("/mcp", tokens.access_token, {
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: { name: "get_raw_day_detail", arguments: { from: "2026-11-24", to: TODAY } },
+      });
+      const raw = (await rawRes.json()).result.structuredContent;
+      assert.equal(raw.days[0].workouts[0].linkedTo, "d3");
+      assert.equal(raw.days[0].workouts[0].linkSource, "manual");
+    },
+  );
+});

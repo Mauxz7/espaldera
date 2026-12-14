@@ -6,6 +6,7 @@ import {
   getEffectiveRunLevel,
   applyInactivityDecay,
   recordRunSession,
+  didActualRun,
 } from "../src/lib/runProgress.js";
 import { routineById, effSets } from "../src/data/program.js";
 
@@ -146,4 +147,18 @@ test("undoRunSession revierte el avance al quitar el registro del día", async (
   assert.equal(undone.level, 3);
   assert.equal(undone.lastDone, "2026-11-07");
   assert.equal(undone.history.length, 1);
+});
+
+test("didActualRun protege runLevel cuando se sustituye o salta d3c", () => {
+  assert.equal(didActualRun({}, {}), true);
+  assert.equal(didActualRun(null, null), true);
+  assert.equal(didActualRun({ d3e: "slcalf" }, {}), true);
+
+  assert.equal(didActualRun({}, { d3c: true }), false);
+  assert.equal(didActualRun({ d3c: "lib_bike_int" }, {}), false);
+  assert.equal(didActualRun({ d3c: "lib_power_walk" }, {}), false);
+  assert.equal(didActualRun({ d3c: "lib_kb_cardio" }, {}), false);
+  assert.equal(didActualRun({ d3c: "bikeint" }, {}), false);
+  assert.equal(didActualRun({ d3c: "powerwalk" }, {}), false);
+  assert.equal(didActualRun({ d3c: "kbcardio" }, {}), false);
 });

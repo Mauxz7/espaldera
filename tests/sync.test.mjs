@@ -184,3 +184,20 @@ test("Sync.pullNow recarga datos nuevos de Fitbit desde GitHub sin perder edicio
   assert.deepEqual(await phone.read("vitals"), { "2026-11-24": { hrv: 65, rhr: 52 } });
   assert.deepEqual(await phone.read("habits"), { "2026-11-24": { agua: true } });
 });
+
+test("SYNC_KEYS incluye workoutLinks y se sincroniza con retrocompatibilidad", async () => {
+  const { SYNC_KEYS } = await import("../src/lib/storage.js");
+  assert.ok(SYNC_KEYS.includes("workoutLinks"));
+
+  const oldDev = await device("w");
+  await oldDev.sync();
+  assert.equal(await oldDev.read("workoutLinks"), undefined);
+
+  const a = await device("x");
+  const b = await device("y");
+  const linksSample = { "2026-11-24T19:00-sport": "d3", "2026-11-25T07:00-cardio": "none" };
+  await a.write("workoutLinks", linksSample, 10000);
+  await a.sync();
+  await b.sync();
+  assert.deepEqual(await b.read("workoutLinks"), linksSample);
+});

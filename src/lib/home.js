@@ -4,7 +4,7 @@ import { hasFreeWorkout } from "./metrics.js";
 import { DEFAULT_HABIT_DEFS, reqDone } from "../data/habits.js";
 import { dkey } from "./dates.js";
 import { isPoorSleep, fmtSleep } from "./sleep.js";
-import { normalizeWorkout, isExtraActivity } from "./workouts.js";
+import { normalizeWorkout, isExtraActivity, resolveFitbitWeek } from "./workouts.js";
 
 // Progreso de la semana en curso (lunes a hoy) para los tres anillos de Inicio.
 // - sesiones: sesiones principales completadas según la meta semanal (en Shift o cubiertas por Fitbit) + días con entreno libre sin rutina principal.
@@ -12,15 +12,24 @@ import { normalizeWorkout, isExtraActivity } from "./workouts.js";
 // - minutos: minutos de entrenos de Fitbit en la semana (sin caminatas cotidianas), contra una meta de 150 (recomendación OMS).
 export const MINUTES_GOAL = 150;
 
-export function weekProgress({ keys, todayIdx, fixed, habits, habitDefs, workouts, setLog = null, targets = null }) {
+export function weekProgress({ keys, todayIdx, fixed, habits, habitDefs, workouts, setLog = null, targets = null, workoutLinks = null, log = null }) {
   const normTargets = normalizeWeekTargets(targets);
-  const doneCounts = countMainCodes(fixed);
+  let resolvedFixed = fixed;
+  if (!resolvedFixed && Array.isArray(keys) && keys.length) {
+    const fit = resolveFitbitWeek(workouts, keys, { workoutLinks: workoutLinks || {}, targets: normTargets, log: log || {} });
+    resolvedFixed = {};
+    keys.forEach((k, i) => {
+      if (log && log[k]?.r) resolvedFixed[i] = log[k].r;
+      else if (fit[i]?.sessionSlot) resolvedFixed[i] = fit[i].sessionSlot;
+    });
+  }
+  const doneCounts = countMainCodes(resolvedFixed);
   const doneSessions = MAIN.reduce((acc, c) => acc + Math.min(doneCounts[c] || 0, normTargets[c] || 0), 0);
   const goalSessions = sumTargets(normTargets);
   const limit = Math.min((keys || []).length - 1, Number.isFinite(todayIdx) ? todayIdx : (keys || []).length - 1);
   let freeDays = 0;
   for (let i = 0; i <= limit; i++) {
-    if (!MAIN.includes(fixed?.[i]) && hasFreeWorkout(setLog, keys[i])) freeDays++;
+    if (!MAIN.includes(resolvedFixed?.[i]) && hasFreeWorkout(setLog, keys[i])) freeDays++;
   }
   const defs = (habitDefs || DEFAULT_HABIT_DEFS).filter((d) => !d.archived && (!d.group || d.group === "req"));
   const days = Math.max(1, Math.min(7, todayIdx + 1));

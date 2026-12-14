@@ -1,5 +1,36 @@
 import { dayDiff } from "./dates.js";
 import { MIN_RUN_LEVEL, MAX_RUN_LEVEL } from "../data/runPlan.js";
+import { altFor } from "../data/subs.js";
+
+const NON_RUN_D3C_SUBS = new Set([
+  "powerwalk",
+  "bikeint",
+  "kbcardio",
+  "lib_bike_int",
+  "lib_power_walk",
+  "lib_kb_cardio",
+]);
+const RUN_NAME_RE = /\b(trote|correr|carrera|running|run|jog)\b/i;
+
+function stripAccents(str) {
+  return String(str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+/**
+ * Devuelve true únicamente si la sesión de Día 3 (`d3`) incluyó trote real en el bloque `d3c`
+ * (nunca si `d3c` se saltó o se sustituyó por bici, caminata rápida o circuito sin impacto).
+ */
+export function didActualRun(swaps = null, skips = null) {
+  if (skips && skips.d3c) return false;
+  const swapId = swaps && typeof swaps.d3c === "string" ? swaps.d3c.trim() : "";
+  if (!swapId) return true;
+  if (NON_RUN_D3C_SUBS.has(swapId)) return false;
+  const alt = altFor("d3c", swapId);
+  if (!alt || alt.pattern !== "run") return false;
+  return alt.isRun === true || RUN_NAME_RE.test(stripAccents(alt.name));
+}
 
 export const INACTIVITY_DAYS = 14;
 export const MAX_HISTORY = 52;

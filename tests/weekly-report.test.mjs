@@ -137,6 +137,20 @@ test("buildShiftWeeklyReport soporta las 8 categorías y distingue senderismo de
   assert.deepEqual(rep.workoutsByKind.cardio, { count: 1, min: 30 });
   assert.deepEqual(rep.workoutsByKind.mobility, { count: 1, min: 25 });
   assert.deepEqual(rep.workoutsByKind.walk, { count: 1, min: 50 });
+  // Fútbol cubre d3 automáticamente; con workoutLinks 'none', deja de contar
+  assert.equal(rep.sessions.value, 1);
+  const byDate = Object.fromEntries(rep.sessionAudit.map((d) => [d.date, d]));
+  assert.equal(byDate["2026-11-23"].workouts[0].linkedTo, "d3");
+
+  const unlinkedRep = buildShiftWeeklyReport({
+    mondayKey: mk,
+    today: "2026-11-30",
+    workouts: [
+      { id: "w-soc", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", start: new Date(2026, 10, 23, 18, 0).toISOString(), min: 60 },
+    ],
+    workoutLinks: { "w-soc": "none" },
+  });
+  assert.equal(unlinkedRep.sessions.value, 0);
 });
 
 test("compareWeeklyReports y pickDefaultReportWeek eligen correctamente semana y deltas", () => {
