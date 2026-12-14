@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 
 export const TZ = "America/Costa_Rica";
 export const APP_URL = "https://mauxz7.github.io/espaldera/";
-export const SUMMARY_KINDS = ["strength", "run", "bike", "walk", "other"];
+export const SUMMARY_KINDS = ["run", "sport", "cardio", "bike", "strength", "walk", "mobility", "other"];
 export const MAIN_ROUTINES = ["d1", "d2", "d3", "d4"];
 export const MINUTES_GOAL = 150;
 export const SLEEP_GOAL_MIN = 7 * 60;
@@ -19,12 +19,78 @@ export const REST_ID = "descanso";
 export const IDENTITY_COLORS = ["accent", "good", "cool", "warn"];
 
 export const KIND_LABELS = {
-  strength: "Fuerza",
   run: "Running",
+  sport: "Deporte",
+  cardio: "Cardio",
   bike: "Bici",
+  strength: "Fuerza",
   walk: "Caminata",
+  mobility: "Movilidad",
   other: "Otro",
 };
+
+const EXERCISE_TYPE_KIND = {
+  RUNNING: "run", TREADMILL_RUNNING: "run", TRAIL_RUNNING: "run",
+  SOCCER: "sport", BASKETBALL: "sport", VOLLEYBALL: "sport", TENNIS: "sport", BADMINTON: "sport",
+  SQUASH: "sport", RACQUETBALL: "sport", TABLE_TENNIS: "sport", BASEBALL: "sport", SOFTBALL: "sport",
+  CRICKET: "sport", FOOTBALL: "sport", RUGBY: "sport", HOCKEY: "sport", MARTIAL_ARTS: "sport",
+  BOXING: "sport", KICKBOXING: "sport", WRESTLING: "sport", FENCING: "sport", GOLF: "sport", SPORT: "sport",
+  BIKING: "bike", CYCLING: "bike", INDOOR_BIKING: "bike", SPINNING: "bike", MOUNTAIN_BIKING: "bike",
+  SWIMMING: "cardio", OPEN_WATER_SWIMMING: "cardio", ROWING: "cardio", ROWING_MACHINE: "cardio",
+  KAYAKING: "cardio", PADDLEBOARDING: "cardio", CANOEING: "cardio", ELLIPTICAL: "cardio",
+  STAIR_CLIMBING: "cardio", STAIR_STEPPER: "cardio", HIIT: "cardio", INTERVAL_TRAINING: "cardio",
+  JUMP_ROPE: "cardio", DANCING: "cardio", AEROBICS: "cardio", SKIING: "cardio", SNOWBOARDING: "cardio",
+  CROSS_COUNTRY_SKIING: "cardio", SKATING: "cardio", ROLLER_SKATING: "cardio",
+  WEIGHTLIFTING: "strength", STRENGTH_TRAINING: "strength", WEIGHTS: "strength", WEIGHT_MACHINES: "strength",
+  CALISTHENICS: "strength", CIRCUIT_TRAINING: "strength", CROSSFIT: "strength", BOOTCAMP: "strength",
+  WALKING: "walk", TREADMILL_WALKING: "walk", HIKING: "walk",
+  YOGA: "mobility", PILATES: "mobility", STRETCHING: "mobility", FLEXIBILITY: "mobility", MOBILITY: "mobility",
+};
+
+const HIKING_RE = /senderismo|hiking|\bhike\b/i;
+
+function stripAccents(str) {
+  return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+function inferKind(type, exerciseType = "") {
+  const enumKey = String(exerciseType || "").trim().toUpperCase();
+  if (enumKey && EXERCISE_TYPE_KIND[enumKey]) return EXERCISE_TYPE_KIND[enumKey];
+  const typeAsEnum = stripAccents(String(type || "").trim()).toUpperCase().replace(/[\s-]+/g, "_");
+  if (typeAsEnum && EXERCISE_TYPE_KIND[typeAsEnum]) return EXERCISE_TYPE_KIND[typeAsEnum];
+  const t = stripAccents(type).replace(/_/g, " ").toLowerCase();
+  if (/\brun|\bcorr|\bcarrera|\btrote|\bjog/.test(t)) return "run";
+  if (/\bcycl|\bbici|\bbik|\bciclis|\bspinning|\bride\b/.test(t)) return "bike";
+  if (/\bwalk|\bcamin|\bhik|\bsenderis/.test(t)) return "walk";
+  if (/\byoga|\bpilates|\bstretch|\bestiram|\bflexib|\bmovilid|\bmobility/.test(t)) return "mobility";
+  if (/\bsoccer|\bfutbol|\bfootball|\bbasket|\bbasquet|\bbaloncesto|\bvolley|\bvoleib|\btenis|\btennis|\bpadel|\bbadminton|\bsquash|\bracquet|\braquet|\bracket|\btable.?tennis|\bping.?pong|\bbaseball|\bbeisbol|\bsoftbol|\bsoftball|\bcricket|\bcriquet|\brugby|\bhockey|\bmartial|\bartes marcial|\bbox(eo|ing)?\b|\bkickbox|\bwrestl|\blucha\b|\bfenc|\besgrima|\bgolf\b|\bdeporte\b|\bsport\b/.test(t)) return "sport";
+  if (/\bswim|\bnatac|\baguas abiertas|\browing|\bremo\b|\bkayak|\bpaddleboard|\bcano[ea]|\belliptic|\beliptic|\bstair|\bescalador|\bhiit\b|\binterval|\bjump.?rope|\bsaltar cuerda|\bcomba|\bdanc|\bbail|\baerobic|\bski|\besqui|\bsnowboard|\bskat|\bpatin|\bcardio/.test(t)) return "cardio";
+  if (/\bstrength|\bfuerza|\bfuncional|\bfunctional|\bcore\b|\bcrossfit|\bcalisten|\bcalisthenics|\bpesas|\bweight|\bcircuit|\bbootcamp|\bmaquinas?\b|\bkettlebell|\bhalterofil/.test(t)) return "strength";
+  return "other";
+}
+
+function resolveKind(w) {
+  const exType = typeof w?.exerciseType === "string" ? w.exerciseType.trim().toUpperCase() : "";
+  const typeStr = typeof w?.type === "string" ? w.type.trim() : "";
+  let kind = SUMMARY_KINDS.includes(w?.kind) ? w.kind : "other";
+  if (kind === "other") {
+    const inferred = inferKind(typeStr, exType);
+    if (inferred !== "other") kind = inferred;
+  }
+  if (kind === "strength" && (exType === "HIIT" || exType === "INTERVAL_TRAINING" || /\bhiit\b|\binterval/i.test(stripAccents(typeStr)))) {
+    kind = "cardio";
+  }
+  return kind;
+}
+
+function isExtraActivity(w) {
+  if (!w || typeof w !== "object") return false;
+  const exType = typeof w.exerciseType === "string" ? w.exerciseType.trim().toUpperCase() : "";
+  const typeStr = typeof w.type === "string" ? w.type.trim() : "";
+  if (exType === "HIKING" || HIKING_RE.test(typeStr)) return false;
+  if (exType === "WALKING" || exType === "TREADMILL_WALKING") return true;
+  return resolveKind(w) === "walk";
+}
 
 const STRENGTH_ORDER = ["d1", "d4", "d2"];
 
@@ -274,21 +340,28 @@ export function buildWeeklyReport(data = {}, opts = {}) {
     return { id: d.id, label: String(d.label || d.id).replace(/\.+$/, ""), daysDone, total: habitDaysTotal };
   });
 
-  // Entrenos (Fitbit) y cobertura de sesiones
+  // Entrenos (Fitbit) y cobertura de sesiones (caminatas cotidianas van aparte como actividad extra)
   const rawWorkouts = unwrap(safeData.workouts, []);
   const byKind = Object.fromEntries(SUMMARY_KINDS.map((k) => [k, { count: 0, min: 0 }]));
   const fitByDay = keys.map(() => []);
   let workoutsCount = 0;
   let totalMin = 0;
+  let extraCount = 0;
+  let extraMin = 0;
 
   for (const w of Array.isArray(rawWorkouts) ? rawWorkouts : []) {
     if (!w || typeof w !== "object" || !w.start) continue;
     const wDate = localDateKey(w.start, tz);
     const dayIdx = keys.indexOf(wDate);
     if (dayIdx < 0) continue;
-    const kind = SUMMARY_KINDS.includes(w.kind) ? w.kind : "other";
+    const kind = resolveKind(w);
     const n = Number(w.min);
     const min = typeof w.min !== "boolean" && Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+    if (isExtraActivity({ ...w, kind })) {
+      extraCount++;
+      extraMin += min;
+      continue;
+    }
     workoutsCount++;
     totalMin += min;
     byKind[kind].count++;
@@ -419,7 +492,7 @@ export function buildWeeklyReport(data = {}, opts = {}) {
     week,
     rangeLabel,
     sessions: { done: sessionsDone, goal: MAIN_ROUTINES.length },
-    workouts: { count: workoutsCount, totalMin, goalMin: MINUTES_GOAL, byKind },
+    workouts: { count: workoutsCount, totalMin, goalMin: MINUTES_GOAL, byKind, extraCount, extraMin },
     habits: { daysDone: habitDaysDone, totalDays: habitDaysTotal, pct: habitPct, streak, perHabit },
     sleep: { nights: sleepNights, nights7h, restedNights, avgMin: avgSleepMin },
     dopamine: { good: goodCount, cheap: cheapCount, failedDays },
@@ -447,6 +520,7 @@ export function buildWeeklyEmail(data = {}, opts = {}) {
     "ENTRENAMIENTO",
     `- Sesiones del plan: ${report.sessions.done} / ${report.sessions.goal}`,
     `- Fitbit: ${report.workouts.count} ${report.workouts.count === 1 ? "entreno" : "entrenos"} · ${report.workouts.totalMin} min (meta ${report.workouts.goalMin} min)${kindParts.length ? ` · ${kindParts.join(", ")}` : ""}`,
+    ...(report.workouts.extraCount > 0 ? [`- Actividad extra: ${report.workouts.extraCount} ${report.workouts.extraCount === 1 ? "caminata" : "caminatas"} (${report.workouts.extraMin} min)`] : []),
     "",
     "HÁBITOS OBLIGATORIOS",
     `- Días completos: ${report.habits.pct}% (${report.habits.daysDone}/${report.habits.totalDays} días) · Racha: ${report.habits.streak} ${report.habits.streak === 1 ? "día" : "días"}`,
@@ -557,6 +631,7 @@ export function buildWeeklyEmail(data = {}, opts = {}) {
               </table>
 
               ${kindParts.length ? `<p style="margin:10px 6px 0;font-size:13px;color:#4f5966;"><strong>Entrenos por tipo:</strong> ${escapeHtml(kindParts.join(" · "))}</p>` : ""}
+              ${report.workouts.extraCount > 0 ? `<p style="margin:6px 6px 0;font-size:13px;color:#4f5966;"><strong>Actividad extra:</strong> ${report.workouts.extraCount} ${report.workouts.extraCount === 1 ? "caminata" : "caminatas"} (${report.workouts.extraMin} min)</p>` : ""}
 
               <div style="margin-top:18px;">
                 <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#6b7480;margin-bottom:6px;">Votos por identidad</div>

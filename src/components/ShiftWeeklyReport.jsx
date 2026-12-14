@@ -26,6 +26,7 @@ import {
 } from "../lib/weeklyReport.js";
 import { currentWeekMonday } from "../lib/review.js";
 import { Card, SectionTitle, Chip } from "./ui.jsx";
+import { WorkoutIcon } from "./WorkoutIcon.jsx";
 
 const TOOLTIP_STYLE = {
   contentStyle: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 12, color: "var(--fg)", fontSize: 12 },
@@ -288,7 +289,7 @@ export function ShiftWeeklyReport({
           toneCls="text-strain"
           deltaText={minutesDelta}
           deltaGood={(cmp?.minutesDiff || 0) >= 0}
-          sub={`${cur.workoutsCount} ${cur.workoutsCount === 1 ? "entreno" : "entrenos"} · meta ${cur.minutes.goal}`}
+          sub={`${cur.workoutsCount} ${cur.workoutsCount === 1 ? "entreno" : "entrenos"} · meta ${cur.minutes.goal}${cur.extraCount > 0 ? ` · +${fmtInt(cur.extraMin)} min extra` : ""}`}
         />
         <ReportKpi
           label="Hábitos"
@@ -393,15 +394,22 @@ export function ShiftWeeklyReport({
                           key={w.id}
                           className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-xl bg-white/[0.04] px-2.5 py-1.5 text-xs"
                         >
-                          <div className="min-w-0">
-                            <span className="font-medium text-fg">{w.type}</span>
-                            <span className="text-muted"> · {w.kindLabel}</span>
-                            {w.min > 0 && <span className="font-mono text-fg/90"> · {w.min} min</span>}
-                            {w.avgHr != null && (
-                              <span className="ml-1.5 inline-flex items-center gap-0.5 font-mono text-[11px] text-muted">
-                                <HeartPulse size={10} className="text-warn" />{w.avgHr} lpm
-                              </span>
-                            )}
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <WorkoutIcon
+                              workout={w}
+                              size={13}
+                              className={w.extraActivity ? "shrink-0 text-cool" : "shrink-0 text-accent"}
+                            />
+                            <div className="min-w-0 truncate">
+                              <span className="font-medium text-fg">{w.type}</span>
+                              <span className="text-muted"> · {w.extraActivity ? "Actividad extra" : w.kindLabel}</span>
+                              {w.min > 0 && <span className="font-mono text-fg/90"> · {w.min} min</span>}
+                              {w.avgHr != null && (
+                                <span className="ml-1.5 inline-flex items-center gap-0.5 font-mono text-[11px] text-muted">
+                                  <HeartPulse size={10} className="text-warn" />{w.avgHr} lpm
+                                </span>
+                              )}
+                            </div>
                           </div>
                           <span className={`text-[11px] font-medium ${w.countedAsSession ? "text-good" : "text-muted"}`}>
                             {w.note}
@@ -415,18 +423,23 @@ export function ShiftWeeklyReport({
             </ul>
           )}
 
-          {kindTotals.length > 0 && (
+          {(kindTotals.length > 0 || cur.extraCount > 0) && (
             <div className="flex flex-wrap gap-1.5 border-t border-line pt-3">
               {kindTotals.map((k) => (
                 <Chip key={k.kind} tone="plain">
                   {k.label}: {k.count} ({fmtInt(k.min)} min)
                 </Chip>
               ))}
+              {cur.extraCount > 0 && (
+                <Chip tone="cool">
+                  Actividad extra: {cur.extraCount} ({fmtInt(cur.extraMin)} min)
+                </Chip>
+              )}
             </div>
           )}
 
           <p className="rounded-xl bg-white/[0.04] px-3 py-2 text-[11px] leading-relaxed text-muted">
-            Cómo se cuentan las sesiones ({cur.sessions.value}/{cur.sessions.goal}): suman las rutinas principales registradas en Shift, entrenos libres y entrenos de Fuerza o Running de Fitbit ≥ 20 min (máximo 1 sesión principal por día). Caminatas, bici y otros deportes suman a tus minutos activos.
+            Cómo se cuentan las sesiones ({cur.sessions.value}/{cur.sessions.goal}): suman las rutinas principales registradas en Shift, entrenos libres y entrenos de Fuerza o Running de Fitbit ≥ 20 min (máximo 1 sesión principal por día). Bici, deportes, cardio y movilidad suman a tus entrenos y minutos activos; las caminatas cotidianas aparecen aparte como actividad extra.
           </p>
         </Card>
       </div>

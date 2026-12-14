@@ -1,13 +1,14 @@
 import { useState, useMemo, useEffect } from "react";
 import { ResponsiveContainer, ComposedChart, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Cell } from "recharts";
-import { Dumbbell, Activity, Bike, X, Zap, Trophy, Footprints, ClipboardPaste, Save, Trash2, Moon, Flame, TrendingUp, TrendingDown, CalendarDays, HeartPulse } from "lucide-react";
+import { Dumbbell, Activity, X, Zap, Trophy, Footprints, ClipboardPaste, Save, Trash2, Moon, Flame, TrendingUp, TrendingDown, CalendarDays, HeartPulse } from "lucide-react";
 import { pad, dkey, fromKey, addDays, mondayOf, DAYS, DAYS_LONG, fmtShort, fmtInt, fmtSleep, hhmm } from "../lib/dates.js";
 import { GH_SEED, SAMPLE_EMAIL, parseHealth, deriveWeek, fmtRange, hideHealthWeek, findWorkoutStrain } from "../lib/health.js";
 import { computeStreak } from "../lib/planner.js";
 import { routineById } from "../data/program.js";
 import { hasFreeWorkout } from "../lib/metrics.js";
-import { WORKOUT_KINDS, KIND_LABELS, validWorkouts, lastWeeks } from "../lib/workouts.js";
+import { WORKOUT_KINDS, KIND_LABELS, validWorkouts, lastWeeks, isExtraActivity, isTrainingWorkout } from "../lib/workouts.js";
 import { Card, SectionTitle, Chip, btnCls } from "../components/ui.jsx";
+import { WorkoutIcon } from "../components/WorkoutIcon.jsx";
 import { HealthRings } from "../components/HealthRings.jsx";
 import { HealthMonitor } from "../components/HealthMonitor.jsx";
 import { FitnessSection } from "../components/FitnessSection.jsx";
@@ -15,19 +16,14 @@ import { BiomarkersSection } from "../components/BiomarkersSection.jsx";
 import { HealthSheets } from "../components/HealthSheets.jsx";
 import { ShiftWeeklyReport } from "../components/ShiftWeeklyReport.jsx";
 
-const KIND_ICON = {
-  run: Flame,
-  bike: Bike,
-  walk: Footprints,
-  strength: Dumbbell,
-  other: Activity,
-};
-
 const KIND_COLOR = {
   run: "rgb(var(--c-strain))",
-  bike: "var(--accent)",
-  walk: "var(--cool)",
+  sport: "var(--accent)",
+  cardio: "rgb(var(--c-bad))",
+  bike: "var(--cool)",
   strength: "var(--good)",
+  walk: "#5eead4",
+  mobility: "rgb(var(--c-sleep))",
   other: "var(--muted)",
 };
 
@@ -213,8 +209,16 @@ export function ImportPanel({ onSave, onClose, initial }) {
 
 export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null }) {
   const list = useMemo(() => validWorkouts(workouts), [workouts]);
-  const weekly = useMemo(() => lastWeeks(list, 8), [list]);
-  const recent = useMemo(() => list.slice(0, 10), [list]);
+  const trainingList = useMemo(() => list.filter(isTrainingWorkout), [list]);
+  const extraList = useMemo(() => list.filter(isExtraActivity), [list]);
+  const weekly = useMemo(() => lastWeeks(trainingList, 8), [trainingList]);
+  const recent = useMemo(() => trainingList.slice(0, 10), [trainingList]);
+  const extraWeekly = useMemo(() => lastWeeks(extraList, 8), [extraList]);
+  const recentExtra = useMemo(() => extraList.slice(0, 6), [extraList]);
+  const activeKinds = useMemo(
+    () => WORKOUT_KINDS.filter((k) => weekly.some((w) => w[k] > 0)),
+    [weekly],
+  );
 
   if (!list.length) {
     return (
@@ -231,75 +235,124 @@ export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null }) 
 
   const totalCount8w = weekly.reduce((s, w) => s + w.count, 0);
   const totalMin8w = weekly.reduce((s, w) => s + w.totalMin, 0);
+  const extraCount8w = extraWeekly.reduce((s, w) => s + w.count, 0);
+  const extraMin8w = extraWeekly.reduce((s, w) => s + w.totalMin, 0);
 
   return (
     <div>
       <SectionTitle aside={`${totalCount8w} ${totalCount8w === 1 ? "entreno" : "entrenos"} · ${fmtInt(totalMin8w)} min (8 sem)`}>Entrenos</SectionTitle>
       <Card className="min-w-0">
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div className="min-w-0">
-            <div className="mb-2 text-xs text-muted">Resumen de las últimas 8 semanas (min por tipo)</div>
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={weekly} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
-                  <XAxis dataKey="week" tick={axisTick} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={8} />
-                  <YAxis tick={axisTick} axisLine={false} tickLine={false} />
-                  <Tooltip {...chartTooltip} formatter={(v, n) => [`${fmtInt(v)} min`, n]} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
-                  {WORKOUT_KINDS.map((k) => (
-                    <Bar key={k} isAnimationActive={false} stackId="min" dataKey={k} name={KIND_LABELS[k]} fill={KIND_COLOR[k]} />
-                  ))}
-                </BarChart>
-              </ResponsiveContainer>
+        {trainingList.length > 0 ? (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="min-w-0">
+              <div className="mb-2 text-xs text-muted">Resumen de las últimas 8 semanas (min por tipo)</div>
+              <div className="h-56">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={weekly} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
+                    <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
+                    <XAxis dataKey="week" tick={axisTick} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={8} />
+                    <YAxis tick={axisTick} axisLine={false} tickLine={false} />
+                    <Tooltip {...chartTooltip} formatter={(v, n) => [`${fmtInt(v)} min`, n]} />
+                    <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
+                    {activeKinds.map((k) => (
+                      <Bar key={k} isAnimationActive={false} stackId="min" dataKey={k} name={KIND_LABELS[k]} fill={KIND_COLOR[k]} />
+                    ))}
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="min-w-0">
+              <div className="mb-2 text-xs text-muted">Últimos {recent.length} entrenos</div>
+              <ul className="divide-y divide-line">
+                {recent.map((w) => {
+                  const logged = log && log[w.date] && log[w.date].r ? routineById(log[w.date].r, undefined, log[w.date].v) : null;
+                  const freeLogged = !logged && hasFreeWorkout(setLog, w.date);
+                  const bevelW = findWorkoutStrain(bevelHistory, w);
+                  const avgHr = w.avgHr ?? bevelW?.avgHr ?? null;
+                  const strainPct = bevelW && typeof bevelW.strainPct === "number" ? bevelW.strainPct : null;
+                  return (
+                    <li key={w.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.07] text-strain">
+                          <WorkoutIcon workout={w} size={16} />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate font-medium text-fg">{w.type}</span>
+                            <span className="text-xs text-muted">· {KIND_LABELS[w.kind]}</span>
+                            {logged && <Chip tone="accent">{logged.short}</Chip>}
+                            {freeLogged && <Chip tone="accent">Libre</Chip>}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs text-muted">
+                            <span>{fmtShort(w.date)} · {hhmm(new Date(w.start))}</span>
+                            {avgHr != null && (
+                              <span className="inline-flex items-center gap-0.5 text-fg/80">
+                                <HeartPulse size={11} className="text-warn" />{avgHr} lpm
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <span className="font-mono text-xs font-bold text-fg tabular-nums">
+                          {w.min != null ? `${fmtInt(w.min)} min` : "—"}
+                        </span>
+                        {strainPct != null && <Chip tone="warn">Strain {strainPct}%</Chip>}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           </div>
+        ) : (
+          <p className="text-sm text-muted">
+            Sin entrenamientos registrados en Fitbit todavía; tus caminatas cotidianas aparecen abajo como actividad extra.
+          </p>
+        )}
 
-          <div className="min-w-0">
-            <div className="mb-2 text-xs text-muted">Últimos {recent.length} entrenos</div>
+        {extraList.length > 0 && (
+          <div className={`${trainingList.length > 0 ? "mt-4 border-t border-line pt-3.5" : "mt-3 border-t border-line pt-3"}`}>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-cool">
+                <Footprints size={13} aria-hidden="true" />Actividad extra
+              </span>
+              <span className="font-mono text-muted tabular-nums">
+                {extraCount8w} {extraCount8w === 1 ? "caminata" : "caminatas"} · {fmtInt(extraMin8w)} min (8 sem)
+              </span>
+            </div>
             <ul className="divide-y divide-line">
-              {recent.map((w) => {
-                const Icon = KIND_ICON[w.kind] || Activity;
-                const logged = log && log[w.date] && log[w.date].r ? routineById(log[w.date].r, undefined, log[w.date].v) : null;
-                const freeLogged = !logged && hasFreeWorkout(setLog, w.date);
+              {recentExtra.map((w) => {
                 const bevelW = findWorkoutStrain(bevelHistory, w);
                 const avgHr = w.avgHr ?? bevelW?.avgHr ?? null;
-                const strainPct = bevelW && typeof bevelW.strainPct === "number" ? bevelW.strainPct : null;
                 return (
-                  <li key={w.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.07] text-strain">
-                        <Icon size={16} />
+                  <li key={w.id} className="flex items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-cool">
+                        <WorkoutIcon workout={w} size={15} />
                       </span>
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="truncate font-medium text-fg">{w.type}</span>
-                          <span className="text-xs text-muted">· {KIND_LABELS[w.kind]}</span>
-                          {logged && <Chip tone="accent">{logged.short}</Chip>}
-                          {freeLogged && <Chip tone="accent">Libre</Chip>}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs text-muted">
+                        <div className="truncate font-medium text-fg">{w.type}</div>
+                        <div className="flex flex-wrap items-center gap-x-2 font-mono text-[11px] text-muted">
                           <span>{fmtShort(w.date)} · {hhmm(new Date(w.start))}</span>
                           {avgHr != null && (
                             <span className="inline-flex items-center gap-0.5 text-fg/80">
-                              <HeartPulse size={11} className="text-warn" />{avgHr} lpm
+                              <HeartPulse size={10} className="text-warn" />{avgHr} lpm
                             </span>
                           )}
                         </div>
                       </div>
                     </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <span className="font-mono text-xs font-bold text-fg tabular-nums">
-                        {w.min != null ? `${fmtInt(w.min)} min` : "—"}
-                      </span>
-                      {strainPct != null && <Chip tone="warn">Strain {strainPct}%</Chip>}
-                    </div>
+                    <span className="shrink-0 font-mono font-bold text-fg tabular-nums">
+                      {w.min != null ? `${fmtInt(w.min)} min` : "—"}
+                    </span>
                   </li>
                 );
               })}
             </ul>
           </div>
-        </div>
+        )}
       </Card>
     </div>
   );

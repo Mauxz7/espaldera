@@ -4,6 +4,7 @@ import { dkey, fromKey, addDays, dayDiff } from "./dates.js";
 import { computeBaseline, median, clamp } from "./baselines.js";
 import { ROUTINES, effRir, day3Exercises } from "../data/program.js";
 import { parseLoad, isTimedSpec } from "./workout.js";
+import { resolveWorkoutKind, isExtraActivity } from "./workouts.js";
 
 export const DEFAULT_HEALTH_PREFS = Object.freeze({
   sleepBaseMin: 450,
@@ -12,12 +13,17 @@ export const DEFAULT_HEALTH_PREFS = Object.freeze({
   hrvKind: "rmssd",
 });
 
+// Caminatas (`walk`) mantienen su carga fisiológica real (0.75) en Strain para no subestimar
+// el desgaste físico diario, aunque en la UI se muestren aparte como «Actividad extra».
 export const CARDIO_KIND_FACTORS = Object.freeze({
   run: 2.3,
+  sport: 2.0,
+  cardio: 1.9,
   bike: 1.8,
-  other: 1.7,
+  other: 1.5,
   strength: 1.4,
   walk: 0.75,
+  mobility: 0.55,
 });
 
 export const SLEEP_WEIGHTS = Object.freeze({
@@ -559,7 +565,7 @@ function workoutCardioLoad(w, { rhr, maxHr }) {
     return { load: trimp, method: "trimp", zones: null };
   }
 
-  const kind = w && w.kind ? w.kind : "other";
+  const kind = resolveWorkoutKind(w);
   const k = CARDIO_KIND_FACTORS[kind] ?? CARDIO_KIND_FACTORS.other;
   return { load: min * k, method: "fallback", zones: null };
 }
@@ -648,7 +654,7 @@ export function computeStrain({
 
   for (const w of Array.isArray(workouts) ? workouts : []) {
     if (!w || typeof w !== "object") continue;
-    const kind = w.kind || "other";
+    const kind = resolveWorkoutKind(w);
     if (kind === "strength") hasFitbitStrength = true;
     const res = workoutCardioLoad(w, { rhr, maxHr: normPrefs.effectiveMaxHr });
     cardioLoad += res.load;
@@ -659,10 +665,15 @@ export function computeStrain({
       totalZones.vigorous += res.zones.vigorous;
       totalZones.peak += res.zones.peak;
     }
+    const exerciseType = typeof w.exerciseType === "string" && w.exerciseType.trim()
+      ? w.exerciseType.trim().toUpperCase()
+      : null;
     workoutBreakdown.push({
       id: w.id || null,
       type: w.type || "Entreno",
       kind,
+      ...(exerciseType ? { exerciseType } : {}),
+      extraActivity: isExtraActivity({ ...w, kind }),
       min: isNum(w.min) ? Math.round(w.min) : 0,
       avgHr: isNum(w.avgHr) ? Math.round(w.avgHr) : null,
       azm: isNum(w.azm) ? Math.round(w.azm) : null,

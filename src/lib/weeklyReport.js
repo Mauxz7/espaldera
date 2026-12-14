@@ -7,7 +7,7 @@ import { weekProgress } from "./home.js";
 import { buildWeekReview, currentWeekMonday, weekKeys, resolveWeekTodayIdx } from "./review.js";
 import { routineById } from "../data/program.js";
 import { DEFAULT_HABIT_DEFS, isHabitDoneOrMini } from "../data/habits.js";
-import { WORKOUT_KINDS, KIND_LABELS, normalizeWorkout } from "./workouts.js";
+import { WORKOUT_KINDS, KIND_LABELS, normalizeWorkout, isExtraActivity } from "./workouts.js";
 import { hasFreeWorkout } from "./metrics.js";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -155,10 +155,13 @@ export function buildShiftWeeklyReport({
     targets: ws.targets,
   });
 
-  // Agrupar entrenos de Fitbit normalizados por fecha dentro de la semana (hasta todayIdx)
+  // Agrupar entrenos de Fitbit normalizados por fecha dentro de la semana (hasta todayIdx).
+  // Las caminatas cotidianas cuentan aparte como «actividad extra».
   const workoutsByDate = Object.fromEntries(keys.map((k) => [k, []]));
   const workoutsByKind = Object.fromEntries(WORKOUT_KINDS.map((k) => [k, { count: 0, min: 0 }]));
   let workoutsCount = 0;
+  let extraCount = 0;
+  let extraMin = 0;
 
   for (const raw of Array.isArray(workouts) ? workouts : []) {
     const w = normalizeWorkout(raw);
@@ -166,10 +169,16 @@ export function buildShiftWeeklyReport({
     const idx = keys.indexOf(w.date);
     if (idx < 0 || idx > todayIdx) continue;
     workoutsByDate[w.date].push(w);
+    const m = w.min != null ? Math.round(w.min) : 0;
+    if (isExtraActivity(w)) {
+      extraCount += 1;
+      extraMin += m;
+      continue;
+    }
     workoutsCount += 1;
     const bucket = workoutsByKind[w.kind] || workoutsByKind.other;
     bucket.count += 1;
-    bucket.min += w.min != null ? Math.round(w.min) : 0;
+    bucket.min += m;
   }
 
   // Auditoría día por día (lunes..domingo) para explicar exactamente el conteo de sesiones X/meta
@@ -216,12 +225,15 @@ export function buildShiftWeeklyReport({
     }
 
     const auditedWorkouts = dayWorkouts.map((w) => {
-      const isEligibleKind = w.kind === "strength" || w.kind === "run";
+      const extra = isExtraActivity(w);
+      const isEligibleKind = !extra && (w.kind === "strength" || w.kind === "run");
       const min = w.min != null ? Math.round(w.min) : 0;
       let workoutNote = "";
       let countedAsSession = false;
 
-      if (source === "fitbit" && primaryFitWorkout && w.id === primaryFitWorkout.id) {
+      if (extra) {
+        workoutNote = "Caminata · actividad extra (no cuenta como entrenamiento)";
+      } else if (source === "fitbit" && primaryFitWorkout && w.id === primaryFitWorkout.id) {
         countedAsSession = true;
         workoutNote = "Contó como sesión principal";
       } else if (source === "shift" || source === "free") {
@@ -241,6 +253,8 @@ export function buildShiftWeeklyReport({
         type: w.type,
         kind: w.kind,
         kindLabel: KIND_LABELS[w.kind] || "Otro",
+        exerciseType: w.exerciseType || null,
+        extraActivity: extra,
         min,
         avgHr: w.avgHr ?? null,
         countedAsSession,
@@ -287,6 +301,7 @@ export function buildShiftWeeklyReport({
   const hasAnyActivity = (
     progress.sessions.value > 0
     || workoutsCount > 0
+    || extraCount > 0
     || progress.habits.value > 0
     || perHabit.some((h) => h.doneDays > 0)
     || reviewData.sleep.nights > 0
@@ -308,6 +323,8 @@ export function buildShiftWeeklyReport({
     sessions: progress.sessions,
     minutes: progress.minutes,
     workoutsCount,
+    extraCount,
+    extraMin,
     workoutsByKind,
     sessionAudit,
     habits: { ...progress.habits, pct: habitPct },

@@ -13,12 +13,95 @@ import { pathToFileURL } from "node:url";
 
 export const KEEP_DAYS = 400;
 
-export function classify(type) {
-  const t = String(type || "").toLowerCase();
-  if (/run|corr|carrera|trote/.test(t)) return "run";
-  if (/cycl|bici|bik|ciclis|spinning|ride/.test(t)) return "bike";
-  if (/walk|camin|hik|senderis/.test(t)) return "walk";
-  if (/strength|fuerza|funcional|functional|hiit|highintensity|interval|core|cross|calisten|pesas|weight|circuit/.test(t)) return "strength";
+export const EXERCISE_TYPE_KIND = Object.freeze({
+  RUNNING: "run",
+  TREADMILL_RUNNING: "run",
+  TRAIL_RUNNING: "run",
+  SOCCER: "sport",
+  BASKETBALL: "sport",
+  VOLLEYBALL: "sport",
+  TENNIS: "sport",
+  BADMINTON: "sport",
+  SQUASH: "sport",
+  RACQUETBALL: "sport",
+  TABLE_TENNIS: "sport",
+  BASEBALL: "sport",
+  SOFTBALL: "sport",
+  CRICKET: "sport",
+  FOOTBALL: "sport",
+  RUGBY: "sport",
+  HOCKEY: "sport",
+  MARTIAL_ARTS: "sport",
+  BOXING: "sport",
+  KICKBOXING: "sport",
+  WRESTLING: "sport",
+  FENCING: "sport",
+  GOLF: "sport",
+  SPORT: "sport",
+  BIKING: "bike",
+  CYCLING: "bike",
+  INDOOR_BIKING: "bike",
+  SPINNING: "bike",
+  MOUNTAIN_BIKING: "bike",
+  SWIMMING: "cardio",
+  OPEN_WATER_SWIMMING: "cardio",
+  ROWING: "cardio",
+  ROWING_MACHINE: "cardio",
+  KAYAKING: "cardio",
+  PADDLEBOARDING: "cardio",
+  CANOEING: "cardio",
+  ELLIPTICAL: "cardio",
+  STAIR_CLIMBING: "cardio",
+  STAIR_STEPPER: "cardio",
+  HIIT: "cardio",
+  INTERVAL_TRAINING: "cardio",
+  JUMP_ROPE: "cardio",
+  DANCING: "cardio",
+  AEROBICS: "cardio",
+  SKIING: "cardio",
+  SNOWBOARDING: "cardio",
+  CROSS_COUNTRY_SKIING: "cardio",
+  SKATING: "cardio",
+  ROLLER_SKATING: "cardio",
+  WEIGHTLIFTING: "strength",
+  STRENGTH_TRAINING: "strength",
+  WEIGHTS: "strength",
+  WEIGHT_MACHINES: "strength",
+  CALISTHENICS: "strength",
+  CIRCUIT_TRAINING: "strength",
+  CROSSFIT: "strength",
+  BOOTCAMP: "strength",
+  WALKING: "walk",
+  TREADMILL_WALKING: "walk",
+  HIKING: "walk",
+  YOGA: "mobility",
+  PILATES: "mobility",
+  STRETCHING: "mobility",
+  FLEXIBILITY: "mobility",
+  MOBILITY: "mobility",
+});
+
+function stripAccents(str) {
+  return String(str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+export function classify(type, exerciseType = "") {
+  const enumKey = String(exerciseType || "").trim().toUpperCase();
+  if (enumKey && EXERCISE_TYPE_KIND[enumKey]) return EXERCISE_TYPE_KIND[enumKey];
+
+  const typeAsEnum = stripAccents(String(type || "").trim()).toUpperCase().replace(/[\s-]+/g, "_");
+  if (typeAsEnum && EXERCISE_TYPE_KIND[typeAsEnum]) return EXERCISE_TYPE_KIND[typeAsEnum];
+
+  const t = stripAccents(type).replace(/_/g, " ").toLowerCase();
+  if (/\brun|\bcorr|\bcarrera|\btrote|\bjog/.test(t)) return "run";
+  if (/\bcycl|\bbici|\bbik|\bciclis|\bspinning|\bride\b/.test(t)) return "bike";
+  if (/\bwalk|\bcamin|\bhik|\bsenderis/.test(t)) return "walk";
+  if (/\byoga|\bpilates|\bstretch|\bestiram|\bflexib|\bmovilid|\bmobility/.test(t)) return "mobility";
+  if (/\bsoccer|\bfutbol|\bfootball|\bbasket|\bbasquet|\bbaloncesto|\bvolley|\bvoleib|\btenis|\btennis|\bpadel|\bbadminton|\bsquash|\bracquet|\braquet|\bracket|\btable.?tennis|\bping.?pong|\bbaseball|\bbeisbol|\bsoftbol|\bsoftball|\bcricket|\bcriquet|\brugby|\bhockey|\bmartial|\bartes marcial|\bbox(eo|ing)?\b|\bkickbox|\bwrestl|\blucha\b|\bfenc|\besgrima|\bgolf\b|\bdeporte\b|\bsport\b/.test(t)) return "sport";
+  if (/\bswim|\bnatac|\baguas abiertas|\browing|\bremo\b|\bkayak|\bpaddleboard|\bcano[ea]|\belliptic|\beliptic|\bstair|\bescalador|\bhiit\b|\binterval|\bjump.?rope|\bsaltar cuerda|\bcomba|\bdanc|\bbail|\baerobic|\bski|\besqui|\bsnowboard|\bskat|\bpatin|\bcardio/.test(t)) return "cardio";
+  if (/\bstrength|\bfuerza|\bfuncional|\bfunctional|\bcore\b|\bcrossfit|\bcalisten|\bcalisthenics|\bpesas|\bweight|\bcircuit|\bbootcamp|\bmaquinas?\b|\bkettlebell|\bhalterofil/.test(t)) return "strength";
   return "other";
 }
 
@@ -65,11 +148,51 @@ export function parseInbox(text) {
 }
 
 export function mergeWorkouts(current, incoming, now = new Date()) {
-  const byId = new Map((Array.isArray(current) ? current : []).map((w) => [w.id, w]));
+  const byId = new Map();
+  const googleByMinute = new Map();
+  const mergeRecord = (prev, next) => {
+    const merged = { ...prev, ...next };
+    if ((next.avgHr != null || next.zones) && next.noHr !== true) {
+      delete merged.noHr;
+    }
+    return merged;
+  };
+  const googleMinuteKey = (w) => (w && w.source === "google" && typeof w.start === "string" ? w.start.slice(0, 16) : null);
+
+  for (const w of Array.isArray(current) ? current : []) {
+    if (!w || !w.id) continue;
+    const minKey = googleMinuteKey(w);
+    if (minKey && googleByMinute.has(minKey)) {
+      const oldId = googleByMinute.get(minKey);
+      const prev = byId.get(oldId);
+      if (oldId !== w.id) byId.delete(oldId);
+      byId.set(w.id, prev ? mergeRecord(prev, w) : w);
+      googleByMinute.set(minKey, w.id);
+    } else {
+      const prev = byId.get(w.id);
+      byId.set(w.id, prev ? mergeRecord(prev, w) : w);
+      if (minKey) googleByMinute.set(minKey, w.id);
+    }
+  }
+
   let added = 0;
-  for (const w of incoming) {
-    if (!byId.has(w.id)) added++;
-    byId.set(w.id, { ...byId.get(w.id), ...w });
+  for (const w of Array.isArray(incoming) ? incoming : []) {
+    if (!w || !w.id) continue;
+    const minKey = googleMinuteKey(w);
+    if (byId.has(w.id)) {
+      byId.set(w.id, mergeRecord(byId.get(w.id), w));
+      if (minKey) googleByMinute.set(minKey, w.id);
+    } else if (minKey && googleByMinute.has(minKey)) {
+      const oldId = googleByMinute.get(minKey);
+      const prev = byId.get(oldId);
+      byId.delete(oldId);
+      byId.set(w.id, prev ? mergeRecord(prev, w) : w);
+      googleByMinute.set(minKey, w.id);
+    } else {
+      added++;
+      byId.set(w.id, w);
+      if (minKey) googleByMinute.set(minKey, w.id);
+    }
   }
   const cutoff = new Date(now.getTime() - KEEP_DAYS * 86400000).toISOString();
   const list = [...byId.values()].filter((w) => w.start >= cutoff).sort((a, b) => b.start.localeCompare(a.start));

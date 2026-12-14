@@ -4,6 +4,7 @@ import { dkey, fromKey, addDays, mondayOf, dayDiff, pruneDays, DAYS_LONG } from 
 import { routineById } from "../data/program.js";
 import { calNight, calExamSoon } from "./calendar.js";
 import { hasFreeWorkout } from "./metrics.js";
+import { normalizeWorkout, isTrainingWorkout } from "./workouts.js";
 
 export const MAIN = ["d1", "d2", "d3", "d4"];
 
@@ -278,20 +279,40 @@ export const FIT_EFFORT_MIN = 30;
 const STRENGTH_ORDER = ["d1", "d4", "d2"];
 
 export function fitbitWeek(workouts, keys) {
-  const byDay = keys.map(() => []);
-  for (const w of Array.isArray(workouts) ? workouts : []) {
-    if (!w || !w.start) continue;
-    const d = new Date(w.start);
-    if (isNaN(d)) continue;
-    const i = keys.indexOf(dkey(d));
-    if (i >= 0) byDay[i].push({ kind: w.kind || "other", type: w.type || "Entreno", min: Number(w.min) > 0 ? Math.round(Number(w.min)) : 0 });
+  const byDay = keys.map(() => ({ training: [], extra: [] }));
+  for (const raw of Array.isArray(workouts) ? workouts : []) {
+    const nw = normalizeWorkout(raw);
+    if (!nw) continue;
+    const i = keys.indexOf(nw.date);
+    if (i < 0) continue;
+    const item = {
+      id: nw.id,
+      kind: nw.kind,
+      type: nw.type || "Entreno",
+      min: nw.min != null && nw.min > 0 ? Math.round(nw.min) : 0,
+      ...(nw.exerciseType ? { exerciseType: nw.exerciseType } : {}),
+    };
+    if (isTrainingWorkout(nw)) byDay[i].training.push(item);
+    else byDay[i].extra.push(item);
   }
-  return byDay.map((list) => {
-    if (!list.length) return null;
-    const total = list.reduce((a, w) => a + w.min, 0);
-    const main = list.slice().sort((a, b) => b.min - a.min)[0];
-    const session = list.filter((w) => (w.kind === "strength" || w.kind === "run") && w.min >= FIT_SESSION_MIN).sort((a, b) => b.min - a.min)[0] || null;
-    return { list, total, main: session || main, session, effort: list.some((w) => w.min >= FIT_EFFORT_MIN) || !!session };
+  return byDay.map(({ training, extra }) => {
+    if (!training.length && !extra.length) return null;
+    const total = training.reduce((a, w) => a + w.min, 0);
+    const extraMin = extra.reduce((a, w) => a + w.min, 0);
+    const main = training.slice().sort((a, b) => b.min - a.min)[0] || null;
+    const session = training.filter((w) => (w.kind === "strength" || w.kind === "run") && w.min >= FIT_SESSION_MIN).sort((a, b) => b.min - a.min)[0] || null;
+    return {
+      list: training,
+      training,
+      extra,
+      count: training.length,
+      total,
+      extraCount: extra.length,
+      extraMin,
+      main: session || main,
+      session,
+      effort: training.some((w) => w.min >= FIT_EFFORT_MIN) || !!session,
+    };
   });
 }
 

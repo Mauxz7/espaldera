@@ -25,7 +25,7 @@ import {
 import { SLEEP_GOAL_MIN, POOR_SLEEP_MIN, bedMinutes, isRested } from "./sleep.js";
 import { suggestProgression } from "./progression.js";
 import { parseLoad, isTimedSpec, seriesVolume, exerciseRecord } from "./workout.js";
-import { validWorkouts, WORKOUT_KINDS } from "./workouts.js";
+import { validWorkouts, WORKOUT_KINDS, KIND_LABELS, isExtraActivity, isTrainingWorkout } from "./workouts.js";
 import { resolveFreeExercise } from "./freeWorkout.js";
 import { deriveWeek } from "./health.js";
 import { DEFAULT_IDENTITIES, ATHLETE_ID, habitIdentity } from "../data/identities.js";
@@ -366,22 +366,8 @@ function resolveWeekPlanDay(state, dateKey) {
 
 function extractWorkouts(state) {
   const rawList = Array.isArray(state.workouts) ? state.workouts : [];
-  const noHrById = new Set();
-  for (const w of rawList) {
-    if (w && typeof w === "object" && w.noHr === true) {
-      if (w.id) noHrById.add(w.id);
-      else if (w.start) {
-        const dt = new Date(w.start);
-        if (!Number.isNaN(dt.getTime())) {
-          const kind = WORKOUT_KINDS.includes(w.kind) ? w.kind : "other";
-          noHrById.add(`${dt.toISOString().slice(0, 16)}-${kind}`);
-        }
-      }
-    }
-  }
   const valid = validWorkouts(rawList).map((w) => {
-    const isNoHr = noHrById.has(w.id);
-    if (isNoHr) {
+    if (w.noHr === true) {
       const copy = { ...w, noHr: true };
       delete copy.zones;
       delete copy.avgHr;
@@ -399,13 +385,7 @@ function extractWorkouts(state) {
 }
 
 function emptyByKind() {
-  return {
-    run: { count: 0, min: 0 },
-    bike: { count: 0, min: 0 },
-    walk: { count: 0, min: 0 },
-    strength: { count: 0, min: 0 },
-    other: { count: 0, min: 0 },
-  };
+  return Object.fromEntries(WORKOUT_KINDS.map((k) => [k, { count: 0, min: 0 }]));
 }
 
 function hasDayDataRecord(state, dateKey, workoutsByDate) {
@@ -615,7 +595,7 @@ export function summarizeWindow(state, { from, to, bevelHistory = null } = {}) {
     const logR = st.log?.[d]?.r || null;
     const isShift = Boolean(logR && logR !== "free");
     const isFree = logR === "free" || hasFreeWorkout(st.setLog, d);
-    const hasFit = (workoutsByDate[d] || []).length > 0;
+    const hasFit = (workoutsByDate[d] || []).some(isTrainingWorkout);
     if (isShift) sessionsShift += 1;
     if (isFree) sessionsFree += 1;
     if (isShift || isFree || hasFit) activeDays += 1;
@@ -631,10 +611,17 @@ export function summarizeWindow(state, { from, to, bevelHistory = null } = {}) {
   const byKind = emptyByKind();
   let workoutsFitbit = 0;
   let totalMin = 0;
+  let extraCount = 0;
+  let extraMin = 0;
   for (const w of allWorkouts) {
     if (w.date < fromNorm || w.date > toNorm) continue;
-    workoutsFitbit += 1;
     const m = w.min || 0;
+    if (isExtraActivity(w)) {
+      extraCount += 1;
+      extraMin += m;
+      continue;
+    }
+    workoutsFitbit += 1;
     totalMin += m;
     byKind[w.kind].count += 1;
     byKind[w.kind].min += m;
@@ -646,6 +633,7 @@ export function summarizeWindow(state, { from, to, bevelHistory = null } = {}) {
     workoutsFitbit,
     totalMin,
     byKind,
+    extraActivity: { count: extraCount, min: extraMin },
     strainAvg: strainScores.length ? r1(mean(strainScores)) : null,
     cardioLoadAvg: cardioLoads.length ? r1(mean(cardioLoads)) : null,
     muscularLoadAvg: muscularLoads.length ? r1(mean(muscularLoads)) : null,
@@ -1135,7 +1123,7 @@ function buildCorrelationEntry({ id, factorLabel, outcomeLabel, unit, trueVals, 
 }
 
 function isEveningWorkoutDay(st, dateKey, workoutsByDate) {
-  const dayW = workoutsByDate[dateKey] || [];
+  const dayW = (workoutsByDate[dateKey] || []).filter(isTrainingWorkout);
   for (const w of dayW) {
     const dt = new Date(w.start);
     if (!Number.isNaN(dt.getTime()) && dt.getHours() >= 18) return true;
@@ -1729,6 +1717,8 @@ export function getDayDetail(state, { from = null, to = null, includeJournal = f
     const bDay = bevel.byDate[date] || null;
     const dayWorkouts = (workoutsByDate[date] || []).map((w) => ({
       ...w,
+      kindLabel: KIND_LABELS[w.kind] || "Otro",
+      extraActivity: isExtraActivity(w),
       zones: w.noHr ? null : (w.zones || null),
     }));
 
@@ -1821,7 +1811,7 @@ export function getLongTermHealth(state, { weeks = 26, today = null } = {}) {
     });
   }
 
-  // 2. Agrupar `workouts` por semana (lunes) y tipo
+  // 2. Agrupar `workouts` por semana (lunes) y tipo (caminatas cotidianas aparte como actividad extra)
   const { valid: allWorkouts } = extractWorkouts(st);
   const workoutsByMonday = new Map();
   for (const w of allWorkouts) {
@@ -1830,10 +1820,15 @@ export function getLongTermHealth(state, { weeks = 26, today = null } = {}) {
     if (mk < firstMonday || mk > thisMonday) continue;
     let bucket = workoutsByMonday.get(mk);
     if (!bucket) {
-      bucket = { count: 0, totalMin: 0, byKind: emptyByKind() };
+      bucket = { count: 0, totalMin: 0, byKind: emptyByKind(), extraActivity: { count: 0, min: 0 } };
       workoutsByMonday.set(mk, bucket);
     }
     const m = w.min || 0;
+    if (isExtraActivity(w)) {
+      bucket.extraActivity.count += 1;
+      bucket.extraActivity.min += m;
+      continue;
+    }
     bucket.count += 1;
     bucket.totalMin += m;
     bucket.byKind[w.kind].count += 1;
@@ -1846,7 +1841,7 @@ export function getLongTermHealth(state, { weeks = 26, today = null } = {}) {
   const weekRows = allMondays.map((mk) => ({
     weekStart: mk,
     health: healthByMonday.get(mk) || null,
-    workouts: workoutsByMonday.get(mk) || { count: 0, totalMin: 0, byKind: emptyByKind() },
+    workouts: workoutsByMonday.get(mk) || { count: 0, totalMin: 0, byKind: emptyByKind(), extraActivity: { count: 0, min: 0 } },
   }));
 
   // 4. Agregados con tamaños de muestra n y null explícito si faltan datos
@@ -1858,6 +1853,8 @@ export function getLongTermHealth(state, { weeks = 26, today = null } = {}) {
   let weeksWithWorkouts = 0;
   let totalWorkouts = 0;
   let totalWorkoutMin = 0;
+  let totalExtraActivities = 0;
+  let totalExtraMin = 0;
   const workoutsByKind = emptyByKind();
 
   for (const row of weekRows) {
@@ -1877,6 +1874,10 @@ export function getLongTermHealth(state, { weeks = 26, today = null } = {}) {
         workoutsByKind[k].min += row.workouts.byKind[k].min;
       }
     }
+    if (row.workouts.extraActivity && row.workouts.extraActivity.count > 0) {
+      totalExtraActivities += row.workouts.extraActivity.count;
+      totalExtraMin += row.workouts.extraActivity.min;
+    }
   }
 
   return {
@@ -1887,6 +1888,8 @@ export function getLongTermHealth(state, { weeks = 26, today = null } = {}) {
       weeksWithWorkouts,
       totalWorkouts,
       totalWorkoutMin,
+      totalExtraActivities,
+      totalExtraMin,
       avgWeeklyWorkoutMin: weeksWithWorkouts > 0 ? Math.round(totalWorkoutMin / weeksWithWorkouts) : null,
       workoutsByKind,
       avgSteps: { value: stepsArr.length ? Math.round(mean(stepsArr)) : null, n: stepsArr.length },

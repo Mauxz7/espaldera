@@ -980,6 +980,8 @@ test("Streamable HTTP (/mcp y /): protocolo, 9 herramientas, privacidad estricta
       const weeklyDefault = await callTool("get_weekly_review", { mondayKey: TODAY, weeks: 2 });
       assert.equal(weeklyDefault.data.notesIncluded, false);
       assert.equal(weeklyDefault.data.weeks.length, 2);
+      assert.equal(typeof weeklyDefault.data.weeks[0].compliance.extraActivities, "number");
+      assert.equal(typeof weeklyDefault.data.weeks[0].compliance.extraActivityMin, "number");
       assert.ok(!weeklyDefault.text.includes("SECRET_REVIEW"));
       assert.ok(!weeklyDefault.text.includes("SECRET_WIN"));
       assert.equal("review" in weeklyDefault.data.weeks[0], false);
@@ -1044,6 +1046,10 @@ test("Streamable HTTP (/mcp y /): protocolo, 9 herramientas, privacidad estricta
       const schemaJson = JSON.parse(schemaRes.result.contents[0].text);
       assert.equal(schemaJson.privacyDefaults.notesAndWinsExcludedByDefault, true);
       assert.ok(schemaJson.lowImpactRules.constraints.includes("alwaysOfferNoJumpAlt"));
+      assert.deepEqual(schemaJson.workoutKinds, ["run", "sport", "cardio", "bike", "strength", "walk", "mobility", "other"]);
+      assert.equal(schemaJson.workoutKindLabels.sport, "Deporte");
+      assert.equal(schemaJson.workoutKindLabels.mobility, "Movilidad");
+      assert.ok(schemaJson.thresholds.extraActivityRule.walkRule.includes("HIKING"));
 
       const catalogRes = await (await rpcCall("/mcp", token, {
         jsonrpc: "2.0",

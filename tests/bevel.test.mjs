@@ -350,6 +350,43 @@ test("computeStrain calcula carga muscular desde setLog/sets con effRir y aplica
   });
   assert.equal(withFitbit.antiDoubleCount, true);
   assert.ok(Math.abs(withFitbit.muscularLoad - Math.round(withFitbit.rawMuscularLoad * 0.65 * 10) / 10) <= 0.2);
+
+  // HIIT (incluso guardado históricamente como kind: "strength") NO activa anti-doble conteo de fuerza
+  const withHiit = computeStrain({
+    workouts: [{ id: "h1", type: "HIIT", kind: "strength", exerciseType: "HIIT", min: 30 }],
+    setLogDay,
+    blockWeek: 2,
+  });
+  assert.equal(withHiit.antiDoubleCount, false);
+  assert.equal(withHiit.workouts[0].kind, "cardio");
+  assert.equal(withHiit.cardioLoad, 57); // 30 * 1.9
+});
+
+test("CARDIO_KIND_FACTORS cubre las 8 categorías y walk conserva carga fisiológica con bandera extraActivity", async () => {
+  const { CARDIO_KIND_FACTORS } = await import("../src/lib/bevel.js");
+  assert.deepEqual(CARDIO_KIND_FACTORS, {
+    run: 2.3,
+    sport: 2.0,
+    cardio: 1.9,
+    bike: 1.8,
+    other: 1.5,
+    strength: 1.4,
+    walk: 0.75,
+    mobility: 0.55,
+  });
+
+  const strain = computeStrain({
+    workouts: [
+      { id: "w-soc", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", min: 40 },
+      { id: "w-mob", type: "Yoga", kind: "mobility", exerciseType: "YOGA", min: 20 },
+      { id: "w-walk", type: "Caminata", kind: "walk", exerciseType: "WALKING", min: 20 },
+    ],
+  });
+  // 40*2.0 (80) + 20*0.55 (11) + 20*0.75 (15) = 106
+  assert.equal(strain.cardioLoad, 106);
+  assert.equal(strain.workouts[0].extraActivity, false);
+  assert.equal(strain.workouts[1].extraActivity, false);
+  assert.equal(strain.workouts[2].extraActivity, true);
 });
 
 test("loadToStrain sigue curva logarítmica calibrada y permite superar 100%", () => {

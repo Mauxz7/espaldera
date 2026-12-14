@@ -73,7 +73,7 @@ test("buildWeeklyReport integra entrenos, hábitos, sueño, dopamina, identidade
       v: [
         { id: "w1", kind: "strength", min: 45, start: "2026-11-16T12:30:00Z" },
         { id: "w2", kind: "strength", min: 40, start: "2026-11-20T12:30:00Z" }, // cubre otra sesión por Fitbit
-        { id: "w3", kind: "walk", min: 25, start: "2026-11-21T16:00:00Z" },
+        { id: "w3", kind: "walk", type: "Caminata", exerciseType: "WALKING", min: 25, start: "2026-11-21T16:00:00Z" },
       ],
       at: 1,
     },
@@ -117,8 +117,10 @@ test("buildWeeklyReport integra entrenos, hábitos, sueño, dopamina, identidade
   // Lunes 23 nov 8:00 a.m. CR → reporta 16..22 nov
   const rep = buildWeeklyReport(data, { now: at("2026-11-23T14:00:00Z") });
   assert.equal(rep.sessions.done, 3); // d1 + d3 (log) + d4 (Fitbit fuerza)
-  assert.equal(rep.workouts.count, 3);
-  assert.equal(rep.workouts.totalMin, 110);
+  assert.equal(rep.workouts.count, 2); // la caminata es actividad extra
+  assert.equal(rep.workouts.totalMin, 85);
+  assert.equal(rep.workouts.extraCount, 1);
+  assert.equal(rep.workouts.extraMin, 25);
   assert.equal(rep.habits.daysDone, 6); // todos excepto miércoles 18
   assert.equal(rep.habits.pct, 86);
   assert.equal(rep.habits.streak, 4); // 19, 20, 21, 22
@@ -133,6 +135,33 @@ test("buildWeeklyReport integra entrenos, hábitos, sueño, dopamina, identidade
   assert.equal(rep.wins.length, 1);
   assert.equal(rep.wins[0].text, "Dominadas limpias");
   assert.equal(rep.review.good, "Constancia en la mañana");
+
+  const email = buildWeeklyEmail(data, { now: at("2026-11-23T14:00:00Z") });
+  assert.match(email.text, /Actividad extra: 1 caminata \(25 min\)/);
+  assert.match(email.html, /Actividad extra:<\/strong> 1 caminata \(25 min\)/);
+});
+
+test("buildWeeklyEmail soporta las 8 categorías y cuenta senderismo como entrenamiento", () => {
+  const email = buildWeeklyEmail({
+    workouts: {
+      v: [
+        { id: "s1", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", min: 60, start: "2026-11-17T18:00:00Z" },
+        { id: "c1", type: "HIIT", kind: "cardio", exerciseType: "HIIT", min: 30, start: "2026-11-18T13:00:00Z" },
+        { id: "m1", type: "Yoga", kind: "mobility", exerciseType: "YOGA", min: 25, start: "2026-11-19T13:00:00Z" },
+        { id: "h1", type: "Senderismo", kind: "walk", exerciseType: "HIKING", min: 45, start: "2026-11-21T14:00:00Z" },
+        { id: "w1", type: "Caminata", kind: "walk", exerciseType: "WALKING", min: 20, start: "2026-11-22T14:00:00Z" },
+      ],
+    },
+  }, { now: at("2026-11-23T14:00:00Z") });
+
+  assert.equal(email.report.workouts.count, 4);
+  assert.equal(email.report.workouts.totalMin, 160);
+  assert.equal(email.report.workouts.extraCount, 1);
+  assert.equal(email.report.workouts.extraMin, 20);
+  assert.match(email.text, /Deporte: 1 \(60 min\)/);
+  assert.match(email.text, /Cardio: 1 \(30 min\)/);
+  assert.match(email.text, /Movilidad: 1 \(25 min\)/);
+  assert.match(email.text, /Caminata: 1 \(45 min\)/);
 });
 
 test("buildWeeklyEmail escapa HTML y maneja data.json vacío", () => {

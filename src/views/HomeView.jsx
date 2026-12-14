@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { Play, Watch, Check, Coffee, Moon, Building2, Home, BatteryLow, ChevronRight, Shuffle, SlidersHorizontal, Minus, Plus } from "lucide-react";
+import { Play, Watch, Check, Coffee, Moon, Building2, Home, BatteryLow, ChevronRight, Shuffle, SlidersHorizontal, Minus, Plus, Footprints } from "lucide-react";
 import { dkey, addDays, DAYS, DAYS_LONG } from "../lib/dates.js";
 import { usePersisted } from "../lib/storage.js";
 import { BLOCK_WEEKS, routineById } from "../data/program.js";
@@ -10,6 +10,7 @@ import { lastNight, isPoorSleep, fmtSleep } from "../lib/sleep.js";
 import { Ring, Card, SectionTitle, btnCls } from "../components/ui.jsx";
 import { recoveryTone } from "../components/HealthRings.jsx";
 import { SheetDialog } from "../components/SheetDialog.jsx";
+import { WorkoutIcon } from "../components/WorkoutIcon.jsx";
 import { BlockCard } from "../components/BlockCard.jsx";
 import { IdentityCard } from "../components/IdentityCard.jsx";
 import { ReviewCard } from "../components/ReviewCard.jsx";
@@ -214,7 +215,8 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets }) {
   const today = dkey();
   const t = wp.info(today);
   const tm = wp.info(dkey(addDays(new Date(), 1)));
-  const fitDays = wp.keys.map((k, i) => ({ i, f: wp.fit && wp.fit[i] })).filter((d) => d.f);
+  const fitDays = wp.keys.map((k, i) => ({ i, f: wp.fit && wp.fit[i] })).filter((d) => d.f && d.f.training && d.f.training.length > 0);
+  const extraDays = wp.keys.map((k, i) => ({ i, f: wp.fit && wp.fit[i] })).filter((d) => d.f && d.f.extra && d.f.extra.length > 0);
   const line = (x) => `${x.office ? "oficina" : "casa"} · ${x.rid ? getActiveRoutine(x.rid, { routineVariants }).name + (x.evening ? " (de noche)" : "") : "descanso"} · despertar ${x.wake}`;
   const mixSummary = formatMixSummary(wp.targets || DEFAULT_WEEK_TARGETS);
 
@@ -252,6 +254,7 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets }) {
             const planned = wp.arr[i];
             const isToday = k === today;
             const fit = wp.fit && wp.fit[i];
+            const hasFitTraining = Boolean(fit && fit.training && fit.training.length > 0);
             const viaFitbit = !l && wp.fromFitbit && wp.fromFitbit[i];
             const missed = !l && !viaFitbit && planned && i < wp.todayIdx;
             const ring = l ? (routineById(l.r, undefined, l.v).low ? "bg-cool text-bg" : "bg-accent text-accentInk")
@@ -262,9 +265,9 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets }) {
               <div key={k} className="text-center">
                 <div className={`text-[10px] ${isToday ? "font-semibold text-accent" : "text-muted"}`}>{DAYS[i]}</div>
                 <div className={`relative mx-auto mt-1 grid h-8 w-8 place-items-center rounded-full font-mono text-[10px] font-bold ${ring}`}
-                  aria-label={fit ? `${DAYS_LONG[i]}: Fitbit, ${fit.main.type}, ${fit.total} min` : undefined}>
+                  aria-label={hasFitTraining ? `${DAYS_LONG[i]}: Fitbit, ${fit.main.type}, ${fit.total} min` : undefined}>
                   {l ? TAG[l.r] : planned ? TAG[planned] : ""}
-                  {fit && <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full border border-surface bg-good text-bg"><Watch size={9} strokeWidth={2.5} /></span>}
+                  {hasFitTraining && <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full border border-surface bg-good text-bg"><Watch size={9} strokeWidth={2.5} /></span>}
                 </div>
                 <button type="button" onClick={() => wp.toggleOffice(i)} aria-pressed={wp.office[i]} aria-label={`${DAYS_LONG[i]}: ${wp.office[i] ? "oficina" : "casa"}. Tocar para cambiar`} title={wp.office[i] ? "Oficina" : "Casa"}
                   className={`mx-auto mt-1 grid h-7 w-7 place-items-center rounded-lg transition ${wp.office[i] ? "bg-warn/15 text-warn" : "bg-white/[0.07] text-muted hover:bg-white/[0.12]"}`}>
@@ -287,13 +290,33 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets }) {
         </p>
         {fitDays.length > 0 && (
           <div className="mt-3 rounded-2xl bg-good/10 px-3.5 py-2.5 text-xs">
-            <div className="mb-0.5 inline-flex items-center gap-1 font-semibold text-good"><Watch size={12} />Fitbit esta semana</div>
-            <ul className="space-y-0.5">
+            <div className="mb-1 inline-flex items-center gap-1 font-semibold text-good"><Watch size={12} />Fitbit esta semana</div>
+            <ul className="space-y-1">
               {fitDays.map(({ i, f }) => (
-                <li key={i} className="flex flex-wrap gap-x-1.5">
+                <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="text-muted">{DAYS[i]}:</span>
-                  <span>{f.list.map((w) => `${w.type} ${w.min} min`).join(" · ")}</span>
+                  <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    {f.training.map((w, idx) => (
+                      <span key={w.id || `${w.type}-${idx}`} className="inline-flex items-center gap-1">
+                        <WorkoutIcon workout={w} size={13} className="shrink-0 text-good" />
+                        <span>{w.type} {w.min} min</span>
+                      </span>
+                    ))}
+                  </span>
                   {wp.fromFitbit && wp.fromFitbit[i] && !log[wp.keys[i]] && <span className="text-good">→ cuenta como {getActiveRoutine(wp.fromFitbit[i], { routineVariants }).name}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {extraDays.length > 0 && (
+          <div className="mt-2.5 rounded-2xl bg-white/[0.05] px-3.5 py-2.5 text-xs">
+            <div className="mb-1 inline-flex items-center gap-1 font-semibold text-cool"><Footprints size={12} />Actividad extra</div>
+            <ul className="space-y-0.5 text-fg/85">
+              {extraDays.map(({ i, f }) => (
+                <li key={i} className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                  <span className="text-muted">{DAYS[i]}:</span>
+                  <span>{f.extra.map((w) => `${w.type} ${w.min} min`).join(" · ")}</span>
                 </li>
               ))}
             </ul>
@@ -304,7 +327,7 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets }) {
           <div><span className="text-muted">Mañana:</span> {line(tm)}</div>
         </div>
         {wp.late && <p className="mt-2.5 text-xs text-warn">Quedó una sesión atrás. Toca «Reacomodar» para repartirla en lo que queda de la semana.</p>}
-        <p className="mt-2.5 text-[11px] text-muted">Running nunca cae el día después de pierna, se evita repetir la misma rutina en días seguidos y los días de oficina se dejan para descanso o la sesión más corta. Si un día de oficina tiene la noche libre, la sesión va de noche y se evita madrugar a entrenar al día siguiente si también es de oficina. Un entreno de fuerza o running de Fitbit de 20 min o más cuenta como la sesión de ese día, y tras 30 min o más de otro deporte no se pone pierna al día siguiente.</p>
+        <p className="mt-2.5 text-[11px] text-muted">Running nunca cae el día después de pierna, se evita repetir la misma rutina en días seguidos y los días de oficina se dejan para descanso o la sesión más corta. Si un día de oficina tiene la noche libre, la sesión va de noche y se evita madrugar a entrenar al día siguiente si también es de oficina. Un entreno de fuerza o running de Fitbit de 20 min o más cuenta como la sesión de ese día, tras 30 min o más de otro deporte no se pone pierna al día siguiente, y las caminatas cotidianas aparecen aparte como actividad extra.</p>
       </Card>
     </div>
   );
@@ -449,6 +472,16 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
               <Ring value={prog.habits.value} goal={prog.habits.goal} label="Hábitos" sub={`días de ${prog.habits.goal}`} color="good" />
               <Ring value={prog.minutes.value} goal={prog.minutes.goal} label="Minutos" sub={`Fitbit · meta ${prog.minutes.goal}`} color="cool" />
             </div>
+            {prog.extraCount > 0 && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-medium text-cool">
+                  <Footprints size={13} aria-hidden="true" />Actividad extra
+                </span>
+                <span className="font-mono text-muted tabular-nums">
+                  {prog.extraCount} {prog.extraCount === 1 ? "caminata" : "caminatas"} · {prog.extraMin} min
+                </span>
+              </div>
+            )}
           </Card>
         </div>
 

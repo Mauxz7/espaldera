@@ -20,15 +20,81 @@ export const FALLBACK_DEFS = [
   { id: "o_screens", label: "Dejar dispositivos electrónicos a las 10:30 p.m.", group: "req", kind: "check", target: 1, remindAt: null },
 ];
 
-export const SUMMARY_KINDS = ["strength", "run", "bike", "walk", "other"];
+export const SUMMARY_KINDS = ["run", "sport", "cardio", "bike", "strength", "walk", "mobility", "other"];
 
 export const KIND_LABELS = {
-  strength: "Fuerza",
   run: "Running",
+  sport: "Deporte",
+  cardio: "Cardio",
   bike: "Bici",
+  strength: "Fuerza",
   walk: "Caminata",
+  mobility: "Movilidad",
   other: "Otro",
 };
+
+const EXERCISE_TYPE_KIND = {
+  RUNNING: "run", TREADMILL_RUNNING: "run", TRAIL_RUNNING: "run",
+  SOCCER: "sport", BASKETBALL: "sport", VOLLEYBALL: "sport", TENNIS: "sport", BADMINTON: "sport",
+  SQUASH: "sport", RACQUETBALL: "sport", TABLE_TENNIS: "sport", BASEBALL: "sport", SOFTBALL: "sport",
+  CRICKET: "sport", FOOTBALL: "sport", RUGBY: "sport", HOCKEY: "sport", MARTIAL_ARTS: "sport",
+  BOXING: "sport", KICKBOXING: "sport", WRESTLING: "sport", FENCING: "sport", GOLF: "sport", SPORT: "sport",
+  BIKING: "bike", CYCLING: "bike", INDOOR_BIKING: "bike", SPINNING: "bike", MOUNTAIN_BIKING: "bike",
+  SWIMMING: "cardio", OPEN_WATER_SWIMMING: "cardio", ROWING: "cardio", ROWING_MACHINE: "cardio",
+  KAYAKING: "cardio", PADDLEBOARDING: "cardio", CANOEING: "cardio", ELLIPTICAL: "cardio",
+  STAIR_CLIMBING: "cardio", STAIR_STEPPER: "cardio", HIIT: "cardio", INTERVAL_TRAINING: "cardio",
+  JUMP_ROPE: "cardio", DANCING: "cardio", AEROBICS: "cardio", SKIING: "cardio", SNOWBOARDING: "cardio",
+  CROSS_COUNTRY_SKIING: "cardio", SKATING: "cardio", ROLLER_SKATING: "cardio",
+  WEIGHTLIFTING: "strength", STRENGTH_TRAINING: "strength", WEIGHTS: "strength", WEIGHT_MACHINES: "strength",
+  CALISTHENICS: "strength", CIRCUIT_TRAINING: "strength", CROSSFIT: "strength", BOOTCAMP: "strength",
+  WALKING: "walk", TREADMILL_WALKING: "walk", HIKING: "walk",
+  YOGA: "mobility", PILATES: "mobility", STRETCHING: "mobility", FLEXIBILITY: "mobility", MOBILITY: "mobility",
+};
+
+const HIKING_RE = /senderismo|hiking|\bhike\b/i;
+
+function stripAccents(str) {
+  return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+function inferKind(type, exerciseType = "") {
+  const enumKey = String(exerciseType || "").trim().toUpperCase();
+  if (enumKey && EXERCISE_TYPE_KIND[enumKey]) return EXERCISE_TYPE_KIND[enumKey];
+  const typeAsEnum = stripAccents(String(type || "").trim()).toUpperCase().replace(/[\s-]+/g, "_");
+  if (typeAsEnum && EXERCISE_TYPE_KIND[typeAsEnum]) return EXERCISE_TYPE_KIND[typeAsEnum];
+  const t = stripAccents(type).replace(/_/g, " ").toLowerCase();
+  if (/\brun|\bcorr|\bcarrera|\btrote|\bjog/.test(t)) return "run";
+  if (/\bcycl|\bbici|\bbik|\bciclis|\bspinning|\bride\b/.test(t)) return "bike";
+  if (/\bwalk|\bcamin|\bhik|\bsenderis/.test(t)) return "walk";
+  if (/\byoga|\bpilates|\bstretch|\bestiram|\bflexib|\bmovilid|\bmobility/.test(t)) return "mobility";
+  if (/\bsoccer|\bfutbol|\bfootball|\bbasket|\bbasquet|\bbaloncesto|\bvolley|\bvoleib|\btenis|\btennis|\bpadel|\bbadminton|\bsquash|\bracquet|\braquet|\bracket|\btable.?tennis|\bping.?pong|\bbaseball|\bbeisbol|\bsoftbol|\bsoftball|\bcricket|\bcriquet|\brugby|\bhockey|\bmartial|\bartes marcial|\bbox(eo|ing)?\b|\bkickbox|\bwrestl|\blucha\b|\bfenc|\besgrima|\bgolf\b|\bdeporte\b|\bsport\b/.test(t)) return "sport";
+  if (/\bswim|\bnatac|\baguas abiertas|\browing|\bremo\b|\bkayak|\bpaddleboard|\bcano[ea]|\belliptic|\beliptic|\bstair|\bescalador|\bhiit\b|\binterval|\bjump.?rope|\bsaltar cuerda|\bcomba|\bdanc|\bbail|\baerobic|\bski|\besqui|\bsnowboard|\bskat|\bpatin|\bcardio/.test(t)) return "cardio";
+  if (/\bstrength|\bfuerza|\bfuncional|\bfunctional|\bcore\b|\bcrossfit|\bcalisten|\bcalisthenics|\bpesas|\bweight|\bcircuit|\bbootcamp|\bmaquinas?\b|\bkettlebell|\bhalterofil/.test(t)) return "strength";
+  return "other";
+}
+
+function resolveKind(w) {
+  const exType = typeof w?.exerciseType === "string" ? w.exerciseType.trim().toUpperCase() : "";
+  const typeStr = typeof w?.type === "string" ? w.type.trim() : "";
+  let kind = SUMMARY_KINDS.includes(w?.kind) ? w.kind : "other";
+  if (kind === "other") {
+    const inferred = inferKind(typeStr, exType);
+    if (inferred !== "other") kind = inferred;
+  }
+  if (kind === "strength" && (exType === "HIIT" || exType === "INTERVAL_TRAINING" || /\bhiit\b|\binterval/i.test(stripAccents(typeStr)))) {
+    kind = "cardio";
+  }
+  return kind;
+}
+
+function isExtraActivity(w) {
+  if (!w || typeof w !== "object") return false;
+  const exType = typeof w.exerciseType === "string" ? w.exerciseType.trim().toUpperCase() : "";
+  const typeStr = typeof w.type === "string" ? w.type.trim() : "";
+  if (exType === "HIKING" || HIKING_RE.test(typeStr)) return false;
+  if (exType === "WALKING" || exType === "TREADMILL_WALKING") return true;
+  return resolveKind(w) === "walk";
+}
 
 export function localParts(now = new Date(), tz = TZ) {
   const p = Object.fromEntries(
@@ -195,6 +261,8 @@ export function buildWeeklySummary(data = {}, now = new Date(), tz = TZ) {
   const byKind = Object.fromEntries(SUMMARY_KINDS.map((k) => [k, { count: 0, min: 0 }]));
   let workoutsCount = 0;
   let totalMin = 0;
+  let extraCount = 0;
+  let extraMin = 0;
 
   for (const w of Array.isArray(rawWorkouts) ? rawWorkouts : []) {
     if (!w || typeof w !== "object" || !w.start) continue;
@@ -207,9 +275,14 @@ export function buildWeeklySummary(data = {}, now = new Date(), tz = TZ) {
       wDate = localParts(dt, tz).date;
     }
     if (wDate < startKey || wDate > todayKey) continue;
-    const kind = SUMMARY_KINDS.includes(w.kind) ? w.kind : "other";
+    const kind = resolveKind(w);
     const n = Number(w.min);
     const min = typeof w.min !== "boolean" && Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+    if (isExtraActivity({ ...w, kind })) {
+      extraCount++;
+      extraMin += min;
+      continue;
+    }
     workoutsCount++;
     totalMin += min;
     byKind[kind].count++;
@@ -228,8 +301,12 @@ export function buildWeeklySummary(data = {}, now = new Date(), tz = TZ) {
     ? `Entrenos (7d): ${workoutsCount} (${totalMin} min) · ${kindParts.join(", ")}.`
     : "Entrenos (7d): 0 entrenos (0 min).";
 
+  const extraLine = extraCount > 0
+    ? `Actividad extra (7d): ${extraCount} ${extraCount === 1 ? "caminata" : "caminatas"} (${extraMin} min).`
+    : null;
+
   const habitLine = `Hábitos obligatorios: ${habitStats.pct}% (${habitStats.daysDone}/7 días) · Racha actual: ${habitStats.streak} ${habitStats.streak === 1 ? "día" : "días"}.`;
-  const lines = [workoutLine, habitLine];
+  const lines = extraLine ? [workoutLine, extraLine, habitLine] : [workoutLine, habitLine];
 
   return {
     tag: "espaldera-resumen",
@@ -242,6 +319,8 @@ export function buildWeeklySummary(data = {}, now = new Date(), tz = TZ) {
     workouts: workoutsCount,
     workoutsCount,
     totalMin,
+    extraCount,
+    extraMin,
     byKind,
     habitDaysDone: habitStats.daysDone,
     habitPct: habitStats.pct,
