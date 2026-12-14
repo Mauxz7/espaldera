@@ -1,6 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { groupWorkoutsByWeek, validWorkouts, normalizeWorkout, KIND_LABELS } from "../src/lib/workouts.js";
+import {
+  WORKOUT_KINDS,
+  KIND_LABELS,
+  groupWorkoutsByWeek,
+  validWorkouts,
+  normalizeWorkout,
+  resolveWorkoutKind,
+  isExtraActivity,
+  isTrainingWorkout,
+  workoutIconName,
+} from "../src/lib/workouts.js";
+import * as lucideIcons from "lucide-react";
 
 // Construye un ISO UTC a partir de una fecha y hora en hora local del sistema.
 function localIso(year, month, day, hour = 7, minute = 0) {
@@ -29,25 +40,31 @@ test("groupWorkoutsByWeek agrupa de lunes a domingo en hora local y suma entreno
   assert.equal(weeks[0].min, 102);
   assert.deepEqual(weeks[0].byKind, {
     run: 32,
+    sport: 0,
+    cardio: 0,
     bike: 45,
-    walk: 25,
     strength: 0,
+    walk: 25,
+    mobility: 0,
     other: 0,
   });
   assert.equal(weeks[0].run, 32);
   assert.equal(weeks[0].bike, 45);
   assert.equal(weeks[0].walk, 25);
 
-  // Segunda semana: 2026-11-09
+  // Segunda semana: 2026-11-09 (Yoga con kind viejo "other" se retroclasifica a "mobility")
   assert.equal(weeks[1].weekStart, "2026-11-09");
   assert.equal(weeks[1].count, 3);
   assert.equal(weeks[1].totalMin, 105);
   assert.deepEqual(weeks[1].byKind, {
     run: 35,
+    sport: 0,
+    cardio: 0,
     bike: 0,
-    walk: 0,
     strength: 40,
-    other: 30,
+    walk: 0,
+    mobility: 30,
+    other: 0,
   });
 });
 
@@ -55,19 +72,23 @@ test("groupWorkoutsByWeek acepta entrenos con min null (cuenta el entreno con 0 
   const items = [
     { id: "a", type: "Caminar", kind: "walk", start: localIso(2026, 11, 10, 12, 0), min: null },
     { id: "b", type: "Natación", kind: "swim", start: localIso(2026, 11, 11, 12, 0), min: 50 },
+    { id: "c", type: "Actividad desconocida", kind: "raro", start: localIso(2026, 11, 12, 12, 0), min: 20 },
   ];
 
   const weeks = groupWorkoutsByWeek(items);
   assert.equal(weeks.length, 1);
   assert.equal(weeks[0].weekStart, "2026-11-09");
-  assert.equal(weeks[0].count, 2);
-  assert.equal(weeks[0].totalMin, 50);
+  assert.equal(weeks[0].count, 3);
+  assert.equal(weeks[0].totalMin, 70);
   assert.deepEqual(weeks[0].byKind, {
     run: 0,
+    sport: 0,
+    cardio: 50,
     bike: 0,
-    walk: 0,
     strength: 0,
-    other: 50,
+    walk: 0,
+    mobility: 0,
+    other: 20,
   });
 });
 
@@ -120,12 +141,16 @@ test("groupWorkoutsByWeek recorta a las últimas N semanas cuando se indica maxW
   assert.equal(last8[7].weekStart, all[9].weekStart);
 });
 
-test("KIND_LABELS expone las etiquetas en español requeridas", () => {
+test("KIND_LABELS expone las 8 etiquetas en español requeridas", () => {
+  assert.deepEqual(WORKOUT_KINDS, ["run", "sport", "cardio", "bike", "strength", "walk", "mobility", "other"]);
   assert.deepEqual(KIND_LABELS, {
     run: "Running",
+    sport: "Deporte",
+    cardio: "Cardio",
     bike: "Bici",
-    walk: "Caminata",
     strength: "Fuerza",
+    walk: "Caminata",
+    mobility: "Movilidad",
     other: "Otro",
   });
 });
@@ -213,4 +238,87 @@ test("normalizeWorkout conserva y sanitiza avgHr, azm, kcal, zones, source y km 
   });
   assert.equal(partial.azm, 0);
   assert.deepEqual(partial.zones, { light: 12, moderate: 0, vigorous: 0, peak: 0 });
+});
+
+test("normalizeWorkout retroclasifica registros viejos 'other' / 'HIIT', preserva exerciseType y noHr", () => {
+  const start = localIso(2026, 11, 21, 9, 0);
+  const soccerOld = normalizeWorkout({ id: "old1", type: "Fútbol", kind: "other", start, min: 60, noHr: true });
+  assert.equal(soccerOld.kind, "sport");
+  assert.equal(soccerOld.noHr, true);
+
+  const swimOld = normalizeWorkout({ id: "old2", type: "Natación", kind: "other", start, min: 40 });
+  assert.equal(swimOld.kind, "cardio");
+
+  const yogaOld = normalizeWorkout({ id: "old3", type: "Yoga", kind: "other", start, min: 30 });
+  assert.equal(yogaOld.kind, "mobility");
+
+  const hiitOld = normalizeWorkout({ id: "old4", type: "HIIT", kind: "strength", start, min: 25, exerciseType: "hiit" });
+  assert.equal(hiitOld.kind, "cardio");
+  assert.equal(hiitOld.exerciseType, "HIIT");
+
+  assert.equal(resolveWorkoutKind({ type: "Básquetbol", kind: "other" }), "sport");
+});
+
+test("isExtraActivity e isTrainingWorkout separan caminatas cotidianas de senderismo y demás entrenamientos", () => {
+  const mk = (overrides) => ({ start: localIso(2026, 11, 20, 18, 0), min: 30, ...overrides });
+
+  assert.equal(isExtraActivity(mk({ kind: "walk", type: "Caminata", exerciseType: "WALKING" })), true);
+  assert.equal(isTrainingWorkout(mk({ kind: "walk", type: "Caminata", exerciseType: "WALKING" })), false);
+
+  assert.equal(isExtraActivity(mk({ kind: "walk", type: "Caminata en cinta", exerciseType: "TREADMILL_WALKING" })), true);
+  assert.equal(isExtraActivity(mk({ kind: "walk", type: "Walk" })), true);
+
+  // Senderismo y todos los demás sí cuentan como entrenamiento
+  assert.equal(isExtraActivity(mk({ kind: "walk", type: "Senderismo", exerciseType: "HIKING" })), false);
+  assert.equal(isTrainingWorkout(mk({ kind: "walk", type: "Senderismo", exerciseType: "HIKING" })), true);
+  assert.equal(isTrainingWorkout(mk({ kind: "walk", type: "Senderismo" })), true);
+
+  for (const w of [
+    mk({ kind: "run", type: "Correr", exerciseType: "RUNNING" }),
+    mk({ kind: "sport", type: "Fútbol", exerciseType: "SOCCER" }),
+    mk({ kind: "cardio", type: "HIIT", exerciseType: "HIIT" }),
+    mk({ kind: "bike", type: "Bici", exerciseType: "BIKING" }),
+    mk({ kind: "strength", type: "Pesas", exerciseType: "WEIGHTLIFTING" }),
+    mk({ kind: "mobility", type: "Yoga", exerciseType: "YOGA" }),
+    mk({ kind: "other", type: "Entreno", exerciseType: "OTHER" }),
+  ]) {
+    assert.equal(isExtraActivity(w), false, `No debe ser extra: ${w.type}`);
+    assert.equal(isTrainingWorkout(w), true, `Debe ser entrenamiento: ${w.type}`);
+  }
+});
+
+test("workoutIconName devuelve nombres válidos y verificados en lucide-react para todo el catálogo", () => {
+  const cases = [
+    [{ exerciseType: "SOCCER", type: "Fútbol" }, "Volleyball"],
+    [{ exerciseType: "BASKETBALL", type: "Básquetbol" }, "Dribbble"],
+    [{ exerciseType: "TENNIS", type: "Tenis" }, "Target"],
+    [{ exerciseType: "OTHER", type: "Pádel" }, "Target"],
+    [{ exerciseType: "RUGBY", type: "Rugby" }, "Shield"],
+    [{ exerciseType: "BOXING", type: "Boxeo" }, "Swords"],
+    [{ exerciseType: "FENCING", type: "Esgrima" }, "Sword"],
+    [{ exerciseType: "GOLF", type: "Golf" }, "Compass"],
+    [{ exerciseType: "SWIMMING", type: "Natación" }, "Waves"],
+    [{ exerciseType: "KAYAKING", type: "Kayak" }, "Sailboat"],
+    [{ exerciseType: "ELLIPTICAL", type: "Elíptica" }, "Activity"],
+    [{ exerciseType: "STAIR_CLIMBING", type: "Escaladora" }, "TrendingUp"],
+    [{ exerciseType: "HIIT", type: "HIIT" }, "Zap"],
+    [{ exerciseType: "DANCING", type: "Baile" }, "Music"],
+    [{ exerciseType: "SKIING", type: "Esquí" }, "Snowflake"],
+    [{ exerciseType: "SKATING", type: "Patinaje" }, "Wind"],
+    [{ exerciseType: "WEIGHT_MACHINES", type: "Máquinas" }, "Dumbbell"],
+    [{ exerciseType: "CROSSFIT", type: "Crossfit" }, "Flame"],
+    [{ exerciseType: "HIKING", type: "Senderismo" }, "Mountain"],
+    [{ exerciseType: "TRAIL_RUNNING", type: "Correr en sendero" }, "Mountain"],
+    [{ exerciseType: "WALKING", type: "Caminata" }, "Footprints"],
+    [{ exerciseType: "YOGA", type: "Yoga" }, "PersonStanding"],
+    [{ exerciseType: "STRETCHING", type: "Estiramientos" }, "StretchHorizontal"],
+    [{ kind: "sport", type: "Deporte" }, "Trophy"],
+    [{ kind: "bike", type: "Bici" }, "Bike"],
+  ];
+
+  for (const [workout, expected] of cases) {
+    const iconName = workoutIconName(workout);
+    assert.equal(iconName, expected);
+    assert.ok(lucideIcons[iconName], `El ícono ${iconName} debe existir en lucide-react`);
+  }
 });

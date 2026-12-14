@@ -1,8 +1,10 @@
 import { useEffect, useId, useMemo, useRef } from "react";
 import { ResponsiveContainer, ComposedChart, LineChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine } from "recharts";
-import { X, ChevronLeft, ChevronRight, AlertTriangle, Moon, HeartPulse, Flame, Activity, Dumbbell, Bike, Footprints } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, AlertTriangle, Moon, HeartPulse, Flame } from "lucide-react";
 import { dkey, fromKey, addDays, fmtShort, fmtSleep } from "../lib/dates.js";
+import { isExtraActivity, isTrainingWorkout } from "../lib/workouts.js";
 import { Chip, StatusDot } from "./ui.jsx";
+import { WorkoutIcon } from "./WorkoutIcon.jsx";
 import { formatDayLabel, recoveryTone } from "./HealthRings.jsx";
 import { MetricGuideBox } from "./MetricGuideBox.jsx";
 import { HEALTH_METRIC_GUIDES, BIOMARKER_INLINE_HINTS } from "../data/healthMetricsInfo.js";
@@ -15,14 +17,6 @@ const TOOLTIP_STYLE = {
 };
 
 const AXIS_TICK = { fill: "var(--muted)", fontSize: 11 };
-
-const WORKOUT_ICON = {
-  run: Flame,
-  bike: Bike,
-  walk: Footprints,
-  strength: Dumbbell,
-  other: Activity,
-};
 
 const METHOD_LABEL = {
   zones: "Zonas FC",
@@ -437,6 +431,8 @@ function StrainSheetBody({ day, series14 }) {
   ];
 
   const workouts = Array.isArray(strain.workouts) ? strain.workouts : [];
+  const trainingWorkouts = workouts.filter(isTrainingWorkout);
+  const extraWorkouts = workouts.filter(isExtraActivity);
 
   return (
     <div className="space-y-4">
@@ -474,7 +470,10 @@ function StrainSheetBody({ day, series14 }) {
           <div className="min-w-0 rounded-2xl bg-white/[0.05] p-3">
             <div className="text-xs font-medium text-muted">Cardio</div>
             <div className="mt-1 font-mono text-lg font-bold tabular-nums text-fg">{strain.cardioLoad ?? 0}</div>
-            <div className="text-[11px] text-muted">{workouts.length} {workouts.length === 1 ? "entreno" : "entrenos"}</div>
+            <div className="text-[11px] text-muted">
+              {trainingWorkouts.length} {trainingWorkouts.length === 1 ? "entreno" : "entrenos"}
+              {extraWorkouts.length > 0 ? ` · +${extraWorkouts.length} extra` : ""}
+            </div>
           </div>
           <div className="min-w-0 rounded-2xl bg-white/[0.05] p-3">
             <div className="text-xs font-medium text-muted">Muscular</div>
@@ -530,30 +529,27 @@ function StrainSheetBody({ day, series14 }) {
       {/* Entrenos del día */}
       <section className="rounded-2xl bg-white/[0.05] p-4">
         <h3 className="mb-2 text-[15px] font-bold tracking-tight text-fg">Entrenos del día</h3>
-        {workouts.length > 0 ? (
+        {trainingWorkouts.length > 0 ? (
           <ul className="divide-y divide-line">
-            {workouts.map((w, idx) => {
-              const Icon = WORKOUT_ICON[w.kind] || Activity;
-              return (
-                <li key={w.id || `${w.type}-${idx}`} className="flex items-center justify-between gap-2 py-2.5 text-xs">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-strain">
-                      <Icon size={14} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate font-medium text-fg">{w.type}</div>
-                      <div className="flex flex-wrap items-center gap-x-2 font-mono text-[11px] text-muted">
-                        <span>{w.min} min</span>
-                        {w.avgHr != null && <span>{w.avgHr} lpm</span>}
-                        {w.kcal != null && <span>{w.kcal} kcal</span>}
-                        <span>{METHOD_LABEL[w.method] || w.method}</span>
-                      </div>
+            {trainingWorkouts.map((w, idx) => (
+              <li key={w.id || `${w.type}-${idx}`} className="flex items-center justify-between gap-2 py-2.5 text-xs">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-strain">
+                    <WorkoutIcon workout={w} size={14} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-fg">{w.type}</div>
+                    <div className="flex flex-wrap items-center gap-x-2 font-mono text-[11px] text-muted">
+                      <span>{w.min} min</span>
+                      {w.avgHr != null && <span>{w.avgHr} lpm</span>}
+                      {w.kcal != null && <span>{w.kcal} kcal</span>}
+                      <span>{METHOD_LABEL[w.method] || w.method}</span>
                     </div>
                   </div>
-                  <Chip tone="warn">{w.strainPct}%</Chip>
-                </li>
-              );
-            })}
+                </div>
+                <Chip tone="warn">{w.strainPct}%</Chip>
+              </li>
+            ))}
           </ul>
         ) : (
           <p className="text-xs text-muted">
@@ -563,6 +559,36 @@ function StrainSheetBody({ day, series14 }) {
           </p>
         )}
       </section>
+
+      {extraWorkouts.length > 0 && (
+        <section className="rounded-2xl bg-white/[0.05] p-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-[15px] font-bold tracking-tight text-fg">Actividad extra</h3>
+            <span className="text-[11px] text-muted">Suma al Strain diario sin contar como entrenamiento</span>
+          </div>
+          <ul className="divide-y divide-line">
+            {extraWorkouts.map((w, idx) => (
+              <li key={w.id || `extra-${w.type}-${idx}`} className="flex items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-cool">
+                    <WorkoutIcon workout={w} size={14} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-fg">{w.type}</div>
+                    <div className="flex flex-wrap items-center gap-x-2 font-mono text-[11px] text-muted">
+                      <span>{w.min} min</span>
+                      {w.avgHr != null && <span>{w.avgHr} lpm</span>}
+                      {w.kcal != null && <span>{w.kcal} kcal</span>}
+                      <span>{METHOD_LABEL[w.method] || w.method}</span>
+                    </div>
+                  </div>
+                </div>
+                <Chip tone="cool">{w.strainPct}%</Chip>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* ComposedChart 14 días: Strain (barras) + Recovery (línea) */}
       <section className="rounded-2xl bg-white/[0.05] p-4">

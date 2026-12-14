@@ -32,13 +32,81 @@ export const FIRST_DAYS = 60; // primera corrida: hasta 60 días atrás
 export const OVERLAP_DAYS = 3; // luego: desde el último entreno de Google menos 3 días (por si sincronizó tarde)
 
 export const TYPE_LABELS = {
-  RUNNING: "Correr", TREADMILL_RUNNING: "Correr (cinta)", TRAIL_RUNNING: "Correr (trail)",
-  WALKING: "Caminata", TREADMILL_WALKING: "Caminata (cinta)", HIKING: "Senderismo",
-  BIKING: "Bici", INDOOR_BIKING: "Bici (estática)", SPINNING: "Spinning", MOUNTAIN_BIKING: "Bici de montaña",
-  WEIGHTLIFTING: "Pesas", STRENGTH_TRAINING: "Fuerza", WEIGHTS: "Pesas", CIRCUIT_TRAINING: "Circuito",
-  HIIT: "HIIT", INTERVAL_TRAINING: "Intervalos", WORKOUT: "Entreno", CROSSFIT: "Crossfit", CALISTHENICS: "Calistenia",
-  YOGA: "Yoga", PILATES: "Pilates", ELLIPTICAL: "Elíptica", STAIR_CLIMBING: "Escaladora", ROWING: "Remo",
-  SWIMMING: "Natación", SOCCER: "Fútbol", TENNIS: "Tenis", SPORT: "Deporte",
+  // Running
+  RUNNING: "Correr",
+  TREADMILL_RUNNING: "Correr en cinta",
+  TRAIL_RUNNING: "Correr en sendero",
+  // Deportes
+  SOCCER: "Fútbol",
+  BASKETBALL: "Básquetbol",
+  VOLLEYBALL: "Voleibol",
+  TENNIS: "Tenis",
+  BADMINTON: "Bádminton",
+  SQUASH: "Squash",
+  RACQUETBALL: "Raquetbol",
+  TABLE_TENNIS: "Ping-pong",
+  BASEBALL: "Béisbol",
+  SOFTBALL: "Sóftbol",
+  CRICKET: "Críquet",
+  FOOTBALL: "Fútbol americano",
+  RUGBY: "Rugby",
+  HOCKEY: "Hockey",
+  MARTIAL_ARTS: "Artes marciales",
+  BOXING: "Boxeo",
+  KICKBOXING: "Kickboxing",
+  WRESTLING: "Lucha",
+  FENCING: "Esgrima",
+  GOLF: "Golf",
+  SPORT: "Deporte",
+  // Bici
+  BIKING: "Bici",
+  CYCLING: "Bici",
+  INDOOR_BIKING: "Bici estática",
+  SPINNING: "Spinning",
+  MOUNTAIN_BIKING: "Bici de montaña",
+  // Cardio sin carrera
+  SWIMMING: "Natación",
+  OPEN_WATER_SWIMMING: "Aguas abiertas",
+  ROWING: "Remo",
+  ROWING_MACHINE: "Remo",
+  KAYAKING: "Kayak",
+  PADDLEBOARDING: "Paddleboard",
+  CANOEING: "Canoa",
+  ELLIPTICAL: "Elíptica",
+  STAIR_CLIMBING: "Escaladora",
+  STAIR_STEPPER: "Escaladora",
+  HIIT: "HIIT",
+  INTERVAL_TRAINING: "Intervalos",
+  JUMP_ROPE: "Saltar cuerda",
+  DANCING: "Baile",
+  AEROBICS: "Aeróbicos",
+  SKIING: "Esquí",
+  SNOWBOARDING: "Snowboard",
+  CROSS_COUNTRY_SKIING: "Esquí de fondo",
+  SKATING: "Patinaje",
+  ROLLER_SKATING: "Patinaje",
+  // Fuerza
+  WEIGHTLIFTING: "Pesas",
+  STRENGTH_TRAINING: "Fuerza",
+  WEIGHTS: "Pesas",
+  WEIGHT_MACHINES: "Máquinas",
+  CALISTHENICS: "Calistenia",
+  CIRCUIT_TRAINING: "Circuito",
+  CROSSFIT: "Crossfit",
+  BOOTCAMP: "Bootcamp",
+  // Caminata / Senderismo
+  WALKING: "Caminata",
+  TREADMILL_WALKING: "Caminata en cinta",
+  HIKING: "Senderismo",
+  // Movilidad
+  YOGA: "Yoga",
+  PILATES: "Pilates",
+  STRETCHING: "Estiramientos",
+  FLEXIBILITY: "Flexibilidad",
+  MOBILITY: "Movilidad",
+  // Genéricos
+  WORKOUT: "Entreno",
+  OTHER: "Entreno",
 };
 
 function seconds(d) {
@@ -77,6 +145,8 @@ function extractZones(z) {
   return total > 0 ? out : null;
 }
 
+const GENERIC_DISPLAY_RE = /^(sport|workout|other|exercise|activity|entreno|entrenamiento|actividad|deporte|otro)$/i;
+
 export function toWorkout(dp) {
   const ex = dp && dp.exercise;
   const iv = ex && ex.interval;
@@ -84,19 +154,26 @@ export function toWorkout(dp) {
   const start = new Date(iv.startTime);
   if (isNaN(start)) return null;
   const end = iv.endTime && !isNaN(new Date(iv.endTime)) ? new Date(iv.endTime) : null;
-  const t = String(ex.exerciseType || "");
-  const kind = classify(`${t} ${ex.displayName || ""}`.replace(/_/g, " "));
+  const t = String(ex.exerciseType || "").trim().toUpperCase();
+  const displayName = String(ex.displayName || "").replace(/\s+/g, " ").trim();
+  const isDescriptive = Boolean(displayName) && !GENERIC_DISPLAY_RE.test(displayName);
+  const kind = classify(displayName, t);
+  const isGenericEnum = !t || t === "SPORT" || t === "WORKOUT" || t === "OTHER";
+  const type = isGenericEnum
+    ? (isDescriptive ? displayName : (TYPE_LABELS[t] || "Entreno"))
+    : (TYPE_LABELS[t] || (isDescriptive ? displayName : (t || "Entreno")));
   const secs = seconds(ex.activeDuration) ?? (end ? (end - start) / 1000 : null);
   const iso = start.toISOString();
   const w = {
     id: `${iso.slice(0, 16)}-${kind}`, // mismo formato que el Atajo: un entreno repetido no se duplica
-    type: TYPE_LABELS[t] || String(ex.displayName || t || "Entreno").trim() || "Entreno",
+    type,
     kind,
     start: iso,
     end: end ? end.toISOString() : null,
     min: secs && secs > 0 ? Math.round(secs / 60) : null,
     source: "google",
   };
+  if (t) w.exerciseType = t;
   const ms = ex.metricsSummary;
   if (ms && typeof ms === "object") {
     const mm = finiteNum(ms.distanceMillimiters ?? ms.distanceMillimeters);

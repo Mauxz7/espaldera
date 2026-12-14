@@ -4,11 +4,12 @@ import { hasFreeWorkout } from "./metrics.js";
 import { DEFAULT_HABIT_DEFS, reqDone } from "../data/habits.js";
 import { dkey } from "./dates.js";
 import { isPoorSleep, fmtSleep } from "./sleep.js";
+import { normalizeWorkout, isExtraActivity } from "./workouts.js";
 
 // Progreso de la semana en curso (lunes a hoy) para los tres anillos de Inicio.
 // - sesiones: sesiones principales completadas según la meta semanal (en Shift o cubiertas por Fitbit) + días con entreno libre sin rutina principal.
 // - hábitos: días con todos los obligatorios cumplidos, sobre los días transcurridos.
-// - minutos: minutos de entrenos de Fitbit en la semana, contra una meta de 150 (recomendación OMS).
+// - minutos: minutos de entrenos de Fitbit en la semana (sin caminatas cotidianas), contra una meta de 150 (recomendación OMS).
 export const MINUTES_GOAL = 150;
 
 export function weekProgress({ keys, todayIdx, fixed, habits, habitDefs, workouts, setLog = null, targets = null }) {
@@ -29,17 +30,30 @@ export function weekProgress({ keys, todayIdx, fixed, habits, habitDefs, workout
     if (defs.length && h && reqDone(h, defs) === defs.length) habitDays++;
   }
   let minutes = 0;
-  for (const w of Array.isArray(workouts) ? workouts : []) {
-    if (!w || !w.start) continue;
-    const d = new Date(w.start);
-    if (isNaN(d)) continue;
-    const i = keys.indexOf(dkey(d));
-    if (i >= 0 && i <= todayIdx && Number(w.min) > 0) minutes += Math.round(Number(w.min));
+  let trainingCount = 0;
+  let extraMin = 0;
+  let extraCount = 0;
+  for (const raw of Array.isArray(workouts) ? workouts : []) {
+    const nw = normalizeWorkout(raw);
+    if (!nw) continue;
+    const i = keys.indexOf(nw.date);
+    if (i < 0 || i > todayIdx) continue;
+    const m = nw.min != null && nw.min > 0 ? Math.round(nw.min) : 0;
+    if (isExtraActivity(nw)) {
+      extraCount += 1;
+      extraMin += m;
+    } else {
+      trainingCount += 1;
+      minutes += m;
+    }
   }
   return {
     sessions: { value: doneSessions + freeDays, goal: goalSessions },
     habits: { value: habitDays, goal: days },
     minutes: { value: minutes, goal: MINUTES_GOAL },
+    trainingCount,
+    extraMin,
+    extraCount,
   };
 }
 

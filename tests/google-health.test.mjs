@@ -6,6 +6,7 @@ import path from "node:path";
 import {
   SCOPES,
   METRICS_SCOPE,
+  TYPE_LABELS,
   toWorkout,
   sinceDate,
   main,
@@ -37,6 +38,7 @@ test("toWorkout traduce un entreno de Google Health al formato de la app y extra
     id: "2026-11-12T12:40-walk",
     type: "Caminata",
     kind: "walk",
+    exerciseType: "WALKING",
     start: "2026-11-12T12:40:00.000Z",
     end: "2026-11-12T13:15:00.000Z",
     min: 32,
@@ -47,6 +49,7 @@ test("toWorkout traduce un entreno de Google Health al formato de la app y extra
   });
   const w = toWorkout(lift);
   assert.equal(w.noHr, true);
+  assert.equal(w.exerciseType, "WEIGHTLIFTING");
   assert.deepEqual([w.kind, w.type, w.min, "km" in w, "avgHr" in w, "zones" in w], ["strength", "Pesas", 45, false, false, false]);
   assert.equal(toWorkout({ exercise: { interval: { startTime: "2026-11-10T12:00:00Z" }, exerciseType: "INDOOR_BIKING" } }).kind, "bike");
   assert.equal(toWorkout({ exercise: { interval: { startTime: "2026-11-10T12:00:00Z" }, exerciseType: "TREADMILL_RUNNING" } }).kind, "run");
@@ -76,6 +79,7 @@ test("toWorkout traduce un entreno de Google Health al formato de la app y extra
     id: "2026-11-21T12:40-run",
     type: "Correr",
     kind: "run",
+    exerciseType: "RUNNING",
     start: "2026-11-21T12:40:00.000Z",
     end: "2026-11-21T13:18:00.000Z",
     min: 38,
@@ -96,6 +100,82 @@ test("toWorkout traduce un entreno de Google Health al formato de la app y extra
     },
   });
   assert.equal("zones" in zeroZones, false);
+});
+
+test("TYPE_LABELS y toWorkout cubren el catálogo completo de Google Health v4 y preservan displayName descriptivo", () => {
+  const expectedEnums = [
+    "RUNNING", "TREADMILL_RUNNING", "TRAIL_RUNNING", "SOCCER", "BASKETBALL", "VOLLEYBALL",
+    "TENNIS", "BADMINTON", "SQUASH", "RACQUETBALL", "TABLE_TENNIS", "BASEBALL", "SOFTBALL",
+    "CRICKET", "FOOTBALL", "RUGBY", "HOCKEY", "MARTIAL_ARTS", "BOXING", "KICKBOXING",
+    "WRESTLING", "FENCING", "GOLF", "SPORT", "BIKING", "CYCLING", "INDOOR_BIKING",
+    "SPINNING", "MOUNTAIN_BIKING", "SWIMMING", "OPEN_WATER_SWIMMING", "ROWING",
+    "ROWING_MACHINE", "KAYAKING", "PADDLEBOARDING", "CANOEING", "ELLIPTICAL",
+    "STAIR_CLIMBING", "STAIR_STEPPER", "HIIT", "INTERVAL_TRAINING", "JUMP_ROPE",
+    "DANCING", "AEROBICS", "SKIING", "SNOWBOARDING", "CROSS_COUNTRY_SKIING", "SKATING",
+    "ROLLER_SKATING", "WEIGHTLIFTING", "STRENGTH_TRAINING", "WEIGHTS", "WEIGHT_MACHINES",
+    "CALISTHENICS", "CIRCUIT_TRAINING", "CROSSFIT", "BOOTCAMP", "WALKING",
+    "TREADMILL_WALKING", "HIKING", "YOGA", "PILATES", "STRETCHING", "FLEXIBILITY",
+    "MOBILITY", "WORKOUT", "OTHER",
+  ];
+  for (const key of expectedEnums) {
+    assert.ok(TYPE_LABELS[key], `Falta TYPE_LABELS.${key}`);
+  }
+
+  const mk = (exerciseType, displayName) => toWorkout({
+    exercise: {
+      interval: { startTime: "2026-11-20T18:00:00Z", endTime: "2026-11-20T18:45:00Z" },
+      exerciseType,
+      ...(displayName !== undefined ? { displayName } : {}),
+    },
+  });
+
+  assert.deepEqual(
+    [mk("SOCCER", "Soccer"), mk("BASKETBALL", "Basketball"), mk("TENNIS", "Tennis")].map((x) => [x.kind, x.type, x.exerciseType]),
+    [
+      ["sport", "Fútbol", "SOCCER"],
+      ["sport", "Básquetbol", "BASKETBALL"],
+      ["sport", "Tenis", "TENNIS"],
+    ],
+  );
+  assert.deepEqual(
+    [mk("HIIT", "HIIT"), mk("SWIMMING", "Swim"), mk("ROWING", "Rowing"), mk("ELLIPTICAL", "Elliptical"), mk("CROSS_COUNTRY_SKIING")].map((x) => [x.kind, x.type, x.exerciseType]),
+    [
+      ["cardio", "HIIT", "HIIT"],
+      ["cardio", "Natación", "SWIMMING"],
+      ["cardio", "Remo", "ROWING"],
+      ["cardio", "Elíptica", "ELLIPTICAL"],
+      ["cardio", "Esquí de fondo", "CROSS_COUNTRY_SKIING"],
+    ],
+  );
+  assert.deepEqual(
+    [mk("YOGA"), mk("PILATES"), mk("WEIGHT_MACHINES"), mk("WALKING"), mk("TREADMILL_WALKING"), mk("HIKING")].map((x) => [x.kind, x.type, x.exerciseType]),
+    [
+      ["mobility", "Yoga", "YOGA"],
+      ["mobility", "Pilates", "PILATES"],
+      ["strength", "Máquinas", "WEIGHT_MACHINES"],
+      ["walk", "Caminata", "WALKING"],
+      ["walk", "Caminata en cinta", "TREADMILL_WALKING"],
+      ["walk", "Senderismo", "HIKING"],
+    ],
+  );
+
+  // OTHER / WORKOUT / SPORT preservan displayName descriptivo si no es genérico
+  const padel = mk("OTHER", "  Pádel  ");
+  assert.equal(padel.type, "Pádel");
+  assert.equal(padel.kind, "sport");
+  assert.equal(padel.exerciseType, "OTHER");
+
+  const genericOther = mk("OTHER", "Other");
+  assert.equal(genericOther.type, "Entreno");
+  assert.equal(genericOther.kind, "other");
+
+  const genericSport = mk("SPORT", "Sport");
+  assert.equal(genericSport.type, "Deporte");
+  assert.equal(genericSport.kind, "sport");
+
+  const missingEnum = mk("", "");
+  assert.equal("exerciseType" in missingEnum, false);
+  assert.equal(missingEnum.type, "Entreno");
 });
 
 test("sinceDate usa el último entreno de Google con margen, o 60 días la primera vez", () => {

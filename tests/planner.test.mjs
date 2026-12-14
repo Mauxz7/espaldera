@@ -54,6 +54,36 @@ test("fitbitWeek agrupa por día local y distingue sesión de esfuerzo", () => {
   assert.equal(fitbitWeek([at(9, 7, "strength", FIT_SESSION_MIN - 1)], keys)[0].session, null);
 });
 
+test("fitbitWeek separa caminatas cotidianas como actividad extra sin esfuerzo ni sesión; senderismo/deportes sí cuentan", () => {
+  const keys = Array.from({ length: 7 }, (_, i) => `2026-11-${String(9 + i).padStart(2, "0")}`);
+  const fit = fitbitWeek([
+    { id: "walk-long", kind: "walk", type: "Caminata", exerciseType: "WALKING", min: 50, start: new Date(2026, 10, 9, 17, 0).toISOString() },
+    { id: "hike", kind: "walk", type: "Senderismo", exerciseType: "HIKING", min: 45, start: new Date(2026, 10, 10, 8, 0).toISOString() },
+    { id: "soccer", kind: "sport", type: "Fútbol", exerciseType: "SOCCER", min: 60, start: new Date(2026, 10, 11, 19, 0).toISOString() },
+    { id: "hiit", kind: "cardio", type: "HIIT", exerciseType: "HIIT", min: 35, start: new Date(2026, 10, 12, 7, 0).toISOString() },
+  ], keys);
+
+  // Lunes: solo caminata de 50 min -> extra, cero training, cero effort, cero session
+  assert.equal(fit[0].count, 0);
+  assert.equal(fit[0].total, 0);
+  assert.equal(fit[0].extraCount, 1);
+  assert.equal(fit[0].extraMin, 50);
+  assert.equal(fit[0].effort, false);
+  assert.equal(fit[0].session, null);
+
+  // Martes: senderismo 45 min -> entrenamiento, dispara effort
+  assert.equal(fit[1].count, 1);
+  assert.equal(fit[1].total, 45);
+  assert.equal(fit[1].extraCount, 0);
+  assert.equal(fit[1].effort, true);
+
+  // Miércoles y jueves: fútbol y HIIT -> entrenamiento y effort
+  assert.equal(fit[2].training[0].kind, "sport");
+  assert.equal(fit[2].effort, true);
+  assert.equal(fit[3].training[0].kind, "cardio");
+  assert.equal(fit[3].effort, true);
+});
+
 test("fitbitSession usa la sesión planeada del mismo tipo o la siguiente pendiente", () => {
   assert.equal(fitbitSession("strength", "d2", []), "d2");
   assert.equal(fitbitSession("strength", "d3", []), "d1");

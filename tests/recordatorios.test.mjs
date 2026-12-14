@@ -141,12 +141,14 @@ test("buildWeeklySummary resume entrenos y minutos por tipo, % de hábitos oblig
     at("2026-11-12T18:07:00Z"),
   );
 
-  assert.equal(summary.workoutsCount, 4);
+  assert.equal(summary.workoutsCount, 3); // Caminata cotidiana va aparte como actividad extra
   assert.equal(summary.url, "https://mauxz7.github.io/espaldera/?ver=revision");
-  assert.equal(summary.totalMin, 140);
+  assert.equal(summary.totalMin, 115);
+  assert.equal(summary.extraCount, 1);
+  assert.equal(summary.extraMin, 25);
   assert.deepEqual(summary.byKind.strength, { count: 2, min: 85 });
   assert.deepEqual(summary.byKind.run, { count: 1, min: 30 });
-  assert.deepEqual(summary.byKind.walk, { count: 1, min: 25 });
+  assert.deepEqual(summary.byKind.walk, { count: 0, min: 0 });
   assert.deepEqual(summary.byKind.bike, { count: 0, min: 0 });
   assert.equal(summary.habitDaysDone, 5);
   assert.equal(summary.habitPct, 71);
@@ -154,7 +156,7 @@ test("buildWeeklySummary resume entrenos y minutos por tipo, % de hábitos oblig
   assert.ok(summary.body.split("\n").length <= 3);
   assert.match(summary.body, /Fuerza: 2 \(85 min\)/);
   assert.match(summary.body, /Running: 1 \(30 min\)/);
-  assert.match(summary.body, /Caminata: 1 \(25 min\)/);
+  assert.match(summary.body, /Actividad extra \(7d\): 1 caminata \(25 min\)/);
   assert.match(summary.body, /71% \(5\/7 días\)/);
   assert.match(summary.body, /Racha actual: 4 días/);
 
@@ -265,7 +267,7 @@ test("main con --resumen envía el resumen semanal y con --test imprime sin envi
   const out = execFileSync(process.execPath, [scriptPath, "--resumen", "--test"], { cwd: root, encoding: "utf8" });
   assert.match(out, /Resumen semanal/);
   assert.match(out, /Entrenos \(7d\): 2 \(75 min\)/);
-  assert.match(out, /Fuerza: 1 \(45 min\), Running: 1 \(30 min\)/);
+  assert.match(out, /Running: 1 \(30 min\), Fuerza: 1 \(45 min\)/);
 
   // Modo --resumen enviando a suscriptores: fechas fijas y `now` inyectado
   fs.writeFileSync(path.join(root, "data.json"), JSON.stringify(sampleData));

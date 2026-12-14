@@ -25,7 +25,7 @@ import {
   STRESS_LEVELS,
   hasFreeWorkout,
 } from "../src/lib/metrics.js";
-import { validWorkouts, WORKOUT_KINDS } from "../src/lib/workouts.js";
+import { validWorkouts, WORKOUT_KINDS, KIND_LABELS } from "../src/lib/workouts.js";
 import {
   normalizeDopamineDefs,
   dopamineDayCount,
@@ -157,21 +157,8 @@ function parseDateRange(range, fieldName) {
 
 function extractCleanWorkouts(state) {
   const rawList = Array.isArray(state.workouts) ? state.workouts : [];
-  const noHrById = new Set();
-  for (const w of rawList) {
-    if (w && typeof w === "object" && w.noHr === true) {
-      if (w.id) noHrById.add(w.id);
-      else if (w.start) {
-        const dt = new Date(w.start);
-        if (!Number.isNaN(dt.getTime())) {
-          const kind = WORKOUT_KINDS.includes(w.kind) ? w.kind : "other";
-          noHrById.add(`${dt.toISOString().slice(0, 16)}-${kind}`);
-        }
-      }
-    }
-  }
   return validWorkouts(rawList).map((w) => {
-    if (noHrById.has(w.id)) {
+    if (w.noHr === true) {
       const copy = { ...w, noHr: true };
       delete copy.zones;
       delete copy.avgHr;
@@ -352,7 +339,12 @@ function buildMetricsSchemaDocument() {
       cardioFocus: {
         missingRule: "Si ningún entreno de la ventana tiene zonas de pulso (o todos tienen noHr: true), cardioFocus es null explícitamente y nunca debe estimarse.",
       },
+      extraActivityRule: {
+        walkRule: "Las caminatas cotidianas (WALKING / TREADMILL_WALKING) cuentan aparte como «actividad extra» y no figuran como entrenamiento; Senderismo (HIKING) sí cuenta como entrenamiento.",
+      },
     },
+    workoutKinds: WORKOUT_KINDS,
+    workoutKindLabels: KIND_LABELS,
     lowImpactRules: {
       constraints: ["lowImpact", "kneeAnkleStability", "alwaysOfferNoJumpAlt"],
       guidance: "Prioriza estabilidad de rodilla y tobillo y ofrece siempre una alternativa sin saltos (p. ej. bici estática, caminata rápida, split squat estático, wall sit o swings con KB).",
@@ -1033,6 +1025,8 @@ export function createShiftRegistry({ loadState }) {
               sessionsFree: summary.training.sessionsFree,
               workoutsFitbit: summary.training.workoutsFitbit,
               totalTrainingMin: summary.training.totalMin,
+              extraActivities: summary.training.extraActivity.count,
+              extraActivityMin: summary.training.extraActivity.min,
               activeDays: summary.training.activeDays,
               habitsReqAllDaysPct: summary.habits.reqAllDaysPct,
               habitsAvgReqRate: summary.habits.avgReqRate,

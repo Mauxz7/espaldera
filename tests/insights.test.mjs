@@ -687,3 +687,39 @@ test("getLongTermHealth combina health y workouts por semana y tipo, y maneja es
   assert.equal(empty.summary.avgSteps.value, null);
   assert.equal(empty.summary.weightKg.delta, null);
 });
+
+test("insights soporta las 8 categorías y separa caminatas cotidianas como actividad extra", () => {
+  const st = {
+    workouts: [
+      { id: "i1", type: "Fútbol", kind: "other", exerciseType: "SOCCER", start: "2026-11-24T19:00:00", min: 60 },
+      { id: "i2", type: "HIIT", kind: "strength", exerciseType: "HIIT", start: "2026-11-25T07:00:00", min: 30 },
+      { id: "i3", type: "Yoga", kind: "other", start: "2026-11-26T07:00:00", min: 25 },
+      { id: "i4", type: "Senderismo", kind: "walk", exerciseType: "HIKING", start: "2026-11-27T08:00:00", min: 50 },
+      { id: "i5", type: "Caminata", kind: "walk", exerciseType: "WALKING", start: "2026-11-28T18:00:00", min: 40 },
+    ],
+  };
+
+  const sum = summarizeWindow(st, { from: "2026-11-23", to: "2026-11-29" });
+  assert.equal(sum.training.workoutsFitbit, 4);
+  assert.equal(sum.training.totalMin, 165);
+  assert.equal(sum.training.activeDays, 4); // caminata extra no suma día de entreno
+  assert.deepEqual(sum.training.extraActivity, { count: 1, min: 40 });
+  assert.deepEqual(sum.training.byKind.sport, { count: 1, min: 60 });
+  assert.deepEqual(sum.training.byKind.cardio, { count: 1, min: 30 });
+  assert.deepEqual(sum.training.byKind.mobility, { count: 1, min: 25 });
+  assert.deepEqual(sum.training.byKind.walk, { count: 1, min: 50 });
+
+  const detail = getDayDetail(st, { from: "2026-11-24", to: "2026-11-28" });
+  const daySoccer = detail.find((d) => d.date === "2026-11-24");
+  const dayWalk = detail.find((d) => d.date === "2026-11-28");
+  assert.equal(daySoccer.workouts[0].kind, "sport");
+  assert.equal(daySoccer.workouts[0].kindLabel, "Deporte");
+  assert.equal(daySoccer.workouts[0].extraActivity, false);
+  assert.equal(dayWalk.workouts[0].extraActivity, true);
+
+  const lt = getLongTermHealth(st, { weeks: 4, today: "2026-11-30" });
+  assert.equal(lt.summary.totalWorkouts, 4);
+  assert.equal(lt.summary.totalWorkoutMin, 165);
+  assert.equal(lt.summary.totalExtraActivities, 1);
+  assert.equal(lt.summary.totalExtraMin, 40);
+});

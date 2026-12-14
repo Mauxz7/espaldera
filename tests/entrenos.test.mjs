@@ -5,14 +5,29 @@ import os from "node:os";
 import path from "node:path";
 import { classify, parseDuration, parseLine, parseInbox, mergeWorkouts, applyWorkouts, main } from "../scripts/entrenos.mjs";
 
-test("classify reconoce los tipos en español e inglés", () => {
+test("classify reconoce los tipos en español, inglés y por exerciseType en las 8 categorías", () => {
   assert.equal(classify("Correr"), "run");
   assert.equal(classify("Running"), "run");
   assert.equal(classify("Ciclismo en interiores"), "bike");
   assert.equal(classify("Caminar"), "walk");
+  assert.equal(classify("Senderismo"), "walk");
   assert.equal(classify("Entrenamiento de fuerza tradicional"), "strength");
-  assert.equal(classify("HIIT"), "strength");
-  assert.equal(classify("Fútbol"), "other");
+  assert.equal(classify("HIIT"), "cardio");
+  assert.equal(classify("Intervalos"), "cardio");
+  assert.equal(classify("Fútbol"), "sport");
+  assert.equal(classify("Pádel", "OTHER"), "sport");
+  assert.equal(classify("Natación", "SWIMMING"), "cardio");
+  assert.equal(classify("Remo", "ROWING_MACHINE"), "cardio");
+  assert.equal(classify("Elíptica", "ELLIPTICAL"), "cardio");
+  assert.equal(classify("Yoga", "YOGA"), "mobility");
+  assert.equal(classify("Pilates", "PILATES"), "mobility");
+  assert.equal(classify("Estiramientos", "STRETCHING"), "mobility");
+  assert.equal(classify("Cross country skiing", "CROSS_COUNTRY_SKIING"), "cardio");
+  assert.equal(classify("Crossfit", "CROSSFIT"), "strength");
+  assert.equal(classify("Circuito", "CIRCUIT_TRAINING"), "strength");
+  assert.equal(classify("Bootcamp", "BOOTCAMP"), "strength");
+  assert.equal(classify("Máquinas", "WEIGHT_MACHINES"), "strength");
+  assert.equal(classify("Actividad general", "WORKOUT"), "other");
 });
 
 test("parseDuration entiende minutos, horas, h:mm:ss, segundos y cae a fin − inicio", () => {
@@ -49,6 +64,64 @@ test("mergeWorkouts no duplica, ordena del más reciente y descarta lo muy viejo
   const again = mergeWorkouts(first.list, [a], new Date("2026-11-12T20:00:00Z"));
   assert.equal(again.added, 0);
   assert.equal(again.list.length, 2);
+});
+
+test("mergeWorkouts deduplica entrenos de Google por start.slice(0, 16) cuando cambia kind y limpia noHr si llega pulso", () => {
+  const now = new Date("2026-11-12T20:00:00Z");
+  const current = [
+    {
+      id: "2026-11-10T18:00-other",
+      type: "Fútbol",
+      kind: "other",
+      start: "2026-11-10T18:00:15.000Z",
+      min: 60,
+      source: "google",
+      noHr: true,
+    },
+    {
+      id: "2026-11-11T07:00-strength",
+      type: "HIIT",
+      kind: "strength",
+      start: "2026-11-11T07:00:00.000Z",
+      min: 30,
+      source: "google",
+    },
+  ];
+  const incoming = [
+    {
+      id: "2026-11-10T18:00-sport",
+      type: "Fútbol",
+      kind: "sport",
+      exerciseType: "SOCCER",
+      start: "2026-11-10T18:00:15.000Z",
+      min: 60,
+      source: "google",
+      avgHr: 152,
+      zones: { light: 10, moderate: 20, vigorous: 25, peak: 5 },
+    },
+    {
+      id: "2026-11-11T07:00-cardio",
+      type: "HIIT",
+      kind: "cardio",
+      exerciseType: "HIIT",
+      start: "2026-11-11T07:00:00.000Z",
+      min: 30,
+      source: "google",
+      noHr: true,
+    },
+  ];
+
+  const merged = mergeWorkouts(current, incoming, now);
+  assert.equal(merged.added, 0);
+  assert.equal(merged.list.length, 2);
+  const hiit = merged.list.find((w) => w.exerciseType === "HIIT");
+  const soccer = merged.list.find((w) => w.exerciseType === "SOCCER");
+  assert.equal(hiit.id, "2026-11-11T07:00-cardio");
+  assert.equal(hiit.kind, "cardio");
+  assert.equal(soccer.id, "2026-11-10T18:00-sport");
+  assert.equal(soccer.kind, "sport");
+  assert.equal(soccer.avgHr, 152);
+  assert.equal("noHr" in soccer, false);
 });
 
 test("main fusiona la bandeja en data.json sin tocar otras claves y la vacía", () => {

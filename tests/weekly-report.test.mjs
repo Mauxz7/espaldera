@@ -81,8 +81,10 @@ test("buildShiftWeeklyReport: audita sesiones día por día explicando cuáles c
   assert.equal(rep.isCurrent, false);
   assert.equal(rep.sessions.value, 3); // Lun (Shift d1) + Mié (Fitbit run) + Jue (Libre)
   assert.equal(rep.sessions.goal, 4);
-  assert.equal(rep.minutes.value, 132); // 45 + 40 + 32 + 15
-  assert.equal(rep.workoutsCount, 4);
+  assert.equal(rep.minutes.value, 92); // 45 + 32 + 15 (la caminata del martes es actividad extra)
+  assert.equal(rep.workoutsCount, 3);
+  assert.equal(rep.extraCount, 1);
+  assert.equal(rep.extraMin, 40);
   assert.equal(rep.habits.value, 2);
   assert.equal(rep.habits.goal, 7);
   assert.equal(rep.perHabit.find((h) => h.id === "o_creatine").doneDays, 3);
@@ -97,6 +99,7 @@ test("buildShiftWeeklyReport: audita sesiones día por día explicando cuáles c
 
   assert.equal(byDate["2026-11-24"].counted, false);
   assert.equal(byDate["2026-11-24"].hasActivity, true);
+  assert.equal(byDate["2026-11-24"].workouts[0].extraActivity, true);
   assert.match(byDate["2026-11-24"].workouts[0].note, /Caminata/);
 
   assert.equal(byDate["2026-11-25"].counted, true);
@@ -111,6 +114,29 @@ test("buildShiftWeeklyReport: audita sesiones día por día explicando cuáles c
 
   assert.equal(byDate["2026-11-28"].counted, false);
   assert.equal(byDate["2026-11-28"].source, "soft");
+});
+
+test("buildShiftWeeklyReport soporta las 8 categorías y distingue senderismo de caminata extra", () => {
+  const mk = "2026-11-23";
+  const rep = buildShiftWeeklyReport({
+    mondayKey: mk,
+    today: "2026-11-30",
+    workouts: [
+      { id: "w-soc", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", start: new Date(2026, 10, 23, 18, 0).toISOString(), min: 60 },
+      { id: "w-hiit", type: "HIIT", kind: "cardio", exerciseType: "HIIT", start: new Date(2026, 10, 24, 7, 0).toISOString(), min: 30 },
+      { id: "w-yoga", type: "Yoga", kind: "mobility", exerciseType: "YOGA", start: new Date(2026, 10, 25, 7, 0).toISOString(), min: 25 },
+      { id: "w-hike", type: "Senderismo", kind: "walk", exerciseType: "HIKING", start: new Date(2026, 10, 26, 8, 0).toISOString(), min: 50 },
+      { id: "w-walk", type: "Caminata", kind: "walk", exerciseType: "WALKING", start: new Date(2026, 10, 27, 17, 0).toISOString(), min: 35 },
+    ],
+  });
+  assert.equal(rep.workoutsCount, 4);
+  assert.equal(rep.minutes.value, 165);
+  assert.equal(rep.extraCount, 1);
+  assert.equal(rep.extraMin, 35);
+  assert.deepEqual(rep.workoutsByKind.sport, { count: 1, min: 60 });
+  assert.deepEqual(rep.workoutsByKind.cardio, { count: 1, min: 30 });
+  assert.deepEqual(rep.workoutsByKind.mobility, { count: 1, min: 25 });
+  assert.deepEqual(rep.workoutsByKind.walk, { count: 1, min: 50 });
 });
 
 test("compareWeeklyReports y pickDefaultReportWeek eligen correctamente semana y deltas", () => {

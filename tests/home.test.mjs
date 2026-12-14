@@ -76,6 +76,22 @@ test("weekProgress soporta metas flexibles (3, 4 con repetición y 5 sesiones)",
   assert.deepEqual(p5.sessions, { value: 5, goal: 5 });
 });
 
+test("weekProgress excluye caminatas cotidianas del anillo de minutos y las separa como actividad extra", () => {
+  const workouts = [
+    { start: new Date(2026, 10, 9, 18, 0).toISOString(), min: 60, kind: "sport", type: "Fútbol", exerciseType: "SOCCER" },
+    { start: new Date(2026, 10, 10, 7, 0).toISOString(), min: 30, kind: "cardio", type: "HIIT", exerciseType: "HIIT" },
+    { start: new Date(2026, 10, 10, 17, 0).toISOString(), min: 28, kind: "walk", type: "Caminata", exerciseType: "WALKING" },
+    { start: new Date(2026, 10, 11, 7, 0).toISOString(), min: 35, kind: "mobility", type: "Yoga", exerciseType: "YOGA" },
+    { start: new Date(2026, 10, 11, 19, 0).toISOString(), min: 20, kind: "walk", type: "Caminata en cinta", exerciseType: "TREADMILL_WALKING" },
+    { start: new Date(2026, 10, 12, 8, 0).toISOString(), min: 45, kind: "walk", type: "Senderismo", exerciseType: "HIKING" },
+  ];
+  const p = weekProgress({ keys, todayIdx: 3, fixed: {}, habits: {}, habitDefs: defs, workouts });
+  assert.deepEqual(p.minutes, { value: 170, goal: MINUTES_GOAL }); // 60 + 30 + 35 + 45 (senderismo sí cuenta)
+  assert.equal(p.trainingCount, 4);
+  assert.equal(p.extraCount, 2);
+  assert.equal(p.extraMin, 48); // 28 + 20
+});
+
 test("todayPlan prioriza lo registrado, luego Fitbit, luego el plan", () => {
   assert.deepEqual(todayPlan({ info: { rid: "d2" }, logged: { r: "d4" } }), { state: "done", rid: "d4" });
   assert.deepEqual(todayPlan({ info: { rid: "d2" }, fromFitbit: "d1" }), { state: "fitbit", rid: "d1" });
