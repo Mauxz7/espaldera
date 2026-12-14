@@ -370,6 +370,8 @@ function resolveWeekPlanDay(state, dateKey) {
   let office = null;
   let nightFree = null;
   let plannedRid = null;
+  let pinned = false;
+  let plannedFitbit = null;
 
   if (weekPlan) {
     const stored = weekPlan[mk];
@@ -388,6 +390,20 @@ function resolveWeekPlanDay(state, dateKey) {
     if (stored && Array.isArray(stored.plan)) {
       plannedRid = stored.plan[dow] || null;
     }
+    if (stored && stored.pinned && typeof stored.pinned === "object" && Object.prototype.hasOwnProperty.call(stored.pinned, dow)) {
+      pinned = true;
+      plannedRid = stored.pinned[dow] || null;
+    }
+    const rawPf = stored && stored.plannedFitbit && typeof stored.plannedFitbit === "object" ? stored.plannedFitbit[dow] : null;
+    if (rawPf && typeof rawPf === "object" && (rawPf.exerciseType || rawPf.label)) {
+      plannedFitbit = {
+        exerciseType: rawPf.exerciseType || "SPORT",
+        label: rawPf.label || "Deporte",
+        kind: rawPf.kind || "sport",
+        countAs: rawPf.countAs || "none",
+      };
+      plannedRid = null;
+    }
   }
 
   const calDay = calBusy?.days?.[dateKey] || null;
@@ -397,7 +413,7 @@ function resolveWeekPlanDay(state, dateKey) {
   }
   const examSoon = Boolean(calDay?.exam || calNext?.exam);
 
-  return { office, nightFree, examSoon, plannedRid };
+  return { office, nightFree, examSoon, plannedRid, pinned, plannedFitbit };
 }
 
 // ── Entrenos y sanitización noHr / zonas ──
@@ -1646,6 +1662,8 @@ export function buildCoachDigest(state, { today = null, includeJournal = false }
         nightFree: wpToday.nightFree,
         examSoon: wpToday.examSoon,
         plannedRid: wpToday.plannedRid,
+        ...(wpToday.pinned ? { pinned: true } : {}),
+        ...(wpToday.plannedFitbit && !doneToday ? { plannedFitbit: wpToday.plannedFitbit } : {}),
         doneToday,
       },
       muscleReadiness: {

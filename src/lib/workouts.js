@@ -25,6 +25,76 @@ export const KIND_LABELS = {
   other: "Otro",
 };
 
+export const TYPE_LABELS = Object.freeze({
+  RUNNING: "Correr",
+  TREADMILL_RUNNING: "Correr en cinta",
+  TRAIL_RUNNING: "Correr en sendero",
+  SOCCER: "Fútbol",
+  BASKETBALL: "Básquetbol",
+  VOLLEYBALL: "Voleibol",
+  TENNIS: "Tenis",
+  BADMINTON: "Bádminton",
+  SQUASH: "Squash",
+  RACQUETBALL: "Raquetbol",
+  TABLE_TENNIS: "Ping-pong",
+  BASEBALL: "Béisbol",
+  SOFTBALL: "Sóftbol",
+  CRICKET: "Críquet",
+  FOOTBALL: "Fútbol americano",
+  RUGBY: "Rugby",
+  HOCKEY: "Hockey",
+  MARTIAL_ARTS: "Artes marciales",
+  BOXING: "Boxeo",
+  KICKBOXING: "Kickboxing",
+  WRESTLING: "Lucha",
+  FENCING: "Esgrima",
+  GOLF: "Golf",
+  SPORT: "Deporte",
+  BIKING: "Bici",
+  CYCLING: "Bici",
+  INDOOR_BIKING: "Bici estática",
+  SPINNING: "Spinning",
+  MOUNTAIN_BIKING: "Bici de montaña",
+  SWIMMING: "Natación",
+  OPEN_WATER_SWIMMING: "Aguas abiertas",
+  ROWING: "Remo",
+  ROWING_MACHINE: "Remo",
+  KAYAKING: "Kayak",
+  PADDLEBOARDING: "Paddleboard",
+  CANOEING: "Canoa",
+  ELLIPTICAL: "Elíptica",
+  STAIR_CLIMBING: "Escaladora",
+  STAIR_STEPPER: "Escaladora",
+  HIIT: "HIIT",
+  INTERVAL_TRAINING: "Intervalos",
+  JUMP_ROPE: "Saltar cuerda",
+  DANCING: "Baile",
+  AEROBICS: "Aeróbicos",
+  SKIING: "Esquí",
+  SNOWBOARDING: "Snowboard",
+  CROSS_COUNTRY_SKIING: "Esquí de fondo",
+  SKATING: "Patinaje",
+  ROLLER_SKATING: "Patinaje",
+  WEIGHTLIFTING: "Pesas",
+  STRENGTH_TRAINING: "Fuerza",
+  WEIGHTS: "Pesas",
+  WEIGHT_MACHINES: "Máquinas",
+  CALISTHENICS: "Calistenia",
+  CIRCUIT_TRAINING: "Circuito",
+  CROSSFIT: "Crossfit",
+  BOOTCAMP: "Bootcamp",
+  WALKING: "Caminata",
+  TREADMILL_WALKING: "Caminata en cinta",
+  HIKING: "Senderismo",
+  YOGA: "Yoga",
+  PILATES: "Pilates",
+  STRETCHING: "Estiramientos",
+  FLEXIBILITY: "Flexibilidad",
+  MOBILITY: "Movilidad",
+  WORKOUT: "Entreno",
+  OTHER: "Entreno",
+});
+
 const EXERCISE_TYPE_KIND = Object.freeze({
   RUNNING: "run",
   TREADMILL_RUNNING: "run",
@@ -171,6 +241,125 @@ const ICON_BY_KIND = Object.freeze({
   other: "Activity",
 });
 
+function catalogItem(exerciseType, shortLabel, defaultCountAs, labelOverride = null) {
+  const kind = EXERCISE_TYPE_KIND[exerciseType] || "other";
+  const label = labelOverride || TYPE_LABELS[exerciseType] || KIND_LABELS[kind] || exerciseType;
+  return Object.freeze({
+    exerciseType,
+    label,
+    shortLabel,
+    kind: WORKOUT_KINDS.includes(kind) ? kind : "other",
+    defaultCountAs: WORKOUT_LINK_VALUE_SET.has(defaultCountAs) ? defaultCountAs : "none",
+  });
+}
+
+export const PLANNABLE_FITBIT_CATALOG = Object.freeze([
+  Object.freeze({
+    group: "Deportes",
+    items: Object.freeze([
+      catalogItem("SOCCER", "FUT", "d3"),
+      catalogItem("BASKETBALL", "BAS", "d3"),
+      catalogItem("VOLLEYBALL", "VOL", "d3"),
+      catalogItem("TENNIS", "TEN", "d3"),
+      catalogItem("BADMINTON", "BAD", "d3"),
+      catalogItem("SQUASH", "SQU", "d3"),
+      catalogItem("TABLE_TENNIS", "PIN", "d3"),
+      catalogItem("BOXING", "BOX", "d3"),
+      catalogItem("MARTIAL_ARTS", "MAR", "d3"),
+      catalogItem("GOLF", "GOL", "none"),
+    ]),
+  }),
+  Object.freeze({
+    group: "Cardio",
+    items: Object.freeze([
+      catalogItem("BIKING", "BIC", "d3"),
+      catalogItem("SPINNING", "SPI", "d3"),
+      catalogItem("SWIMMING", "NAT", "d3"),
+      catalogItem("ROWING", "REM", "d3"),
+      catalogItem("ELLIPTICAL", "ELI", "d3"),
+      catalogItem("STAIR_CLIMBING", "ESC", "d3"),
+      catalogItem("HIIT", "HII", "d3"),
+      catalogItem("DANCING", "BAI", "d3"),
+      catalogItem("HIKING", "SEN", "none"),
+    ]),
+  }),
+  Object.freeze({
+    group: "Fuerza y movilidad",
+    items: Object.freeze([
+      catalogItem("WEIGHT_MACHINES", "PES", "d4", "Pesas / Máquinas"),
+      catalogItem("CALISTHENICS", "CAL", "d4"),
+      catalogItem("CIRCUIT_TRAINING", "CIR", "d4", "Circuito / Crossfit"),
+      catalogItem("YOGA", "YOG", "none"),
+      catalogItem("PILATES", "PIL", "none"),
+      catalogItem("STRETCHING", "EST", "none"),
+    ]),
+  }),
+]);
+
+export const PLANNABLE_FITBIT_ITEMS = Object.freeze(
+  PLANNABLE_FITBIT_CATALOG.flatMap((category) => category.items),
+);
+
+const PLANNABLE_BY_TYPE = Object.freeze(
+  Object.fromEntries(PLANNABLE_FITBIT_ITEMS.map((item) => [item.exerciseType, item])),
+);
+
+const LOWER_BODY_STRESS_TYPES = new Set([
+  "SOCCER",
+  "BASKETBALL",
+  "VOLLEYBALL",
+  "TENNIS",
+  "BADMINTON",
+  "SQUASH",
+  "RACQUETBALL",
+  "FOOTBALL",
+  "RUGBY",
+  "HOCKEY",
+  "RUNNING",
+  "TREADMILL_RUNNING",
+  "TRAIL_RUNNING",
+  "JUMP_ROPE",
+  "KICKBOXING",
+]);
+
+/**
+ * Busca una entrada del catálogo planeable de Fitbit por `exerciseType`.
+ */
+export function findPlannableFitbit(exerciseType) {
+  const key = typeof exerciseType === "string" ? exerciseType.trim().toUpperCase() : "";
+  return (key && PLANNABLE_BY_TYPE[key]) || null;
+}
+
+/**
+ * Devuelve una abreviatura corta de 3 letras para mostrar un deporte planeado en `Mi semana`.
+ */
+export function plannedFitbitShortLabel(entry) {
+  if (!entry || typeof entry !== "object") return "FIT";
+  if (typeof entry.shortLabel === "string" && entry.shortLabel.trim()) {
+    return entry.shortLabel.trim().toUpperCase().slice(0, 4);
+  }
+  const match = findPlannableFitbit(entry.exerciseType);
+  if (match) return match.shortLabel;
+  const clean = stripAccents(entry.label || entry.type || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  return clean ? clean.slice(0, 3) : "FIT";
+}
+
+/**
+ * Indica si un deporte o actividad genera estrés de impacto en tren inferior (rodilla/tobillo),
+ * para evitar Pierna (`d2`) o Running (`d3`) al día siguiente.
+ */
+export function isLowerBodyStressSport(entry) {
+  if (!entry || typeof entry !== "object") return false;
+  const exType = typeof entry.exerciseType === "string" ? entry.exerciseType.trim().toUpperCase() : "";
+  if (exType) {
+    if (LOWER_BODY_STRESS_TYPES.has(exType)) return true;
+    if (exType !== "SPORT" && exType !== "OTHER" && exType !== "WORKOUT") return false;
+  }
+  const text = stripAccents(entry.label || entry.type || "").replace(/_/g, " ").toLowerCase();
+  if (!text || /\bping.?pong|\btable.?tennis/.test(text)) return false;
+  return /\bsoccer|\bfutbol|\bfootball|\bbasket|\bbasquet|\bbaloncesto|\bvolley|\bvoleib|\btenis|\btennis|\bpadel|\bbadminton|\bsquash|\bracquet|\braquet|\brugby|\bhockey|\brun|\bcorr|\bcarrera|\btrote|\bjump.?rope|\bsaltar cuerda|\bkickbox/.test(text);
+}
+
 const HIKING_RE = /senderismo|hiking|\bhike\b/i;
 
 function stripAccents(str) {
@@ -276,7 +465,8 @@ export function workoutIconName(w) {
   if (!w || typeof w !== "object") return "Activity";
   const exType = typeof w.exerciseType === "string" ? w.exerciseType.trim().toUpperCase() : "";
   if (exType && ICON_BY_EXERCISE_TYPE[exType]) return ICON_BY_EXERCISE_TYPE[exType];
-  const fromText = typeof w.type === "string" ? typeTextIcon(w.type) : null;
+  const textCandidate = typeof w.type === "string" ? w.type : (typeof w.label === "string" ? w.label : "");
+  const fromText = textCandidate ? typeTextIcon(textCandidate) : null;
   if (fromText) return fromText;
   return ICON_BY_KIND[resolveWorkoutKind(w)] || "Activity";
 }

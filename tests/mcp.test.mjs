@@ -1308,3 +1308,50 @@ test("MCP get_muscle_readiness y get_raw_day_detail soportan workoutLinks y depo
     },
   );
 });
+
+test("PR 3: MCP get_today_snapshot y get_muscle_readiness contemplan pinned y plannedFitbit", async () => {
+  clearWorkerDataCache();
+  const TODAY = "2026-11-24"; // martes
+  const data = {
+    weekPlan: {
+      v: {
+        "2026-11-23": {
+          office: Array(7).fill(false),
+          night: Array(7).fill(false),
+          pinned: { 0: "d3" },
+          plannedFitbit: {
+            1: { exerciseType: "SOCCER", label: "Fútbol", kind: "sport", countAs: "d3" },
+          },
+          plan: ["d3", "d2", null, null, "d4", null, null],
+        },
+      },
+      at: 1796000000000,
+    },
+  };
+  const { tokens } = await performFullOAuthCodeGrant({ authStyle: "basic" });
+
+  await withMockedFetch(
+    async () => new Response(JSON.stringify(data), { status: 200 }),
+    async () => {
+      const snapRes = await rpcCall("/mcp", tokens.access_token, {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "get_today_snapshot", arguments: { date: TODAY } },
+      });
+      const snap = (await snapRes.json()).result.structuredContent;
+      assert.equal(snap.calendar.plannedRid, null);
+      assert.equal(snap.calendar.plannedFitbit.exerciseType, "SOCCER");
+
+      const muscleRes = await rpcCall("/mcp", tokens.access_token, {
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: { name: "get_muscle_readiness", arguments: { date: "2026-11-23", days: 7 } },
+      });
+      const muscle = (await muscleRes.json()).result.structuredContent;
+      assert.equal(muscle.plannedRid, "d3");
+      assert.equal(muscle.pinned, true);
+    },
+  );
+});

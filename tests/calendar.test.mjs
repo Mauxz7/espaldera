@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { calNight, calExamSoon, buildCalPlan, planFile } from "../src/lib/calendar.js";
 import { scorePlan, weekState } from "../src/lib/planner.js";
-import { windowDates, endTime, eventFor, planChanges, busyFromEvents, crDate } from "../scripts/calendario.mjs";
+import { windowDates, endTime, eventFor, planChanges, busyFromEvents, crDate, resolveCalendarItems, main as runCalendarioMain } from "../scripts/calendario.mjs";
 
 const keys = Array.from({ length: 7 }, (_, i) => `2026-11-${String(16 + i).padStart(2, "0")}`); // lunes 16 → domingo 22
 const busy = (days) => ({ days });
@@ -100,4 +103,86 @@ test("busyFromEvents: noches ocupadas y exámenes; ignora libres, todo el día, 
   assert.equal(b.days["2026-11-17"].exam, "DE2012 | Examen");
   assert.equal(b.days["2026-11-18"].nightBusy, false);
   assert.equal(b.days["2026-11-19"].nightBusy, false);
+});
+
+test("PR 3: buildCalPlan y scripts/calendario.mjs respetan pinned y plannedFitbit sin sobrescribirlos", async () => {
+  const pf = { exerciseType: "SOCCER", label: "Fútbol", kind: "sport", countAs: "d3" };
+  const calItems = buildCalPlan([
+    { date: "2026-11-16", rid: "d3", office: true, evening: false },
+    { date: "2026-11-17", rid: null, plannedFitbit: pf, office: false, evening: false },
+  ]);
+  assert.equal(calItems.length, 2);
+  assert.match(calItems[1].title, /Fútbol \(Fitbit\)/);
+  assert.match(calItems[1].desc, /Cardio \/ Running/);
+
+  const weekPlan = {
+    "2026-11-16": {
+      office: [true, false, true, false, false, false, false],
+      night: Array(7).fill(false),
+      pinned: { 0: "d3", 2: null },
+      plannedFitbit: { 1: pf },
+      plan: ["d3", null, null, "d1", null, "d2", "d4"],
+    },
+  };
+  const resolved = resolveCalendarItems(
+    [
+      { date: "2026-11-16", rid: "d1", title: "Viejo", start: "06:30", min: 40, desc: "" },
+      { date: "2026-11-18", rid: "d2", title: "Obsoleto", start: "06:30", min: 40, desc: "" },
+    ],
+    weekPlan,
+    ["2026-11-16", "2026-11-17", "2026-11-18"],
+  );
+  assert.equal(resolved.find((it) => it.date === "2026-11-16").rid, "d3");
+  assert.equal(resolved.find((it) => it.date === "2026-11-18"), undefined, "pinned null elimina evento obsoleto");
+  const tue = resolved.find((it) => it.date === "2026-11-17");
+  assert.match(tue.title, /Fútbol \(Fitbit\)/);
+
+  // main() preserva weekPlan.pinned y weekPlan.plannedFitbit intactos en data.json y crea evento de Fitbit
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "cal-flex-"));
+  fs.mkdirSync(path.join(tmpDir, "cal"), { recursive: true });
+  fs.writeFileSync(path.join(tmpDir, "cal", "state.json"), JSON.stringify({ calendarId: "shift-cal-1" }));
+  fs.writeFileSync(path.join(tmpDir, "cal", "plan.json"), JSON.stringify({ items: calItems }));
+  const initialData = {
+    weekPlan: { v: weekPlan, at: 1700000000000 },
+    calBusy: { v: { days: {} }, at: 1700000000000 },
+  };
+  fs.writeFileSync(path.join(tmpDir, "data.json"), JSON.stringify(initialData));
+
+  const postedEvents = [];
+  const mockFetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.includes("oauth2.googleapis.com")) {
+      return new Response(JSON.stringify({ access_token: "tok" }), { status: 200 });
+    }
+    if (u.endsWith("/calendars/shift-cal-1")) {
+      return new Response(JSON.stringify({ id: "shift-cal-1" }), { status: 200 });
+    }
+    if (u.includes("/calendars/shift-cal-1/events") && (!init.method || init.method === "GET")) {
+      return new Response(JSON.stringify({ items: [] }), { status: 200 });
+    }
+    if (u.includes("/calendars/shift-cal-1/events") && init.method === "POST") {
+      postedEvents.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ id: `ev-${postedEvents.length}` }), { status: 200 });
+    }
+    if (u.includes("/calendars/primary/events")) {
+      return new Response(JSON.stringify({ items: [] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({}), { status: 200 });
+  };
+
+  try {
+    const res = await runCalendarioMain({
+      root: tmpDir,
+      now: new Date("2026-11-16T18:00:00Z"),
+      env: { GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "csec", GOOGLE_CALENDAR_REFRESH_TOKEN: "rtok" },
+      fetchImpl: mockFetch,
+    });
+    assert.equal(res.insert, 2);
+    assert.ok(postedEvents.some((e) => /Fútbol \(Fitbit\)/.test(e.summary)));
+    const saved = JSON.parse(fs.readFileSync(path.join(tmpDir, "data.json"), "utf8"));
+    assert.deepEqual(saved.weekPlan.v["2026-11-16"].pinned, { 0: "d3", 2: null });
+    assert.equal(saved.weekPlan.v["2026-11-16"].plannedFitbit[1].exerciseType, "SOCCER");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

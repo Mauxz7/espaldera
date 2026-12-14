@@ -10,6 +10,12 @@ import {
   isExtraActivity,
   isTrainingWorkout,
   workoutIconName,
+  TYPE_LABELS,
+  PLANNABLE_FITBIT_CATALOG,
+  PLANNABLE_FITBIT_ITEMS,
+  findPlannableFitbit,
+  plannedFitbitShortLabel,
+  isLowerBodyStressSport,
 } from "../src/lib/workouts.js";
 import * as lucideIcons from "lucide-react";
 
@@ -321,4 +327,60 @@ test("workoutIconName devuelve nombres válidos y verificados en lucide-react pa
     assert.equal(iconName, expected);
     assert.ok(lucideIcons[iconName], `El ícono ${iconName} debe existir en lucide-react`);
   }
+});
+
+test("PR 3: PLANNABLE_FITBIT_CATALOG cubre Deportes, Cardio y Fuerza/movilidad con defaults, shortLabel e íconos", () => {
+  assert.deepEqual(PLANNABLE_FITBIT_CATALOG.map((g) => g.group), ["Deportes", "Cardio", "Fuerza y movilidad"]);
+  assert.ok(PLANNABLE_FITBIT_ITEMS.length >= 25);
+  assert.equal(TYPE_LABELS.SOCCER, "Fútbol");
+
+  const expected = [
+    ["SOCCER", "Fútbol", "FUT", "sport", "d3"],
+    ["BASKETBALL", "Básquetbol", "BAS", "sport", "d3"],
+    ["VOLLEYBALL", "Voleibol", "VOL", "sport", "d3"],
+    ["TENNIS", "Tenis", "TEN", "sport", "d3"],
+    ["BADMINTON", "Bádminton", "BAD", "sport", "d3"],
+    ["SQUASH", "Squash", "SQU", "sport", "d3"],
+    ["TABLE_TENNIS", "Ping-pong", "PIN", "sport", "d3"],
+    ["BOXING", "Boxeo", "BOX", "sport", "d3"],
+    ["MARTIAL_ARTS", "Artes marciales", "MAR", "sport", "d3"],
+    ["GOLF", "Golf", "GOL", "sport", "none"],
+    ["BIKING", "Bici", "BIC", "bike", "d3"],
+    ["SPINNING", "Spinning", "SPI", "bike", "d3"],
+    ["SWIMMING", "Natación", "NAT", "cardio", "d3"],
+    ["ROWING", "Remo", "REM", "cardio", "d3"],
+    ["ELLIPTICAL", "Elíptica", "ELI", "cardio", "d3"],
+    ["STAIR_CLIMBING", "Escaladora", "ESC", "cardio", "d3"],
+    ["HIIT", "HIIT", "HII", "cardio", "d3"],
+    ["DANCING", "Baile", "BAI", "cardio", "d3"],
+    ["HIKING", "Senderismo", "SEN", "walk", "none"],
+    ["WEIGHT_MACHINES", "Pesas / Máquinas", "PES", "strength", "d4"],
+    ["CALISTHENICS", "Calistenia", "CAL", "strength", "d4"],
+    ["CIRCUIT_TRAINING", "Circuito / Crossfit", "CIR", "strength", "d4"],
+    ["YOGA", "Yoga", "YOG", "mobility", "none"],
+    ["PILATES", "Pilates", "PIL", "mobility", "none"],
+    ["STRETCHING", "Estiramientos", "EST", "mobility", "none"],
+  ];
+
+  for (const [exerciseType, label, shortLabel, kind, defaultCountAs] of expected) {
+    const item = findPlannableFitbit(exerciseType);
+    assert.ok(item, `Falta ${exerciseType} en PLANNABLE_FITBIT_CATALOG`);
+    assert.equal(item.label, label);
+    assert.equal(item.shortLabel, shortLabel);
+    assert.equal(item.kind, kind);
+    assert.equal(item.defaultCountAs, defaultCountAs);
+    assert.ok(WORKOUT_KINDS.includes(item.kind));
+    assert.equal(plannedFitbitShortLabel(item), shortLabel);
+    const iconName = workoutIconName({ exerciseType: item.exerciseType, label: item.label, kind: item.kind });
+    assert.ok(lucideIcons[iconName], `El ícono ${iconName} de ${exerciseType} debe existir en lucide-react`);
+  }
+
+  assert.equal(isLowerBodyStressSport({ exerciseType: "SOCCER", label: "Fútbol" }), true);
+  assert.equal(isLowerBodyStressSport({ exerciseType: "TENNIS", label: "Tenis" }), true);
+  assert.equal(isLowerBodyStressSport({ exerciseType: "BASKETBALL", label: "Básquetbol" }), true);
+  assert.equal(isLowerBodyStressSport({ exerciseType: "TRAIL_RUNNING", label: "Correr en sendero" }), true);
+  assert.equal(isLowerBodyStressSport({ exerciseType: "TABLE_TENNIS", label: "Ping-pong" }), false);
+  assert.equal(isLowerBodyStressSport({ exerciseType: "BIKING", label: "Bici" }), false);
+  assert.equal(isLowerBodyStressSport({ exerciseType: "SWIMMING", label: "Natación" }), false);
+  assert.equal(isLowerBodyStressSport({ exerciseType: "GOLF", label: "Golf" }), false);
 });

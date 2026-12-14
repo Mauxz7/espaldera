@@ -343,6 +343,11 @@ import {
   normalizeWeekTargets,
   sumTargets,
   applyWeekTargets,
+  assignDaySession,
+  swapWeekDays,
+  setPlannedFitbitDay,
+  clearDayPin,
+  weekCapacityStatus,
 } from "../src/lib/planner.js";
 
 test("normalizeWeekTargets valida enteros 0..7, acota suma a 1..7 y cae en DEFAULT_WEEK_TARGETS si es inválido", () => {
@@ -641,4 +646,163 @@ test("PR 2: workoutLinks manual ('none', 'd4', quitar para volver a automático)
     "2026-11-09T19:00-sport": "none",
     "custom-id-sin-fecha": "d4",
   });
+});
+
+test("PR 3: assignDaySession mueve d3 a hoy lunes, actualiza pinned y reemplaza plannedFitbit", () => {
+  const baseEntry = {
+    office: OFFICE,
+    night: NONE,
+    plan: [null, "d3", "d1", null, "d2", null, "d4"],
+    plannedFitbit: {
+      0: { exerciseType: "YOGA", label: "Yoga", kind: "mobility", countAs: "none" },
+    },
+  };
+  const updated = assignDaySession(baseEntry, 0, "d3", baseEntry.plan);
+  assert.equal(updated.pinned[0], "d3");
+  assert.equal(updated.pinned[1], null);
+  assert.equal(updated.plan[0], "d3");
+  assert.equal(updated.plan[1], null);
+  assert.equal(updated.plannedFitbit?.[0], undefined);
+
+  const ws = weekState({ [MK]: updated }, {}, MK, [], null, { today: "2026-11-09" });
+  assert.equal(ws.arr[0], "d3");
+  assert.equal(ws.arr[1], null);
+  assert.equal(ws.arr.filter((r) => r === "d3").length, 1);
+
+  // Fijar Descanso explícito en lunes también respeta rankPlans
+  const restEntry = assignDaySession(updated, 0, null, updated.plan);
+  assert.equal(restEntry.pinned[0], null);
+  const wsRest = weekState({ [MK]: restEntry }, {}, MK, [], null, { today: "2026-11-09" });
+  assert.equal(wsRest.arr[0], null);
+  assert.equal(wsRest.arr.filter((r) => r === "d3").length, 1, "reacomoda d3 en otro día disponible");
+});
+
+test("PR 3: swapWeekDays intercambia pinned y plannedFitbit y respeta días ya hechos (fixed)", () => {
+  const entry = {
+    office: HOME,
+    night: HOME,
+    plan: ["d1", null, "d2", null, "d3", "d4", null],
+    pinned: { 0: "d1" },
+    plannedFitbit: {
+      1: { exerciseType: "SOCCER", label: "Fútbol", kind: "sport", countAs: "d3" },
+    },
+  };
+  const swapped = swapWeekDays(entry, 0, 1, entry.plan, {});
+  assert.equal(swapped.plannedFitbit[0].exerciseType, "SOCCER");
+  assert.equal(swapped.plannedFitbit[1], undefined);
+  assert.equal(swapped.pinned[1], "d1");
+  assert.equal(swapped.pinned[0], undefined);
+  assert.equal(swapped.plan[0], null);
+  assert.equal(swapped.plan[1], "d1");
+
+  // No permite intercambiar si uno de los días está completado en fixed
+  const locked = swapWeekDays(entry, 0, 1, entry.plan, { 0: "d1" });
+  assert.equal(locked.plannedFitbit[1].exerciseType, "SOCCER");
+  assert.equal(locked.pinned[0], "d1");
+});
+
+test("PR 3: setPlannedFitbitDay con SOCCER descuenta d3 en rankPlans, protege miércoles contra d2/d3 y no duplica al sincronizar Fitbit", () => {
+  const initial = {
+    office: HOME,
+    night: HOME,
+    pinned: { 1: "d1" },
+    plan: ["d4", "d1", "d2", "d3", null, null, null],
+  };
+  const withSoccer = setPlannedFitbitDay(initial, 1, {
+    exerciseType: "SOCCER",
+    label: "Fútbol",
+    kind: "sport",
+    countAs: "d3",
+  });
+  assert.equal(withSoccer.pinned?.[1], undefined, "al agendar deporte limpia pinned[1]");
+  assert.equal(withSoccer.plannedFitbit[1].exerciseType, "SOCCER");
+
+  const ws = weekState({ [MK]: withSoccer }, {}, MK, [], null, { today: "2026-11-09" });
+  assert.equal(ws.arr[1], null, "no programa rutina encima del martes con Fútbol");
+  assert.equal(ws.arr.filter((r) => r === "d3").length, 0, "descuenta d3 para no duplicar Running");
+  assert.notEqual(ws.arr[2], "d2", "evita Pierna el miércoles siguiente tras Fútbol");
+  assert.notEqual(ws.arr[2], "d3", "evita Running el miércoles siguiente tras Fútbol");
+  assert.equal(ws.arr.filter((r) => r === "d1").length, 1);
+  assert.equal(ws.arr.filter((r) => r === "d2").length, 1);
+  assert.equal(ws.arr.filter((r) => r === "d4").length, 1);
+
+  // Cuando Fitbit real sincroniza el partido de Fútbol el martes, prevalece sin doble conteo
+  const realSoccer = {
+    id: "2026-11-10T19:00-sport",
+    type: "Fútbol",
+    kind: "sport",
+    exerciseType: "SOCCER",
+    min: 65,
+    start: new Date(2026, 10, 10, 19, 0).toISOString(),
+  };
+  const wsAfterFitbit = weekState({ [MK]: withSoccer }, {}, MK, [realSoccer], null, { today: "2026-11-10" });
+  assert.equal(wsAfterFitbit.fromFitbit[1], "d3");
+  assert.equal(wsAfterFitbit.fixed[1], "d3");
+  assert.equal(wsAfterFitbit.activePlannedFitbit[1], undefined, "una vez fijado en fixed no queda duplicado en activePlannedFitbit");
+  assert.equal(wsAfterFitbit.doneCount, 1);
+  assert.equal(wsAfterFitbit.remainingTargets.d3, 0);
+
+  // clearDayPin elimina pin manual y opcionalmente plannedFitbit
+  const clearedPin = clearDayPin({ pinned: { 0: "d1", 2: "d2" }, plannedFitbit: withSoccer.plannedFitbit }, 0);
+  assert.equal(clearedPin.pinned[0], undefined);
+  assert.equal(clearedPin.pinned[2], "d2");
+  const clearedBoth = clearDayPin({ pinned: { 2: "d2" }, plannedFitbit: withSoccer.plannedFitbit }, 1, { clearFitbit: true });
+  assert.equal(clearedBoth.plannedFitbit, undefined);
+});
+
+test("PR 3: weekCapacityStatus quita aviso punitivo mientras las sesiones quepan en la semana", () => {
+  // Jueves (todayIdx = 3), 0 hechas, 4 pendientes y 4 días disponibles (Jue..Dom) -> cabe (late = false)
+  const fits = weekCapacityStatus({ fixed: {}, pinned: {} }, DEFAULT_WEEK_TARGETS, 3, {});
+  assert.equal(fits.pendingCount, 4);
+  assert.equal(fits.availableDaysLeft, 4);
+  assert.equal(fits.fitsInWeek, true);
+  assert.equal(fits.late, false);
+  assert.match(fits.label, /Faltan 4 sesiones/i);
+
+  // Viernes (todayIdx = 4), 0 hechas, 4 pendientes y 3 días disponibles -> no cabe (late = true)
+  const tight = weekCapacityStatus({ fixed: {}, pinned: {} }, DEFAULT_WEEK_TARGETS, 4, {});
+  assert.equal(tight.pendingCount, 4);
+  assert.equal(tight.availableDaysLeft, 3);
+  assert.equal(tight.fitsInWeek, false);
+  assert.equal(tight.late, true);
+
+  // Jueves con Fútbol planeado el viernes (cubre d3) -> 3 pendientes en 3 días libres -> cabe (late = false)
+  const withSport = weekCapacityStatus(
+    { fixed: {}, pinned: {} },
+    DEFAULT_WEEK_TARGETS,
+    3,
+    { 4: { exerciseType: "SOCCER", label: "Fútbol", kind: "sport", countAs: "d3" } },
+  );
+  assert.equal(withSport.pendingCount, 3);
+  assert.equal(withSport.availableDaysLeft, 3);
+  assert.equal(withSport.fitsInWeek, true);
+  assert.equal(withSport.late, false);
+
+  // Si además bloquea sábado como Descanso -> 3 pendientes en 2 días libres -> late = true
+  const blockedRest = weekCapacityStatus(
+    { fixed: {}, pinned: { 5: null } },
+    DEFAULT_WEEK_TARGETS,
+    3,
+    { 4: { exerciseType: "SOCCER", label: "Fútbol", kind: "sport", countAs: "d3" } },
+  );
+  assert.equal(blockedRest.availableDaysLeft, 2);
+  assert.equal(blockedRest.late, true);
+});
+
+test("PR 3: applyWeekTargets preserva pinned y plannedFitbit", () => {
+  const base = {
+    [MK]: {
+      office: HOME,
+      night: HOME,
+      pinned: { 0: "d4" },
+      plannedFitbit: { 2: { exerciseType: "SOCCER", label: "Fútbol", kind: "sport", countAs: "d3" } },
+      plan: ["d4", null, null, "d1", null, "d2", null],
+    },
+  };
+  const next = applyWeekTargets(base, MK, { d1: 1, d2: 0, d3: 1, d4: 2 }, { today: "2026-11-09" });
+  assert.equal(next[MK].pinned[0], "d4");
+  assert.equal(next[MK].plannedFitbit[2].exerciseType, "SOCCER");
+  assert.equal(next[MK].plan[0], "d4");
+  assert.equal(next[MK].plan[2], null);
+  assert.equal(next[MK].plan.filter((r) => r === "d3").length, 0, "Fútbol cubre la meta d3");
 });

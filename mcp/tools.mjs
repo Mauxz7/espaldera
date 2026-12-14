@@ -185,10 +185,27 @@ function resolveWeekPlanDay(state, dateKey) {
   const mk = dkey(mondayOf(d));
   const dow = (d.getDay() + 6) % 7;
   let plannedRid = null;
-  if (weekPlan && Array.isArray(weekPlan[mk]?.plan)) {
-    plannedRid = weekPlan[mk].plan[dow] || null;
+  let pinned = false;
+  let plannedFitbit = null;
+  const stored = weekPlan && isPlainObject(weekPlan[mk]) ? weekPlan[mk] : null;
+  if (stored && Array.isArray(stored.plan)) {
+    plannedRid = stored.plan[dow] || null;
   }
-  return { mondayKey: mk, plannedRid };
+  if (stored && isPlainObject(stored.pinned) && Object.prototype.hasOwnProperty.call(stored.pinned, dow)) {
+    pinned = true;
+    plannedRid = stored.pinned[dow] || null;
+  }
+  const rawPf = stored && isPlainObject(stored.plannedFitbit) ? stored.plannedFitbit[dow] : null;
+  if (rawPf && isPlainObject(rawPf) && (rawPf.exerciseType || rawPf.label)) {
+    plannedFitbit = {
+      exerciseType: rawPf.exerciseType || "SPORT",
+      label: rawPf.label || "Deporte",
+      kind: rawPf.kind || "sport",
+      countAs: rawPf.countAs || "none",
+    };
+    plannedRid = null;
+  }
+  return { mondayKey: mk, plannedRid, pinned, plannedFitbit };
 }
 
 function resolveHabitDefs(habitDefs) {
@@ -846,6 +863,8 @@ export function createShiftRegistry({ loadState }) {
           windowDays: days,
           recoveryScore,
           plannedRid: wp.plannedRid,
+          ...(wp.pinned ? { pinned: true } : {}),
+          ...(wp.plannedFitbit && !doneToday ? { plannedFitbit: wp.plannedFitbit } : {}),
           doneToday,
           weekDone,
           counts: mg.counts,

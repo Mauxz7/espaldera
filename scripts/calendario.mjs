@@ -40,13 +40,107 @@ export function endTime(start, min) {
   return `${pad(Math.floor(t / 60) % 24)}:${pad(t % 60)}`;
 }
 
+const COUNT_AS_LABELS = {
+  d3: "Cardio / Running (d3)",
+  d1: "Torso (d1)",
+  d2: "Pierna & Core (d2)",
+  d4: "Full Body (d4)",
+  none: "Actividad extra",
+};
+
+const ROUTINE_FALLBACK_TITLES = {
+  d1: "🏋️ Día 1 · Torso",
+  d2: "🏋️ Día 2 · Pierna & Core",
+  d3: "🏋️ Día 3 · Running & Tobillos",
+  d4: "🏋️ Día 4 · Full Body",
+};
+
+export function mondayAndDow(dateKey) {
+  const d = new Date(`${dateKey}T12:00:00Z`);
+  const dow = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - dow);
+  return { mk: d.toISOString().slice(0, 10), dow };
+}
+
+export function fitbitEventTitle(pf) {
+  return `🏅 ${(pf && pf.label) || "Deporte"} (Fitbit)`;
+}
+
+export function fitbitEventDesc(pf, weekEntry = null, dow = null) {
+  const countText = COUNT_AS_LABELS[pf && pf.countAs] || "Actividad extra";
+  const office = Number.isInteger(dow) && Array.isArray(weekEntry?.office) ? !!weekEntry.office[dow] : false;
+  const night = Number.isInteger(dow) && Array.isArray(weekEntry?.night) ? !!weekEntry.night[dow] : false;
+  const head = office && night ? "Deporte planeado para la noche." : office ? "Día de oficina." : "Día en casa.";
+  return [head, `Deporte de Fitbit · Cuenta como: ${countText}.`, "", "Plan de Shift: se actualiza solo al reacomodar la semana."].join("\n");
+}
+
+// Aplica fijaciones (`pinned`) y deportes agendados (`plannedFitbit`) de `weekPlan` sobre `items` sin alterar otros días.
+export function resolveCalendarItems(items, weekPlan, dates = null) {
+  const inWin = Array.isArray(dates) ? new Set(dates) : null;
+  const byDate = new Map();
+  for (const it of items || []) {
+    if (!it || !it.date) continue;
+    if (inWin && !inWin.has(it.date)) continue;
+    if (!byDate.has(it.date)) byDate.set(it.date, { ...it });
+  }
+  const wp = weekPlan && typeof weekPlan === "object" && !Array.isArray(weekPlan) ? weekPlan : null;
+  if (!wp) return [...byDate.values()];
+
+  const checkDates = Array.isArray(dates) ? dates : [...byDate.keys()];
+  for (const dateKey of checkDates) {
+    const { mk, dow } = mondayAndDow(dateKey);
+    const entry = wp[mk];
+    if (!entry || typeof entry !== "object") continue;
+    const pf = entry.plannedFitbit && entry.plannedFitbit[dow];
+    const hasPin = Boolean(entry.pinned && Object.prototype.hasOwnProperty.call(entry.pinned, dow));
+    const pinnedVal = hasPin ? entry.pinned[dow] : undefined;
+    const existingItem = byDate.get(dateKey) || null;
+    const office = Array.isArray(entry.office) ? !!entry.office[dow] : false;
+    const night = Array.isArray(entry.night) ? !!entry.night[dow] : false;
+
+    if (pf) {
+      byDate.set(dateKey, {
+        ...(existingItem || {}),
+        date: dateKey,
+        rid: null,
+        plannedFitbit: pf,
+        title: existingItem && existingItem.plannedFitbit && existingItem.title ? existingItem.title : fitbitEventTitle(pf),
+        start: (existingItem && existingItem.start) || (office ? "19:00" : "06:30"),
+        min: (existingItem && existingItem.min) || 60,
+        desc: existingItem && existingItem.plannedFitbit && existingItem.desc ? existingItem.desc : fitbitEventDesc(pf, entry, dow),
+      });
+    } else if (hasPin && pinnedVal === null) {
+      byDate.delete(dateKey);
+    } else if (hasPin && pinnedVal && ROUTINE_FALLBACK_TITLES[pinnedVal]) {
+      if (!existingItem || existingItem.rid !== pinnedVal) {
+        const evening = office && night;
+        byDate.set(dateKey, {
+          ...(existingItem || {}),
+          date: dateKey,
+          rid: pinnedVal,
+          title: ROUTINE_FALLBACK_TITLES[pinnedVal],
+          start: evening ? "19:00" : "06:30",
+          min: (existingItem && existingItem.min) || 40,
+          desc: (existingItem && existingItem.desc) || "Plan de Shift: se actualiza solo al reacomodar la semana.",
+        });
+      }
+    }
+  }
+  return [...byDate.values()];
+}
+
 // Cuerpo del evento de Google a partir de una entrada de cal/plan.json.
 export function eventFor(item) {
+  const pf = item && item.plannedFitbit ? item.plannedFitbit : null;
+  const title = item.title || (pf ? fitbitEventTitle(pf) : "");
+  const desc = item.desc || (pf ? fitbitEventDesc(pf) : "");
+  const start = item.start || "06:30";
+  const min = item.min != null ? item.min : 60;
   return {
-    summary: item.title,
-    description: item.desc || "",
-    start: { dateTime: `${item.date}T${item.start}:00${OFFSET}`, timeZone: TZ },
-    end: { dateTime: `${item.date}T${endTime(item.start, item.min)}:00${OFFSET}`, timeZone: TZ },
+    summary: title,
+    description: desc,
+    start: { dateTime: `${item.date}T${start}:00${OFFSET}`, timeZone: TZ },
+    end: { dateTime: `${item.date}T${endTime(start, min)}:00${OFFSET}`, timeZone: TZ },
     extendedProperties: { private: { shiftKey: item.date } },
   };
 }
@@ -155,12 +249,18 @@ export async function main({ root = process.cwd(), now = new Date(), env = proce
   const timeMax = new Date(at(dates[dates.length - 1], "23:59")).toISOString();
   const out = {};
 
+  // Lee data.json antes de aplicar el calendario para respetar `pinned` y `plannedFitbit` de `weekPlan` y conservarlos intactos.
+  const dataPath = path.join(root, "data.json");
+  const data = readJson(dataPath, {});
+  const weekPlan = data.weekPlan && data.weekPlan.v ? data.weekPlan.v : null;
+
   // C2 · escribir el plan (solo si la app ya subió cal/plan.json; sin archivo no se borra nada)
   const plan = readJson(path.join(root, "cal", "plan.json"), null);
   if (plan && Array.isArray(plan.items)) {
     const calId = await ensureCalendar(fetchImpl, token, path.join(root, "cal", "state.json"));
     const existing = await listEvents(fetchImpl, token, calId, timeMin, timeMax);
-    const ch = planChanges(existing, plan.items, dates);
+    const resolvedItems = resolveCalendarItems(plan.items, weekPlan, dates);
+    const ch = planChanges(existing, resolvedItems, dates);
     const base = `/calendars/${encodeURIComponent(calId)}/events`;
     for (const body of ch.insert) await gapi(fetchImpl, token, "POST", base, body);
     for (const p of ch.patch) await gapi(fetchImpl, token, "PUT", `${base}/${encodeURIComponent(p.id)}`, p.body);
@@ -171,8 +271,6 @@ export async function main({ root = process.cwd(), now = new Date(), env = proce
   // C3 · leer el calendario principal → calBusy (solo se escribe si cambió, para no despertar a los dispositivos)
   const events = await listEvents(fetchImpl, token, "primary", timeMin, timeMax);
   const busy = busyFromEvents(events, dates);
-  const dataPath = path.join(root, "data.json");
-  const data = readJson(dataPath, {});
   const prev = data.calBusy && data.calBusy.v;
   if (JSON.stringify(prev) !== JSON.stringify(busy)) {
     data.calBusy = { v: busy, at: now.getTime() };
