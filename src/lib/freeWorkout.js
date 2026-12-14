@@ -2,8 +2,9 @@
 // orden por fecha (`freeSessions`), registro en `setLog[fecha].free`, historial y resumen.
 import { pruneDays } from "./dates.js";
 import { ROUTINES, EQ, day3Exercises } from "../data/program.js";
-import { EXERCISE_LIBRARY, SUBS } from "../data/subs.js";
+import { EXERCISE_LIBRARY, SUBS, PATTERNS } from "../data/subs.js";
 import { MUSCLE_GROUPS, PATTERN_MUSCLES, hasFreeWorkout } from "./metrics.js";
+import { exerciseAliasIds } from "./routines.js";
 import { seriesVolume, exerciseRecord, isTimedSpec, sessionDuration } from "./workout.js";
 
 export const FREE_MUSCLE_ORDER = Object.freeze([
@@ -101,15 +102,21 @@ export function exerciseMuscleInfo(ex) {
 }
 
 function rawRoutineExercises() {
-  const list = [];
+  const canonical = [];
+  const aliased = [];
+  const push = (ex) => {
+    if (!ex) return;
+    if (ex.aliasId) aliased.push(ex);
+    else canonical.push(ex);
+  };
   for (const r of ROUTINES) {
-    for (const ex of r.exercises || []) list.push(ex);
+    for (const ex of r.exercises || []) push(ex);
     for (const v of r.variants || []) {
-      for (const ex of v.exercises || []) list.push(ex);
+      for (const ex of v.exercises || []) push(ex);
     }
   }
-  for (const ex of day3Exercises(1)) list.push(ex);
-  return list;
+  for (const ex of day3Exercises(1)) push(ex);
+  return [...canonical, ...aliased];
 }
 
 function buildCatalogIndex(customExercises = []) {
@@ -157,7 +164,9 @@ function buildCatalogIndex(customExercises = []) {
     seenNames.add(key);
     seenIds.add(ex.id);
     const info = exerciseMuscleInfo(ex);
-    const aliases = (aliasByNorm.get(key) || [ex.id]).filter((id) => id !== ex.id);
+    const aliases = new Set(aliasByNorm.get(key) || [ex.id]);
+    for (const a of exerciseAliasIds(ex)) aliases.add(a);
+    aliases.delete(ex.id);
     catalog.push({
       id: ex.id,
       name: ex.name,
@@ -170,6 +179,13 @@ function buildCatalogIndex(customExercises = []) {
       groups: info.all,
       custom: false,
       aliasIds: [ex.id, ...aliases],
+      ...(ex.loadUnit ? { loadUnit: ex.loadUnit } : {}),
+      ...(ex.maxLoadKg != null ? { maxLoadKg: ex.maxLoadKg } : {}),
+      ...(ex.stepLb != null ? { stepLb: ex.stepLb } : {}),
+      ...(ex.plateLb != null ? { plateLb: ex.plateLb } : {}),
+      ...(ex.unilateralId ? { unilateralId: ex.unilateralId } : {}),
+      ...(ex.rest != null ? { rest: ex.rest } : {}),
+      ...(Array.isArray(ex.tips) ? { tips: ex.tips } : {}),
     });
   }
 
@@ -194,6 +210,7 @@ export function filterExerciseCatalog(catalog, { query = "", group = "all" } = {
       ex.name,
       ...(ex.groups || []).map((g) => MUSCLE_GROUPS[g] || g),
       ...(ex.eq || []).map((e) => EQ[e] || e),
+      ex.pattern ? (PATTERNS[ex.pattern] || ex.pattern) : "",
     ].map(normText).join(" ");
     return hay.includes(q);
   });
@@ -240,7 +257,12 @@ export function resolveFreeExercise(exId, customExercises = []) {
         secondaryGroupsResolved: info.secondary,
         groups: info.all,
         custom: false,
-        aliasIds: [found.id],
+        aliasIds: [found.id, ...exerciseAliasIds(found)],
+        ...(found.loadUnit ? { loadUnit: found.loadUnit } : {}),
+        ...(found.maxLoadKg != null ? { maxLoadKg: found.maxLoadKg } : {}),
+        ...(found.stepLb != null ? { stepLb: found.stepLb } : {}),
+        ...(found.plateLb != null ? { plateLb: found.plateLb } : {}),
+        ...(found.unilateralId ? { unilateralId: found.unilateralId } : {}),
       };
     }
   }
@@ -297,6 +319,56 @@ export function createCustomExercise(customExercises, { name, primaryGroup, seco
 
 // ───────────────────────── Gestión de freeSessions y setLog.free ─────────────────────────
 
+/** Normaliza pares de supersets en entreno libre: pares distintos presentes en `exIds`, máximo 1 superset por ejercicio. */
+export function normalizeFreeSupersets(raw, exIds = []) {
+  if (!Array.isArray(raw) || !Array.isArray(exIds) || !exIds.length) return [];
+  const pos = new Map();
+  exIds.forEach((id, idx) => {
+    if (id && !pos.has(id)) pos.set(id, idx);
+  });
+  const used = new Set();
+  const pairs = [];
+  for (const item of raw) {
+    if (!Array.isArray(item) || item.length < 2) continue;
+    const [a, b] = item;
+    if (!a || !b || a === b) continue;
+    if (!pos.has(a) || !pos.has(b)) continue;
+    if (used.has(a) || used.has(b)) continue;
+    used.add(a);
+    used.add(b);
+    pairs.push(pos.get(a) <= pos.get(b) ? [a, b] : [b, a]);
+  }
+  pairs.sort((p1, p2) => pos.get(p1[0]) - pos.get(p2[0]));
+  return pairs;
+}
+
+/** Une o separa dos ejercicios en un superset dentro de `freeSessions[date]`. */
+export function toggleFreeSuperset(freeSessions, { date, exIdA, exIdB, fallbackExIds = [], maxDays = 90 } = {}) {
+  if (!date || !exIdA || !exIdB || exIdA === exIdB) return freeSessions || {};
+  const base = freeSessions && typeof freeSessions === "object" ? { ...freeSessions } : {};
+  const curExIds = Array.isArray(base[date]?.exIds) ? [...base[date].exIds] : [];
+  for (const id of Array.isArray(fallbackExIds) ? fallbackExIds : []) {
+    if (id && !curExIds.includes(id)) curExIds.push(id);
+  }
+  if (!curExIds.includes(exIdA) || !curExIds.includes(exIdB)) return freeSessions || {};
+
+  const currentPairs = normalizeFreeSupersets(base[date]?.supersets, curExIds);
+  const exists = currentPairs.some(([a, b]) => (a === exIdA && b === exIdB) || (a === exIdB && b === exIdA));
+  let nextPairs;
+  if (exists) {
+    nextPairs = currentPairs.filter(([a, b]) => !((a === exIdA && b === exIdB) || (a === exIdB && b === exIdA)));
+  } else {
+    const cleaned = currentPairs.filter(([a, b]) => a !== exIdA && b !== exIdA && a !== exIdB && b !== exIdB);
+    nextPairs = normalizeFreeSupersets([...cleaned, [exIdA, exIdB]], curExIds);
+  }
+
+  const nextDay = { ...(base[date] || {}), exIds: curExIds };
+  if (nextPairs.length) nextDay.supersets = nextPairs;
+  else delete nextDay.supersets;
+  base[date] = nextDay;
+  return pruneDays(base, maxDays);
+}
+
 export function getFreeExIds(freeSessions, setLog, date) {
   const stored = Array.isArray(freeSessions?.[date]?.exIds) ? freeSessions[date].exIds : [];
   const loggedIds = Object.keys(setLog?.[date]?.free || {});
@@ -326,8 +398,15 @@ export function removeExerciseFromFreeSession(freeSessions, { date, exId, maxDay
   if (!freeSessions || !freeSessions[date]) return freeSessions || {};
   const base = { ...freeSessions };
   const nextIds = (Array.isArray(base[date].exIds) ? base[date].exIds : []).filter((id) => id !== exId);
-  if (!nextIds.length) delete base[date];
-  else base[date] = { ...base[date], exIds: nextIds };
+  if (!nextIds.length) {
+    delete base[date];
+  } else {
+    const nextSupersets = normalizeFreeSupersets(base[date].supersets, nextIds);
+    const nextDay = { ...base[date], exIds: nextIds };
+    if (nextSupersets.length) nextDay.supersets = nextSupersets;
+    else delete nextDay.supersets;
+    base[date] = nextDay;
+  }
   return pruneDays(base, maxDays);
 }
 
@@ -340,7 +419,11 @@ export function moveExerciseInFreeSession(freeSessions, { date, exId, direction,
   if (target < 0 || target >= cur.length) return freeSessions || {};
   [cur[idx], cur[target]] = [cur[target], cur[idx]];
   const base = freeSessions && typeof freeSessions === "object" ? { ...freeSessions } : {};
-  base[date] = { ...(base[date] || {}), exIds: cur };
+  const nextSupersets = normalizeFreeSupersets(base[date]?.supersets, cur);
+  const nextDay = { ...(base[date] || {}), exIds: cur };
+  if (nextSupersets.length) nextDay.supersets = nextSupersets;
+  else delete nextDay.supersets;
+  base[date] = nextDay;
   return pruneDays(base, maxDays);
 }
 
@@ -464,7 +547,8 @@ export function buildFreeWorkoutSummary({ exIds = [], customExercises = [], setL
     exercisesDone += 1;
     setsDone += series.length;
     const timed = isTimedSpec(ex.reps);
-    const vol = seriesVolume(series, { timed });
+    const loadOpts = { defaultUnit: ex.loadUnit || "kg", plateLb: ex.plateLb || 10 };
+    const vol = seriesVolume(series, { timed, ...loadOpts });
     volume += vol;
     rows.push({ id, name: ex.name, done: series.length, total: series.length, volume: vol });
 
@@ -481,7 +565,7 @@ export function buildFreeWorkoutSummary({ exIds = [], customExercises = [], setL
     }
 
     const last = getLastFreeExerciseLog(setLog, id, date, ex.aliasIds);
-    const rec = last ? exerciseRecord(series, last.series, { timed }) : null;
+    const rec = last ? exerciseRecord(series, last.series, { timed, ...loadOpts }) : null;
     if (rec) records.push({ exerciseId: id, name: ex.name, ...rec });
   }
 

@@ -1,5 +1,60 @@
 import { pruneDays } from "./dates.js";
 
+export const LB_TO_KG = 0.45359237;
+
+/**
+ * Extrae el número de placas en notaciones como "P8", "p10", "P 15", "8 placas" o "12 placa".
+ * Devuelve un número positivo o null si no corresponde a placas.
+ */
+export function parsePlateCount(load) {
+  if (typeof load !== "string") return null;
+  const str = load.toLowerCase().replace(/(\d),(\d)/g, "$1.$2").trim();
+  if (!str) return null;
+  const pMatch = str.match(/(?:^|\s)p\s*(\d+(?:\.\d+)?)(?=$|[\s,.;)])/i);
+  if (pMatch) {
+    const n = Number(pMatch[1]);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  const wordMatch = str.match(/(\d+(?:\.\d+)?)\s*placas?\b/i);
+  if (wordMatch) {
+    const n = Number(wordMatch[1]);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  return null;
+}
+
+/**
+ * Convierte la carga escrita a mano en kilos: "40 kg" → 40, "17,5" → 17.5, "2 × 12 kg" → 24 (par de mancuernas),
+ * "45 lb" → 20.4, "P8" / "8 placas" → 8 × plateLb lb en kg. Si no lleva unidad y `defaultUnit === "lb"`,
+ * interpreta el número en libras. Lo que no tiene número (banda, peso corporal) devuelve null.
+ */
+export function parseLoad(load, { defaultUnit = "kg", plateLb = 10 } = {}) {
+  if (typeof load === "number") {
+    if (!Number.isFinite(load) || load <= 0) return null;
+    if (defaultUnit === "lb") return Math.round(load * LB_TO_KG * 10) / 10;
+    return load;
+  }
+  if (load == null) return null;
+  const str = String(load).toLowerCase().replace(/(\d),(\d)/g, "$1.$2").trim();
+  const plates = parsePlateCount(str);
+  if (plates != null) {
+    const kg = plates * (Number(plateLb) > 0 ? Number(plateLb) : 10) * LB_TO_KG;
+    return Number.isFinite(kg) && kg > 0 ? Math.round(kg * 10) / 10 : null;
+  }
+  const m = str.match(/(\d+(?:\.\d+)?)\s*(?:[x×*]\s*(\d+(?:\.\d+)?))?\s*(kg|kilos?|lbs?|libras?)?/);
+  if (!m) return null;
+  let kg = Number(m[1]);
+  if (m[2]) kg *= Number(m[2]);
+  const explicitUnit = m[3] || "";
+  if (explicitUnit && /^(lb|libra)/.test(explicitUnit)) {
+    kg *= LB_TO_KG;
+  } else if (!explicitUnit && defaultUnit === "lb") {
+    kg *= LB_TO_KG;
+  }
+  if (!Number.isFinite(kg) || kg <= 0) return null;
+  return Math.round(kg * 10) / 10;
+}
+
 /**
  * Parsea el objetivo de repeticiones de una cadena como "4–6", "8–10", "30 s", etc.
  * Para rangos como "8–10" o "4–6", devuelve el número superior (meta de sobrecarga).
@@ -31,11 +86,18 @@ export function getPreviousSet(series, setIndex) {
 }
 
 /**
- * Busca en setLog la última sesión registrada para un ejercicio antes de una fecha.
+ * Busca en setLog la última sesión registrada para un ejercicio (o sus aliasIds) antes de una fecha.
  * Devuelve { date, series, load, repsSummary } o null.
  */
-export function getLastExerciseLog(setLog, exerciseId, beforeDate = null, routineId = null) {
+export function getLastExerciseLog(setLog, exerciseId, beforeDate = null, routineId = null, aliasIds = null) {
   if (!setLog || typeof setLog !== "object") return null;
+  const extra = Array.isArray(aliasIds) ? aliasIds : (aliasIds ? [aliasIds] : []);
+  const ids = [];
+  for (const id of [exerciseId, ...extra]) {
+    if (id && typeof id === "string" && !ids.includes(id)) ids.push(id);
+  }
+  if (!ids.length) return null;
+
   const dates = Object.keys(setLog).sort().reverse();
   for (const d of dates) {
     if (beforeDate && d >= beforeDate) continue;
@@ -46,8 +108,10 @@ export function getLastExerciseLog(setLog, exerciseId, beforeDate = null, routin
     const checkRoutines = routineId && day[routineId] ? [day[routineId], ...Object.values(day).filter((r) => r !== day[routineId])] : Object.values(day);
 
     for (const r of checkRoutines) {
-      if (r && Array.isArray(r[exerciseId])) {
-        const series = r[exerciseId].filter(Boolean);
+      if (!r || typeof r !== "object") continue;
+      for (const id of ids) {
+        if (!Array.isArray(r[id])) continue;
+        const series = r[id].filter(Boolean);
         if (series.length > 0) {
           let lastLoad = "";
           for (let i = series.length - 1; i >= 0; i--) {
@@ -56,7 +120,7 @@ export function getLastExerciseLog(setLog, exerciseId, beforeDate = null, routin
               break;
             }
           }
-          const repsSummary = series.map((s) => s.reps).filter((r) => r != null).join(", ");
+          const repsSummary = series.map((s) => s.reps).filter((rep) => rep != null).join(", ");
           return {
             date: d,
             series,

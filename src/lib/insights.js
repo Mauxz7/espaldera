@@ -484,6 +484,11 @@ function getStaticExerciseMeta() {
       reps: ex.reps || null,
       sets: isNum(ex.sets) ? ex.sets : null,
       pattern: ex.pattern || null,
+      loadUnit: ex.loadUnit || null,
+      maxLoadKg: isNum(ex.maxLoadKg) ? ex.maxLoadKg : null,
+      stepLb: isNum(ex.stepLb) ? ex.stepLb : null,
+      plateLb: isNum(ex.plateLb) ? ex.plateLb : null,
+      unilateralId: ex.unilateralId || null,
     };
   };
   for (const r of ROUTINES) {
@@ -517,6 +522,11 @@ function resolveExerciseInfo(exId, customExercises) {
     reps: stat?.reps || free.reps || "8–12",
     sets: stat?.sets ?? null,
     groups: [...groupSet],
+    loadUnit: stat?.loadUnit || free.loadUnit || "kg",
+    maxLoadKg: stat?.maxLoadKg ?? free.maxLoadKg ?? null,
+    stepLb: stat?.stepLb ?? free.stepLb ?? null,
+    plateLb: stat?.plateLb ?? free.plateLb ?? 10,
+    unilateralId: stat?.unilateralId || free.unilateralId || null,
   };
 }
 
@@ -1069,6 +1079,7 @@ export function computeStrengthProgression(
     if (muscleGroup && !meta.groups.includes(muscleGroup)) continue;
 
     const timed = isTimedSpec(meta.reps);
+    const loadOpts = { defaultUnit: meta.loadUnit || "kg", plateLb: meta.plateLb || 10 };
     const sessions = [...dateMap.values()]
       .sort((a, b) => a.date.localeCompare(b.date))
       .map((sess) => {
@@ -1078,7 +1089,7 @@ export function computeStrengthProgression(
         for (const s of sess.series) {
           if (s.reps > maxReps) maxReps = s.reps;
           if (!timed) {
-            const kg = parseLoad(s.load);
+            const kg = parseLoad(s.load, loadOpts);
             if (kg != null) {
               if (topKg == null || kg > topKg) topKg = kg;
               const est = epley1RM(kg, s.reps);
@@ -1086,7 +1097,7 @@ export function computeStrengthProgression(
             }
           }
         }
-        const volRaw = timed || topKg == null ? null : seriesVolume(sess.series, { timed });
+        const volRaw = timed || topKg == null ? null : seriesVolume(sess.series, { timed, ...loadOpts });
         const volume = volRaw != null && volRaw > 0 ? volRaw : null;
         return {
           date: sess.date,
@@ -1126,7 +1137,7 @@ export function computeStrengthProgression(
 
     if (onlyStalled && !stalled) continue;
 
-    const nextTarget = suggestProgression(last.series, meta.reps, meta.sets || last.series.length);
+    const nextTarget = suggestProgression(last.series, meta.reps, meta.sets || last.series.length, meta);
 
     results.push({
       id: exId,

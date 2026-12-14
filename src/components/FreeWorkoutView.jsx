@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Dumbbell, Flag, History, Plus, Timer, Trash2, Watch, Zap } from "lucide-react";
+import { ChevronDown, ChevronUp, Dumbbell, Flag, History, Link2, Plus, Timer, Trash2, Unlink2, Watch, Zap } from "lucide-react";
 import { fmtShort } from "../lib/dates.js";
 import { parseTargetReps } from "../lib/setLog.js";
 import { MUSCLE_GROUPS, hasFreeWorkout } from "../lib/metrics.js";
@@ -21,6 +21,11 @@ function FreeExerciseCard({
   ex,
   index,
   totalCount,
+  supersetBadge = null,
+  canJoinNext = false,
+  canUnlink = false,
+  onJoinNext = null,
+  onUnlink = null,
   savedSeries,
   last,
   onSyncSeries,
@@ -86,6 +91,7 @@ function FreeExerciseCard({
 
   const primaryLabels = (ex.primaryGroups || []).map((g) => MUSCLE_GROUPS[g]).filter(Boolean);
   const secondaryLabels = (ex.secondaryGroupsResolved || []).map((g) => MUSCLE_GROUPS[g]).filter(Boolean);
+  const loadPlaceholder = last?.load || (ex.loadUnit === "lb" ? "ej. 90 lb o P9" : "ej. 10 kg");
 
   return (
     <Card as="article" className={`transition-colors ${validCount > 0 ? "ring-1 ring-inset ring-good/30" : ""}`}>
@@ -93,12 +99,13 @@ function FreeExerciseCard({
         <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl font-mono text-base font-bold ${
           validCount > 0 ? "bg-good/15 text-good" : "bg-white/[0.07] text-accent"
         }`}>
-          {index + 1}
+          {supersetBadge || (index + 1)}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <h3 className="text-base font-semibold leading-snug text-fg">{ex.name}</h3>
             {ex.custom && <Chip tone="cool">Personalizado</Chip>}
+            {ex.loadUnit === "lb" && <Chip tone="accent">Torre 150 lb</Chip>}
           </div>
           <div className="mt-1 flex flex-wrap gap-1.5">
             {primaryLabels.map((lbl) => <Chip key={lbl} tone="accent">{lbl}</Chip>)}
@@ -174,7 +181,7 @@ function FreeExerciseCard({
                 maxLength={24}
                 value={row.load}
                 onChange={(e) => updateRow(i, "load", e.target.value)}
-                placeholder={last?.load || "ej. 10 kg"}
+                placeholder={loadPlaceholder}
                 aria-label={`${ex.name}, serie ${i + 1}: carga`}
                 className="min-h-[44px] w-full min-w-0 rounded-xl border border-line bg-white/[0.06] px-2.5 font-mono text-base font-bold text-fg placeholder:text-muted/45 focus:border-accent focus:outline-none"
               />
@@ -211,6 +218,24 @@ function FreeExerciseCard({
               <Timer size={14} />Desc. {ex.rest || 90}s
             </button>
           )}
+          {canJoinNext && onJoinNext && (
+            <button
+              type="button"
+              onClick={onJoinNext}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-accent/12 px-3 py-2 text-xs font-semibold text-accent transition hover:bg-accent/22"
+            >
+              <Link2 size={14} />Unir en superset
+            </button>
+          )}
+          {canUnlink && onUnlink && (
+            <button
+              type="button"
+              onClick={onUnlink}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-2 text-xs font-semibold text-muted transition hover:bg-warn/15 hover:text-warn"
+            >
+              <Unlink2 size={14} />Separar superset
+            </button>
+          )}
         </div>
         <span className="font-mono text-xs font-semibold text-muted tabular-nums">
           {validCount} {validCount === 1 ? "serie hecha" : "series hechas"}
@@ -237,6 +262,7 @@ function FreeExerciseCard({
 export function FreeWorkoutView({
   today,
   exIds = [],
+  supersets = [],
   customExercises = [],
   seriesLog = {},
   fitbitShortcut,
@@ -246,6 +272,7 @@ export function FreeWorkoutView({
   onSyncSeries,
   onMoveExercise,
   onRemoveExercise,
+  onToggleSuperset,
   onFinish,
   startTimer,
 }) {
@@ -262,6 +289,44 @@ export function FreeWorkoutView({
       };
     })
   ), [exIds, customExercises, freeDay, seriesLog, today]);
+
+  const supersetByExId = useMemo(() => {
+    const map = new Map();
+    (Array.isArray(supersets) ? supersets : []).forEach((pair, pairIdx) => {
+      if (!Array.isArray(pair) || pair.length < 2) return;
+      const letter = String.fromCharCode(65 + (pairIdx % 26));
+      map.set(pair[0], { key: letter, badge: `${letter}1`, pair, partnerId: pair[1] });
+      map.set(pair[1], { key: letter, badge: `${letter}2`, pair, partnerId: pair[0] });
+    });
+    return map;
+  }, [supersets]);
+
+  const displayBlocks = useMemo(() => {
+    const out = [];
+    let i = 0;
+    while (i < items.length) {
+      const cur = items[i];
+      const info = supersetByExId.get(cur.ex.id);
+      const next = items[i + 1];
+      const nextInfo = next ? supersetByExId.get(next.ex.id) : null;
+      if (info && nextInfo && info.key === nextInfo.key) {
+        out.push({
+          kind: "superset",
+          key: info.key,
+          pair: info.pair,
+          entries: [
+            { item: cur, index: i, info },
+            { item: next, index: i + 1, info: nextInfo },
+          ],
+        });
+        i += 2;
+      } else {
+        out.push({ kind: "single", item: cur, index: i, info });
+        i += 1;
+      }
+    }
+    return out;
+  }, [items, supersetByExId]);
 
   const liveSummary = useMemo(
     () => buildFreeWorkoutSummary({ exIds, customExercises, setLog: seriesLog, date: today }),
@@ -334,20 +399,76 @@ export function FreeWorkoutView({
       ) : (
         <>
           <div className="grid gap-3 2xl:grid-cols-2">
-            {items.map(({ ex, savedSeries, last }, i) => (
-              <FreeExerciseCard
-                key={ex.id}
-                ex={ex}
-                index={i}
-                totalCount={items.length}
-                savedSeries={savedSeries}
-                last={last}
-                onSyncSeries={(rows) => onSyncSeries(ex.id, rows)}
-                onMove={(dir) => onMoveExercise(ex.id, dir)}
-                onRemove={() => onRemoveExercise(ex.id)}
-                onStartRest={startTimer}
-              />
-            ))}
+            {displayBlocks.map((block) => {
+              if (block.kind === "superset") {
+                return (
+                  <section
+                    key={`free-ss-${block.key}-${block.pair.join("-")}`}
+                    className="min-w-0 rounded-3xl border border-accent/20 bg-white/[0.025] p-2.5 sm:p-3 2xl:col-span-2"
+                  >
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
+                        <Link2 size={14} />
+                        Superset {block.key} · {block.entries[0].info.badge} ↔ {block.entries[1].info.badge}
+                      </span>
+                      {onToggleSuperset && (
+                        <button
+                          type="button"
+                          onClick={() => onToggleSuperset(block.pair[0], block.pair[1])}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-muted transition hover:bg-warn/15 hover:text-warn"
+                        >
+                          <Unlink2 size={14} />Separar superset
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid gap-3 lg:grid-cols-2">
+                      {block.entries.map(({ item, index, info }) => (
+                        <FreeExerciseCard
+                          key={item.ex.id}
+                          ex={item.ex}
+                          index={index}
+                          totalCount={items.length}
+                          supersetBadge={info.badge}
+                          savedSeries={item.savedSeries}
+                          last={item.last}
+                          onSyncSeries={(rows) => onSyncSeries(item.ex.id, rows)}
+                          onMove={(dir) => onMoveExercise(item.ex.id, dir)}
+                          onRemove={() => onRemoveExercise(item.ex.id)}
+                          onStartRest={startTimer}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                );
+              }
+              const { item, index, info } = block;
+              const nextItem = items[index + 1];
+              const canJoinNext = Boolean(
+                onToggleSuperset
+                && !info
+                && nextItem
+                && !supersetByExId.has(nextItem.ex.id),
+              );
+              return (
+                <FreeExerciseCard
+                  key={item.ex.id}
+                  ex={item.ex}
+                  index={index}
+                  totalCount={items.length}
+                  supersetBadge={info?.badge || null}
+                  canJoinNext={canJoinNext}
+                  canUnlink={Boolean(info && onToggleSuperset)}
+                  onJoinNext={canJoinNext ? () => onToggleSuperset(item.ex.id, nextItem.ex.id) : null}
+                  onUnlink={info && onToggleSuperset ? () => onToggleSuperset(info.pair[0], info.pair[1]) : null}
+                  savedSeries={item.savedSeries}
+                  last={item.last}
+                  onSyncSeries={(rows) => onSyncSeries(item.ex.id, rows)}
+                  onMove={(dir) => onMoveExercise(item.ex.id, dir)}
+                  onRemove={() => onRemoveExercise(item.ex.id)}
+                  onStartRest={startTimer}
+                />
+              );
+            })}
           </div>
 
           <div className="flex flex-col gap-2.5 sm:flex-row">

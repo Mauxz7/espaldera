@@ -104,8 +104,10 @@ test("muscleGroups: estado, volumen y carga; «Ya la hice» cuenta las series pl
   assert.equal(muscleGroups(setLog, day(D, 8)).groups.find((g) => g.group === "quads").sets, 0);
 });
 
-test("routineMuscles: pierna pesa en cuádriceps; torso en dorsales/pecho", () => {
-  assert.equal(routineMuscles("d2").quads, 1);
+test("routineMuscles: pierna pesa en cuádriceps/glúteos; torso en dorsales/pecho", () => {
+  assert.equal(routineMuscles("d2", "base").quads, 1);
+  assert.equal(routineMuscles("d2").glutes, 1);
+  assert.ok(routineMuscles("d2").quads >= 0.8);
   assert.ok(!routineMuscles("d2").chest);
   assert.ok(routineMuscles("d1").lats > 0.4 && routineMuscles("d1").chest > 0.4);
 });

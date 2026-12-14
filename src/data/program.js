@@ -13,6 +13,11 @@ export const EQ = {
   bw: "Peso corporal",
   run: "Calle o pista",
   bike: "Bici estática",
+  marcy_press: "Marcy · Prensa / Mariposa",
+  marcy_high: "Marcy · Polea alta",
+  marcy_ab: "Marcy · Polea media (abs)",
+  marcy_low: "Marcy · Polea baja",
+  marcy_leg: "Marcy · Pierna",
 };
 
 export function day3Exercises(level = 1) {
@@ -39,6 +44,32 @@ export function day3Exercises(level = 1) {
       tips: ["Espalda en la pared, pies adelante: sube las puntas 12 veces (tibial anterior, protege la espinilla).", "Luego 30 s en una pierna con la rodilla apenas flexionada.", "Progresión del equilibrio: ojos cerrados."] },
   ];
 }
+
+const MARCY_META = {
+  loadUnit: "lb",
+  maxLoadKg: 68.04,
+  stepLb: 10,
+  plateLb: 10,
+};
+
+const D1_MARCY_EXERCISES = [
+  { id: "d1mc1", aliasId: "lib_mc_lat_pulldown", unilateralId: "lib_mc_pulldown_1arm", block: "A1", pattern: "pull_v", muscles: { lats: 1, biceps: 0.6, upperBack: 0.5 }, name: "Jalón al pecho en polea alta", eq: ["marcy_high"], sets: 4, reps: "8–10", rir: 2, tempo: "3-1-1-1", rest: 45, ...MARCY_META,
+    tips: ["Deprime escápulas antes de tirar hacia la clavícula; evita balancear el torso hacia atrás.", "Controla 3 s en la subida de la barra y haz pausa de 1 s abajo.", "Si ya dominas 150 lb por encima de 15 reps, pasa al jalón unilateral en polea alta."] },
+  { id: "d1mc2", aliasId: "lib_mc_chest_press", block: "A2", pattern: "push_h", muscles: { chest: 1, triceps: 0.6, shoulders: 0.5 }, name: "Press de pecho sentado en máquina", eq: ["marcy_press"], sets: 4, reps: "8–10", rir: 2, tempo: "3-1-1-0", rest: 90, ...MARCY_META,
+    tips: ["Ajusta el asiento para que los manerales queden a la altura de la parte media del pecho.", "Escápulas pegadas al respaldo y codos a ~45° del torso.", "Baja en 3 s con pausa de 1 s atrás sin que las placas azoten."] },
+  { id: "d1mc3", aliasId: "lib_mc_low_row", block: "B1", pattern: "pull_h", muscles: { upperBack: 1, lats: 0.7, biceps: 0.5, core: 0.2 }, name: "Remo sentado en polea baja", eq: ["marcy_low"], sets: 3, reps: "10–12", rir: 2, tempo: "2-0-1-2", rest: 30, ...MARCY_META,
+    tips: ["Pies firmes en los apoyos frontales, rodillas ligeramente flexionadas y espalda neutra.", "Tira hacia el ombligo juntando escápulas y sostén 2 s atrás.", "Evita redondear la zona lumbar al extender los brazos."] },
+  { id: "d1mc4", aliasId: "d1b2", block: "B2", pattern: "push_v", muscles: { shoulders: 1, triceps: 0.5, core: 0.4 }, name: "Press de hombro unilateral con mancuerna", eq: ["db"], sets: 3, reps: "8–10 / lado", rir: 2, tempo: "3-0-1-0", rest: 75,
+    tips: ["Hazlo en media rodilla: la antirotación suma trabajo de core mientras descansa la polea.", "Bajada controlada de 3 s hasta la altura de la oreja.", "No arquees la zona lumbar; aprieta glúteo de la pierna trasera."] },
+  { id: "d1mc5", aliasId: "lib_mc_pec_deck", block: "C1", pattern: "push_h", muscles: { chest: 1, shoulders: 0.4 }, name: "Mariposa (pec deck) en máquina", eq: ["marcy_press"], sets: 3, reps: "10–12", rir: 1, tempo: "3-1-1-1", rest: 20, ...MARCY_META,
+    tips: ["Antebrazos apoyados en las almohadillas verticales y codos a la altura del pecho.", "Junta los brazos al frente apretando el pectoral 1 s sin encoger hombros.", "Abre lento en 3 s hasta sentir estiramiento cómodo en el pecho."] },
+  { id: "d1mc6", aliasId: "lib_mc_face_pull", block: "C2", pattern: "pull_h", muscles: { upperBack: 1, shoulders: 0.7 }, name: "Face pull en polea alta", eq: ["marcy_high"], sets: 3, reps: "12–15", rir: 2, tempo: "2-1-1-1", rest: 60, ...MARCY_META,
+    tips: ["Da un paso atrás en polea alta y tira hacia la frente con codos altos.", "Abre las manos al final buscando rotación externa de hombro.", "Pausa de 1 s apretando espalda alta y deltoide posterior."] },
+  { id: "d1mc7", aliasId: "lib_mc_triceps_pushdown", block: "D1", pattern: "arms", muscles: { triceps: 1, core: 0.2 }, name: "Extensión de tríceps en polea alta", eq: ["marcy_high"], sets: 3, reps: "10–12", rir: 1, tempo: "3-0-1-1", rest: 20, ...MARCY_META,
+    tips: ["Codos pegados a los costados sin mover los brazos hacia delante.", "Extiende abajo apretando tríceps 1 s.", "Sube controlado en 3 s manteniendo tensión continua en la polea."] },
+  { id: "d1mc8", aliasId: "lib_mc_cable_curl", block: "D2", pattern: "arms", muscles: { biceps: 1 }, name: "Curl de bíceps de pie en polea baja", eq: ["marcy_low"], sets: 2, reps: "10–12", rir: 1, tempo: "3-0-1-1", rest: 60, ...MARCY_META,
+    tips: ["De pie frente a la polea baja, pecho erguido y codos fijos a los costados.", "Sube con control sin balancear la cadera y aprieta 1 s arriba.", "Baja en 3 s sin soltar la tensión de la polea."] },
+];
 
 const D1_BASE_EXERCISES = [
   { id: "d1a1", block: "A1", pattern: "pull_v", muscles: { lats: 1, biceps: 0.6, upperBack: 0.5 }, name: "Dominadas pronas", eq: ["ladder"], sets: 4, reps: "4–6", rir: 2, tempo: "3-1-1-0", rest: 45,
@@ -74,6 +105,23 @@ const D1_TRX_EXERCISES = [
     tips: ["Retroversión pélvica y glúteos apretados: nunca arquees la espalda baja.", "Extiende los brazos hacia delante hasta donde mantengas la lumbar neutra.", "Si prefieres la rueda en el piso, misma consigna de control."] },
 ];
 
+const D2_MARCY_EXERCISES = [
+  { id: "d2mc1", aliasId: "d2a", block: "A1", pattern: "squat", muscles: { quads: 1, glutes: 0.7, core: 0.4 }, name: "Sentadilla goblet con KB/mancuerna (o frontal barra)", eq: ["bar", "kb", "db"], sets: 4, reps: "8–10", rir: 2, tempo: "3-1-1-0", rest: 30,
+    tips: ["KB de 8 kg o mancuerna al pecho (o barra frontal de 40 kg si la rodilla está fresca).", "Rodillas alineadas con la punta del pie; baja en 3 s con pausa de 1 s abajo.", "Cero saltos ni rebotes en el fondo."] },
+  { id: "d2mc2", aliasId: "lib_mc_ab_crunch", block: "A2", pattern: "core", muscles: { core: 1 }, name: "Crunch abdominal con arnés en polea media", eq: ["marcy_ab"], sets: 4, reps: "12–15", rir: 2, tempo: "2-1-2-0", rest: 90, ...MARCY_META,
+    tips: ["De rodillas o sentado según comodidad, sujeta el arnés firme a los lados del cuello.", "Flexiona la columna acercando costillas hacia la pelvis, no dobles solo desde la cadera.", "Extiende controlado en 2 s manteniendo tensión abdominal."] },
+  { id: "d2mc3", aliasId: "d2d", block: "B1", pattern: "hinge", muscles: { hamstrings: 1, glutes: 0.9, upperBack: 0.3, core: 0.3 }, name: "Peso muerto rumano (RDL) con barra 40 kg", eq: ["bar"], sets: 3, reps: "8–10", rir: 2, tempo: "3-1-1-0", rest: 30,
+    tips: ["Barra pegada a los muslos y rodillas en microflexión estable.", "Empuja la cadera atrás en 3 s hasta notar estiramiento en isquios y pausa 1 s.", "Espalda neutra en todo momento."] },
+  { id: "d2mc4", aliasId: "lib_mc_leg_ext", unilateralId: "lib_mc_leg_ext_1leg", block: "B2", pattern: "squat", muscles: { quads: 1 }, name: "Extensión de cuádriceps en máquina", eq: ["marcy_leg"], sets: 3, reps: "10–12", rir: 2, tempo: "3-1-1-0", rest: 75, ...MARCY_META,
+    tips: ["Alinea el eje de giro de la máquina exactamente con tu rodilla y coloca el rodillo justo arriba del tobillo, sin apoyar en el empeine.", "Usa un rango controlado de 90° → 15° sin azotar ni hiperextender arriba, con 3 s de bajada.", "Si aparece molestia rotuliana, cambia al instante por wall sit (isométrico en pared) en Sustituir."] },
+  { id: "d2mc5", aliasId: "lib_mc_leg_curl", block: "C1", pattern: "hinge", muscles: { hamstrings: 1, calves: 0.2 }, name: "Curl femoral de pie en máquina", eq: ["marcy_leg"], sets: 3, reps: "10–12 / pierna", rir: 2, tempo: "3-1-1-1", rest: 25, ...MARCY_META,
+    tips: ["Muslo apoyado en la almohadilla frontal y rodilla alineada con el eje lateral.", "Flexiona llevando el talón hacia el glúteo con 1 s de pausa arriba.", "Baja en 3 s sin arquear la zona lumbar."] },
+  { id: "d2mc6", aliasId: "d3e", block: "C2", pattern: "run", muscles: { calves: 1 }, name: "Elevaciones de talón excéntricas en peldaño", eq: ["ladder", "db"], sets: 3, reps: "10–12", rir: 2, tempo: "1-0-3-1", rest: 60,
+    tips: ["Apoya el antepié en un peldaño bajo; sube firme y baja en 3 s.", "Pausa de 1 s abajo estirando el tendón de Aquiles sin rebotar.", "Sujeta una mancuerna en una mano si ya dominas el peso corporal."] },
+  { id: "d2mc7", aliasId: "lib_mc_hip_abd", block: "D", pattern: "hinge", muscles: { glutes: 1 }, name: "Abducción de cadera en polea baja", eq: ["marcy_low"], sets: 3, reps: "12–15 / lado", rir: 2, tempo: "2-1-2-0", rest: 45, ...MARCY_META,
+    tips: ["Tobillera en la pierna alejada de la torre y mano apoyada en la estructura.", "Separa la pierna lateralmente sin inclinar el torso; punta del pie al frente.", "Controla el regreso en 2 s sin soltar la polea."] },
+];
+
 const D2_BASE_EXERCISES = [
   { id: "d2a", block: "A", pattern: "squat", muscles: { quads: 1, glutes: 0.7, core: 0.4, hamstrings: 0.3 }, name: "Sentadilla (barra o kettlebell)", eq: ["bar", "kb"], sets: 4, reps: "6–10", rir: 2, tempo: "3-1-1-0", rest: 90,
     tips: ["Barra de 40 kg en la espalda o goblet con KB de 8 kg. Si la rodilla está sensible, ese día elige la KB.", "Rodillas en la línea de la punta del pie: no dejes que se vayan hacia dentro.", "3 s de bajada y 1 s de pausa abajo: control antes que profundidad."] },
@@ -106,6 +154,23 @@ const D2_UNI_EXERCISES = [
     tips: ["Espalda pegada a la pared, muslos cerca de la horizontal y tobillos bajo las rodillas.", "Excelente para proteger el tendón rotuliano sin impacto.", "Empuja los talones contra el piso todo el tiempo."] },
   { id: "d2u6", block: "E", pattern: "core", muscles: { core: 1, lats: 0.3, shoulders: 0.3 }, name: "Rueda abdominal (o pike en correas)", eq: ["wheel", "trx"], sets: 3, reps: "8–12", rir: 2, tempo: "3-1-1-0", rest: 60,
     tips: ["Mantén el abdomen duro y la pelvis metida hacia dentro antes de rodar.", "Llega solo hasta donde controles sin hundir la lumbar.", "Alternativa rápida: pies en las correas para pike o rodillas al pecho."] },
+];
+
+const D4_MARCY_EXERCISES = [
+  { id: "d4mc1", aliasId: "d2b", block: "A1", pattern: "squat", muscles: { quads: 1, glutes: 0.8, hamstrings: 0.3 }, name: "Sentadilla búlgara con mancuernas", eq: ["ladder", "db"], sets: 3, reps: "8–10 / pierna", rir: 2, tempo: "3-1-1-0", rest: 30,
+    tips: ["Empeine trasero en peldaño bajo y peso firme en el pie delantero.", "Baja vertical en 3 s cuidando que la rodilla siga la punta del pie.", "Cero saltos: empuja con toda la planta."] },
+  { id: "d4mc2", aliasId: "lib_mc_chest_press", block: "A2", pattern: "push_h", muscles: { chest: 1, triceps: 0.6, shoulders: 0.5 }, name: "Press de pecho sentado en máquina", eq: ["marcy_press"], sets: 3, reps: "8–12", rir: 2, tempo: "3-1-1-0", rest: 75, ...MARCY_META,
+    tips: ["Asiento a altura media del pecho y escápulas estables contra el respaldo.", "Empuja suave sin bloquear brusco los codos.", "Controla 3 s en la bajada."] },
+  { id: "d4mc3", aliasId: "lib_mc_lat_pulldown", unilateralId: "lib_mc_pulldown_1arm", block: "B1", pattern: "pull_v", muscles: { lats: 1, biceps: 0.6, upperBack: 0.5 }, name: "Jalón al pecho en polea alta", eq: ["marcy_high"], sets: 3, reps: "8–12", rir: 2, tempo: "3-1-1-1", rest: 30, ...MARCY_META,
+    tips: ["Deprime escápulas antes de tirar hacia la clavícula.", "Pausa de 1 s abajo y retorno controlado de 3 s.", "Si superas 15 reps con 150 lb, cambia a versión unilateral."] },
+  { id: "d4mc4", aliasId: "d4d2s", block: "B2", pattern: "hinge", muscles: { glutes: 1, hamstrings: 0.8, core: 0.3, upperBack: 0.2 }, name: "Swings con KB 8 kg", eq: ["kb"], sets: 3, reps: "15", rir: 2, tempo: "Explosivo", rest: 60,
+    tips: ["Bisagra potente de cadera con pies plantados en el suelo, sin impacto.", "Los brazos solo acompañan el impulso hasta la altura del pecho.", "Cierra glúteos y abdomen firme arriba."] },
+  { id: "d4mc5", aliasId: "lib_mc_low_row", block: "C1", pattern: "pull_h", muscles: { upperBack: 1, lats: 0.7, biceps: 0.5, core: 0.2 }, name: "Remo sentado en polea baja", eq: ["marcy_low"], sets: 3, reps: "10–12", rir: 2, tempo: "2-0-1-2", rest: 25, ...MARCY_META,
+    tips: ["Pecho alto y columna neutra durante todo el tirón.", "Aprieta escápulas 2 s con las manos al abdomen.", "Extiende controlado sin balancear el tronco."] },
+  { id: "d4mc6", aliasId: "lib_mc_leg_ext", unilateralId: "lib_mc_leg_ext_1leg", block: "C2", pattern: "squat", muscles: { quads: 1 }, name: "Extensión de cuádriceps en máquina", eq: ["marcy_leg"], sets: 3, reps: "10–12", rir: 2, tempo: "3-1-1-0", rest: 60, ...MARCY_META,
+    tips: ["Alinea el eje de la máquina con tu rodilla y coloca el rodillo arriba del tobillo sin tocar el empeine.", "Rango controlado 90° → 15° sin azotar arriba y bajada de 3 s.", "Si notas molestia rotuliana, cambia a wall sit desde Sustituir."] },
+  { id: "d4mc7", aliasId: "lib_mc_woodchop", block: "D", pattern: "core", muscles: { core: 1, shoulders: 0.3 }, name: "Woodchopper diagonal en polea", eq: ["marcy_low"], sets: 3, reps: "10–12 / lado", rir: 2, tempo: "2-0-1-1", rest: 45, ...MARCY_META,
+    tips: ["Gira desde la cintura torácica manteniendo caderas estables y brazos semiestirados.", "Controla el regreso en 2 s resistiendo la rotación de la polea.", "Si prefieres flexión lineal, alterna con crunch abdominal con arnés."] },
 ];
 
 const D4_BASE_EXERCISES = [
@@ -151,6 +216,19 @@ const D4_EXPRESS_EXERCISES = [
     tips: ["Engancha la tabla a un peldaño bajo al inicio; baja vertebra a vertebra en 2 s.", "No tires del cuello; el movimiento sale de doblar el tronco.", "Descansa 60 s y repite la ronda."] },
 ];
 
+const LOW_MARCY_EXERCISES = [
+  { id: "lowmc1", aliasId: "lib_mc_lat_pulldown", unilateralId: "lib_mc_pulldown_1arm", block: "A1", pattern: "pull_v", muscles: { lats: 1, biceps: 0.6, upperBack: 0.5 }, name: "Jalón al pecho en polea alta", eq: ["marcy_high"], sets: 3, reps: "10–12", rir: 3, tempo: "2-1-1-1", rest: 20, ...MARCY_META,
+    tips: ["Lejos del fallo (RIR 3): carga moderada y recorrido fluido.", "Pausa de 1 s abajo sintiendo los dorsales."] },
+  { id: "lowmc2", aliasId: "lib_mc_chest_press", block: "A2", pattern: "push_h", muscles: { chest: 1, triceps: 0.6, shoulders: 0.5 }, name: "Press de pecho sentado en máquina", eq: ["marcy_press"], sets: 3, reps: "10–12", rir: 3, tempo: "2-1-1-0", rest: 45, ...MARCY_META,
+    tips: ["Movimiento continuo y amable para recuperar energía.", "No azotes las placas al volver."] },
+  { id: "lowmc3", aliasId: "lib_mc_leg_ext", unilateralId: "lib_mc_leg_ext_1leg", block: "B1", pattern: "squat", muscles: { quads: 1 }, name: "Extensión de cuádriceps en máquina", eq: ["marcy_leg"], sets: 3, reps: "10–12", rir: 3, tempo: "2-1-1-0", rest: 20, ...MARCY_META,
+    tips: ["Alinea el eje con la rodilla, rodillo arriba del tobillo sin apoyar en empeine y rango 90° → 15° sin azotar.", "Si la rodilla está sensible, cambia a wall sit en Sustituir."] },
+  { id: "lowmc4", aliasId: "lib_mc_low_row", block: "B2", pattern: "pull_h", muscles: { upperBack: 1, lats: 0.7, biceps: 0.5, core: 0.2 }, name: "Remo sentado en polea baja", eq: ["marcy_low"], sets: 3, reps: "10–12", rir: 3, tempo: "2-0-1-1", rest: 45, ...MARCY_META,
+    tips: ["Abre el pecho atrás y sostén 1 s sin forzar la lumbar.", "Ritmo ágil y constante."] },
+  { id: "lowmc5", aliasId: "lib_mc_ab_crunch", block: "C", pattern: "core", muscles: { core: 1 }, name: "Crunch abdominal con arnés en polea media", eq: ["marcy_ab"], sets: 3, reps: "12–15", rir: 3, tempo: "2-1-2-0", rest: 30, ...MARCY_META,
+    tips: ["Respiración constante exhalando al contraer el abdomen.", "Regresa en 2 s sin soltar la tensión."] },
+];
+
 const LOW_BASE_EXERCISES = [
   { id: "lowa", block: "R1", pattern: "pull_v", muscles: { lats: 0.5, upperBack: 0.5, shoulders: 0.3 }, name: "Colgado activo", eq: ["ladder"], sets: 4, reps: "30 s", rir: 4, tempo: "Isométrico", rest: 0,
     tips: ["Despierta hombros y descomprime la columna.", "Escápulas activas, no pasivo."] },
@@ -179,10 +257,18 @@ const LOW_TRX_UPPER_EXERCISES = [
 
 export const ROUTINES = [
   {
-    id: "d1", short: "Día 1", name: "Torso Fuerza / Calistenia", minutes: 42, weekday: 0,
-    focus: "Tracción vertical pesada con excéntricas lentas, emparejada con empuje antagonista.",
-    exercises: D1_BASE_EXERCISES,
+    id: "d1", short: "Día 1", name: "Torso · Torre Marcy", minutes: 42, weekday: 0,
+    focus: "Supersets antagonistas en Torre Marcy MWM-4965 combinados con mancuerna, sin tiempo muerto.",
+    exercises: D1_MARCY_EXERCISES,
     variants: [
+      {
+        id: "marcy",
+        label: "Torre Marcy",
+        name: "Torso · Torre Marcy",
+        minutes: 42,
+        focus: "Supersets antagonistas en Torre Marcy MWM-4965 combinados con mancuerna, sin tiempo muerto.",
+        exercises: D1_MARCY_EXERCISES,
+      },
       {
         id: "base",
         label: "Fuerza en espaldera",
@@ -202,10 +288,18 @@ export const ROUTINES = [
     ],
   },
   {
-    id: "d2", short: "Día 2", name: "Pierna & Core", minutes: 45, weekday: 1,
-    focus: "Sentadilla, estabilidad de rodilla y tobillo, potencia con balón y bisagra de cadera. Cierra con abdomen colgado.",
-    exercises: D2_BASE_EXERCISES,
+    id: "d2", short: "Día 2", name: "Pierna & Core · Torre Marcy (0 saltos)", minutes: 42, weekday: 1,
+    focus: "Fuerza de pierna y core con cero saltos, cuidando rodilla y tobillo entre equipo libre y Torre Marcy.",
+    exercises: D2_MARCY_EXERCISES,
     variants: [
+      {
+        id: "marcy",
+        label: "Torre Marcy",
+        name: "Pierna & Core · Torre Marcy (0 saltos)",
+        minutes: 42,
+        focus: "Fuerza de pierna y core con cero saltos, cuidando rodilla y tobillo entre equipo libre y Torre Marcy.",
+        exercises: D2_MARCY_EXERCISES,
+      },
       {
         id: "base",
         label: "Fuerza & Estabilidad",
@@ -230,10 +324,18 @@ export const ROUTINES = [
     exercises: day3Exercises(1),
   },
   {
-    id: "d4", short: "Día 4", name: "Full Body & Kettlebell Flow", minutes: 42, weekday: 5,
-    focus: "Potencia y trabajo de cadena completa sin tiempos muertos; ideal para el sábado o días con margen.",
-    exercises: D4_BASE_EXERCISES,
+    id: "d4", short: "Día 4", name: "Full Body · Torre Marcy (0 saltos)", minutes: 40, weekday: 5,
+    focus: "Cuerpo completo sin saltos en supersets ágiles entre Torre Marcy, mancuernas y kettlebell.",
+    exercises: D4_MARCY_EXERCISES,
     variants: [
+      {
+        id: "marcy",
+        label: "Torre Marcy",
+        name: "Full Body · Torre Marcy (0 saltos)",
+        minutes: 40,
+        focus: "Cuerpo completo sin saltos en supersets ágiles entre Torre Marcy, mancuernas y kettlebell.",
+        exercises: D4_MARCY_EXERCISES,
+      },
       {
         id: "base",
         label: "KB Flow & Espaldera",
@@ -261,10 +363,18 @@ export const ROUTINES = [
     ],
   },
   {
-    id: "low", short: "Rescate", name: "Modo Baja Energía (20 min)", minutes: 20, weekday: -1, low: true,
-    focus: "Para mañanas críticas: 4 rondas, todo con RIR 3–4. Mantienes la racha sin cavar más fatiga.",
-    exercises: LOW_BASE_EXERCISES,
+    id: "low", short: "Rescate", name: "Torre Marcy · 20 min", minutes: 20, weekday: -1, low: true,
+    focus: "Sesión suave en Torre Marcy a RIR 3–4 para días de poca energía: mantienes el estímulo sin acumular fatiga.",
+    exercises: LOW_MARCY_EXERCISES,
     variants: [
+      {
+        id: "marcy",
+        label: "Torre Marcy · 20 min",
+        name: "Torre Marcy · 20 min",
+        minutes: 20,
+        focus: "Sesión suave en Torre Marcy a RIR 3–4 para días de poca energía: mantienes el estímulo sin acumular fatiga.",
+        exercises: LOW_MARCY_EXERCISES,
+      },
       {
         id: "base",
         label: "Full Body · 20 min",

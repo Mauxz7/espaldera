@@ -1,4 +1,4 @@
-import { getLastExerciseLog } from "./setLog.js";
+import { getLastExerciseLog, parseLoad, parsePlateCount, LB_TO_KG } from "./setLog.js";
 
 /**
  * Parsea la especificación de repeticiones de un ejercicio (ej. "4–6", "8–10 / lado", "10", "10–20 s").
@@ -121,15 +121,23 @@ function normalizeHistory(history) {
  * - "load": subir carga y volver al mínimo del rango (cuando completó todas las series en o sobre el tope del rango).
  * - "repeat": repetir la meta si no completó todas las series o alguna quedó por debajo del mínimo.
  *
+ * Cuando existe `maxLoadKg` (p. ej. 68.04 kg / 150 lb en Torre Marcy MWM-4965):
+ * - Si aún está por debajo del tope (< maxLoadKg - 1.2), sugiere subir `stepLb` lb o +1 placa sin pasar del tope.
+ * - Si ya alcanzó el tope (≥ maxLoadKg - 1.2), aplica la escalera determinista de 3 niveles sin sugerir más peso:
+ *   1. `minRepsDone < 15` → `type: "reps"` hasta 15 reps limpias con el tope.
+ *   2. `minRepsDone >= 15` y (`!unilateralId` o `minRepsDone < 16`) → `type: "tempo"` (bajada 3 s + pausa 1 s).
+ *   3. `unilateralId && minRepsDone >= 16` → `type: "swap"` hacia `unilateralId` para recuperar margen de carga.
+ *
  * Puede invocarse como:
- *   suggestProgression(history, repsSpec, targetSets)
+ *   suggestProgression(history, repsSpec, targetSets, meta)
  * o con un objeto de opciones:
- *   suggestProgression({ history, reps, targetSets, setLog, exerciseId, beforeDate, routineId })
+ *   suggestProgression({ history, reps, targetSets, setLog, exerciseId, beforeDate, routineId, aliasIds, meta })
  */
-export function suggestProgression(historyOrOptions, repsSpec, targetSets) {
+export function suggestProgression(historyOrOptions, repsSpec, targetSets, meta = null) {
   let history = historyOrOptions;
   let reps = repsSpec;
   let sets = targetSets;
+  let machineMeta = meta;
 
   if (
     historyOrOptions &&
@@ -145,10 +153,11 @@ export function suggestProgression(historyOrOptions, repsSpec, targetSets) {
     const opts = historyOrOptions;
     reps = opts.reps ?? opts.exReps;
     sets = opts.targetSets ?? opts.sets;
+    machineMeta = opts.meta || opts;
     if (opts.history !== undefined || opts.last !== undefined) {
       history = opts.history ?? opts.last;
     } else if (opts.setLog && opts.exerciseId) {
-      history = getLastExerciseLog(opts.setLog, opts.exerciseId, opts.beforeDate, opts.routineId);
+      history = getLastExerciseLog(opts.setLog, opts.exerciseId, opts.beforeDate, opts.routineId, opts.aliasIds);
     }
   }
 
@@ -176,6 +185,14 @@ export function suggestProgression(historyOrOptions, repsSpec, targetSets) {
   const unitLabel = range.unit === "s" ? "s" : "reps";
   const stepUnit = range.unit === "s" ? "s" : "rep";
 
+  const maxLoadKg = typeof machineMeta?.maxLoadKg === "number" && Number.isFinite(machineMeta.maxLoadKg) && machineMeta.maxLoadKg > 0
+    ? machineMeta.maxLoadKg
+    : null;
+  const loadUnit = machineMeta?.loadUnit || "kg";
+  const stepLb = typeof machineMeta?.stepLb === "number" && machineMeta.stepLb > 0 ? machineMeta.stepLb : 10;
+  const plateLb = typeof machineMeta?.plateLb === "number" && machineMeta.plateLb > 0 ? machineMeta.plateLb : 10;
+  const unilateralId = typeof machineMeta?.unilateralId === "string" && machineMeta.unilateralId ? machineMeta.unilateralId : null;
+
   // 1. Si no completó todas las series o alguna serie cayó por debajo del mínimo -> repetir
   if (!completedAllSets || minRepsDone < range.min) {
     const goalReps = minRepsDone >= range.min ? Math.min(range.max, minRepsDone) : range.min;
@@ -194,8 +211,103 @@ export function suggestProgression(historyOrOptions, repsSpec, targetSets) {
     };
   }
 
-  // 2. Si todas las series llegaron al tope del rango (o lo superaron) -> subir carga
+  // 2. Si todas las series llegaron al tope del rango (o lo superaron) -> subir carga (o escalera si hay tope de máquina)
   if (minRepsDone >= range.max) {
+    if (maxLoadKg != null) {
+      const loadKg = load ? parseLoad(load, { defaultUnit: loadUnit, plateLb }) : null;
+      const maxLb = Math.round(maxLoadKg / LB_TO_KG);
+      const maxPlates = Math.max(1, Math.round(maxLb / plateLb));
+
+      if (loadKg != null && loadKg < maxLoadKg - 1.2) {
+        const goalReps = range.min;
+        const plates = parsePlateCount(load);
+        if (plates != null) {
+          const plateStep = Math.max(1, Math.round(stepLb / plateLb));
+          const nextPlates = Math.min(maxPlates, plates + plateStep);
+          const deltaPlates = Math.max(1, nextPlates - plates);
+          const nextLabel = /^p\s*\d/i.test(load)
+            ? `P${nextPlates}`
+            : `${nextPlates} ${nextPlates === 1 ? "placa" : "placas"}`;
+          return {
+            type: "load",
+            action: "load",
+            targetReps: goalReps,
+            reps: goalReps,
+            targetSets: expectedSets,
+            sets: expectedSets,
+            load,
+            nextLoad: nextLabel,
+            unit: range.unit,
+            text: `Meta hoy: sube a ${nextLabel} (+${deltaPlates} ${deltaPlates === 1 ? "placa" : "placas"}) · ${expectedSets} × ${goalReps} ${unitLabel}`,
+          };
+        }
+        const currentLb = Math.round(loadKg / LB_TO_KG);
+        const nextLb = Math.min(maxLb, currentLb + stepLb);
+        const deltaLb = Math.max(1, nextLb - currentLb);
+        const nextLabel = `${nextLb} lb`;
+        return {
+          type: "load",
+          action: "load",
+          targetReps: goalReps,
+          reps: goalReps,
+          targetSets: expectedSets,
+          sets: expectedSets,
+          load,
+          nextLoad: nextLabel,
+          unit: range.unit,
+          text: `Meta hoy: sube a ${nextLabel} (+${deltaLb} lb) · ${expectedSets} × ${goalReps} ${unitLabel}`,
+        };
+      }
+
+      if (loadKg != null && loadKg >= maxLoadKg - 1.2) {
+        // Nivel 1: ampliar reps limpias hasta 15 con el tope de 150 lb
+        if (minRepsDone < 15) {
+          const goalReps = Math.min(15, Math.max(minRepsDone + 1, range.min));
+          return {
+            type: "reps",
+            action: "reps",
+            targetReps: goalReps,
+            reps: goalReps,
+            targetSets: expectedSets,
+            sets: expectedSets,
+            load,
+            unit: range.unit,
+            atMaxLoad: true,
+            text: `Tope de ${maxLb} lb: apunta a ${goalReps} reps limpias (hasta 15) con ${load}`,
+          };
+        }
+        // Nivel 2: dominar excéntrica/pausa al llegar a 15 reps (o tope sin unilateralId)
+        if (!unilateralId || minRepsDone < 16) {
+          return {
+            type: "tempo",
+            action: "tempo",
+            targetReps: minRepsDone,
+            reps: minRepsDone,
+            targetSets: expectedSets,
+            sets: expectedSets,
+            load,
+            unit: range.unit,
+            atMaxLoad: true,
+            text: `Tope de ${maxLb} lb dominado: baja en 3 s y haz pausa de 1 s (${expectedSets} × ${minRepsDone} ${unitLabel})`,
+          };
+        }
+        // Nivel 3: pasar a versión unilateral al superar 15 reps limpias con control
+        return {
+          type: "swap",
+          action: "swap",
+          swapId: unilateralId,
+          targetReps: 10,
+          reps: 10,
+          targetSets: expectedSets,
+          sets: expectedSets,
+          load,
+          unit: range.unit,
+          atMaxLoad: true,
+          text: "Listo para versión unilateral (la torre vuelve a darte margen)",
+        };
+      }
+    }
+
     const goalReps = range.min;
     // Sin carga registrada (peso corporal): sugerir lastre o una variante más dura.
     const head = load ? `sube carga (>${load})` : "más difícil (lastre o variante)";
