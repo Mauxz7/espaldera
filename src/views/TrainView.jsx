@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Check, Zap, BatteryLow, Trophy, Watch, Play, Flag, Dumbbell } from "lucide-react";
+import { Check, Zap, BatteryLow, Trophy, Watch, Play, Flag, Dumbbell, Link2 } from "lucide-react";
 import { dkey, pruneDays } from "../lib/dates.js";
 import { usePersisted } from "../lib/storage.js";
 import { MAIN, DEFAULT_WEEK_TARGETS, countMainCodes } from "../lib/planner.js";
@@ -8,19 +8,21 @@ import { DEFAULT_RUN_LEVEL, getDisplayRunLevel, undoRunSession, hasInactivityDec
 import { MAX_RUN_LEVEL, getRunLevel } from "../data/runPlan.js";
 import { ROUTINES, BLOCK_WEEKS, effSets, routineById, variantsFor } from "../data/program.js";
 import { altFor } from "../data/subs.js";
-import { resolveVariantId, setRoutineVariant, toggleSkipExercise, computeRoutineProgress } from "../lib/routines.js";
+import { resolveVariantId, setRoutineVariant, toggleSkipExercise, computeRoutineProgress, exerciseAliasIds } from "../lib/routines.js";
 import { ProgressBar, Card, StatusDot, btnCls } from "../components/ui.jsx";
 import { SwapModal, ExerciseCard, withAlt } from "../components/ExerciseCard.jsx";
 import { WorkoutMode } from "../components/WorkoutMode.jsx";
 import { WorkoutSummary } from "../components/WorkoutSummary.jsx";
 import { FreeWorkoutView } from "../components/FreeWorkoutView.jsx";
 import { ExercisePickerSheet } from "../components/ExercisePickerSheet.jsx";
-import { touchSession, finishSession, buildWorkoutSummary, nextPendingExercise } from "../lib/workout.js";
+import { touchSession, finishSession, buildWorkoutSummary, nextPendingExercise, groupExercisesBySuperset } from "../lib/workout.js";
 import { useFitbitShortcut, buildFitbitShortcutUrl } from "../components/FitbitShortcutCard.jsx";
 import { TrainRecommendation } from "../components/TrainRecommendation.jsx";
 import { muscleGroups, recommendTraining, hasFreeWorkout } from "../lib/metrics.js";
 import {
   getFreeExIds,
+  normalizeFreeSupersets,
+  toggleFreeSuperset,
   addExercisesToFreeSession,
   removeExerciseFromFreeSession,
   moveExerciseInFreeSession,
@@ -162,8 +164,14 @@ export function TrainView({
   });
   // Última carga usada en un día anterior, por ejercicio (o por su sustituto si hay uno activo).
   const loadKey = (exId) => (daySwaps[exId] ? `${exId}:${daySwaps[exId]}` : exId);
-  const lastFor = (exId) => {
-    const hist = getLastExerciseLog(seriesLog, exId, today, rid);
+  const aliasesFor = (exObj, altObj = null) => {
+    if (altObj) return exerciseAliasIds(altObj);
+    return exerciseAliasIds(exObj);
+  };
+  const lastFor = (exObj, altObj = null) => {
+    const exId = exObj.id;
+    const lookupId = altObj?.id || exId;
+    const hist = getLastExerciseLog(seriesLog, lookupId, today, rid, aliasesFor(exObj, altObj));
     if (hist && (hist.load || hist.repsSummary)) {
       return { d: hist.date, v: hist.load, reps: hist.repsSummary, series: hist.series };
     }
@@ -223,17 +231,21 @@ export function TrainView({
     const series = daySetLog[ex.id] || [];
     const boxes = daySets[ex.id] || [];
     const alt = altFor(ex.id, daySwaps[ex.id]);
+    const view = withAlt(ex, alt);
+    const lookupId = alt?.id || ex.id;
+    const aliases = aliasesFor(ex, alt);
     return {
       ex, alt, n, series,
       skipped: !!daySkips[ex.id],
-      view: withAlt(ex, alt),
+      view,
       done: Array.from({ length: n }, (_, i) => !!series[i] || !!boxes[i]),
       currentLoad: dayLoads[ex.id] || (series.slice().reverse().find((s) => s && s.load)?.load) || "",
-      last: lastFor(ex.id),
-      lastLog: getLastExerciseLog(seriesLog, ex.id, today, rid),
+      last: lastFor(ex, alt),
+      lastLog: getLastExerciseLog(seriesLog, lookupId, today, rid, aliases),
     };
   });
   const activeItems = items.filter((it) => !it.skipped);
+  const groupedItems = groupExercisesBySuperset(items);
 
   const openMode = (startExId = null) => {
     if (!activeItems.length) return;
@@ -281,6 +293,10 @@ export function TrainView({
 
   // Acciones del modo entreno libre
   const freeExIds = useMemo(() => getFreeExIds(freeSessions, seriesLog, today), [freeSessions, seriesLog, today]);
+  const freeSupersets = useMemo(
+    () => normalizeFreeSupersets(freeSessions?.[today]?.supersets, freeExIds),
+    [freeSessions, today, freeExIds],
+  );
   const handleAddFreeExercises = (ids) => {
     if (!Array.isArray(ids) || !ids.length) return;
     setFreeSessions((prev) => addExercisesToFreeSession(prev, { date: today, exIds: ids, maxDays: 90 }));
@@ -302,6 +318,9 @@ export function TrainView({
   const handleRemoveFreeExercise = (exId) => {
     setFreeSessions((prev) => removeExerciseFromFreeSession(prev, { date: today, exId, maxDays: 90 }));
     setSeriesLog((all) => removeFreeExerciseFromSetLog({ setLog: all, date: today, exerciseId: exId, maxDays: 90 }));
+  };
+  const handleToggleFreeSuperset = (exIdA, exIdB) => {
+    setFreeSessions((prev) => toggleFreeSuperset(prev, { date: today, exIdA, exIdB, fallbackExIds: freeExIds, maxDays: 90 }));
   };
 
   const toggle = (ex, i, n) => {
@@ -330,7 +349,9 @@ export function TrainView({
       });
     } else {
       touch();
-      const lastSession = getLastExerciseLog(seriesLog, ex.id, today, rid);
+      const alt = altFor(ex.id, daySwaps[ex.id]);
+      const lookupId = alt?.id || ex.id;
+      const lastSession = getLastExerciseLog(seriesLog, lookupId, today, rid, aliasesFor(ex, alt));
       const resolved = resolveDefaultSet({
         series: exSeries,
         setIndex: i,
@@ -437,7 +458,15 @@ export function TrainView({
                   )}
                   {log[today]?.r === r.id && <Check size={12} />}
                 </div>
-                <div className="whitespace-nowrap text-sm font-medium">{r.low ? (chipRoutine.variantId === "trx_upper" ? "Torso Correas · 20 min" : "Baja energía · 20 min") : chipRoutine.name}</div>
+                <div className="whitespace-nowrap text-sm font-medium">
+                  {r.low
+                    ? (chipRoutine.variantId === "marcy"
+                        ? "Torre Marcy · 20 min"
+                        : chipRoutine.variantId === "trx_upper"
+                          ? "Torso Correas · 20 min"
+                          : "Baja energía · 20 min")
+                    : chipRoutine.name}
+                </div>
               </button>
             );
           })}
@@ -461,6 +490,7 @@ export function TrainView({
           <FreeWorkoutView
             today={today}
             exIds={freeExIds}
+            supersets={freeSupersets}
             customExercises={customExercises}
             seriesLog={seriesLog}
             fitbitShortcut={fitbitShortcut}
@@ -470,6 +500,7 @@ export function TrainView({
             onSyncSeries={handleSyncFreeSeries}
             onMoveExercise={handleMoveFreeExercise}
             onRemoveExercise={handleRemoveFreeExercise}
+            onToggleSuperset={handleToggleFreeSuperset}
             onFinish={finish}
             startTimer={startTimer}
           />
@@ -561,27 +592,74 @@ export function TrainView({
         </Card>
 
             <div className="grid gap-3 2xl:grid-cols-2">
-              {items.map(({ ex, alt, done: doneArr, series: exSeries, currentLoad, last, skipped }) => (
-                <ExerciseCard
-                  key={ex.id + week}
-                  ex={ex}
-                  alt={alt}
-                  week={week}
-                  done={doneArr}
-                  skipped={skipped}
-                  series={exSeries}
-                  onToggle={(i, count) => toggle(ex, i, count)}
-                  onSaveSet={(i, reps, load, count) => saveSet(ex, i, reps, load, count)}
-                  onSwap={() => setSwapFor(ex.id)}
-                  onRevert={() => setSwap(ex.id, null)}
-                  onSkip={() => toggleSkip(ex.id)}
-                  load={currentLoad}
-                  onLoad={(v) => setLoad(ex.id, v)}
-                  last={last}
-                  onFocus={() => openMode(ex.id)}
-                  onStartRest={startTimer}
-                />
-              ))}
+              {groupedItems.map((group) => {
+                if (group.kind === "superset") {
+                  const blocksLabel = group.items.map((it) => it.ex.block).join(" ↔ ");
+                  return (
+                    <section
+                      key={`ss-${group.key}-${group.items.map((it) => it.ex.id).join("-")}`}
+                      className="min-w-0 rounded-3xl border border-accent/20 bg-white/[0.025] p-2.5 sm:p-3 2xl:col-span-2"
+                    >
+                      <div className="mb-2.5 flex items-center justify-between gap-2 px-1">
+                        <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-accent">
+                          <Link2 size={14} className="shrink-0" />
+                          <span className="truncate">Superset {group.key} · Alterna {blocksLabel}</span>
+                        </span>
+                        <span className="shrink-0 rounded-full bg-white/[0.07] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-fg/85">
+                          Ronda {group.roundDone}/{group.roundTotal}
+                        </span>
+                      </div>
+                      <div className="grid gap-3 lg:grid-cols-2">
+                        {group.items.map(({ ex, alt, done: doneArr, series: exSeries, currentLoad, last, skipped }) => (
+                          <ExerciseCard
+                            key={ex.id + week}
+                            ex={ex}
+                            alt={alt}
+                            week={week}
+                            done={doneArr}
+                            skipped={skipped}
+                            series={exSeries}
+                            onToggle={(i, count) => toggle(ex, i, count)}
+                            onSaveSet={(i, reps, load, count) => saveSet(ex, i, reps, load, count)}
+                            onSwap={() => setSwapFor(ex.id)}
+                            onDirectSwap={(altId) => setSwap(ex.id, altId)}
+                            onRevert={() => setSwap(ex.id, null)}
+                            onSkip={() => toggleSkip(ex.id)}
+                            load={currentLoad}
+                            onLoad={(v) => setLoad(ex.id, v)}
+                            last={last}
+                            onFocus={() => openMode(ex.id)}
+                            onStartRest={startTimer}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  );
+                }
+                const { ex, alt, done: doneArr, series: exSeries, currentLoad, last, skipped } = group.item;
+                return (
+                  <ExerciseCard
+                    key={ex.id + week}
+                    ex={ex}
+                    alt={alt}
+                    week={week}
+                    done={doneArr}
+                    skipped={skipped}
+                    series={exSeries}
+                    onToggle={(i, count) => toggle(ex, i, count)}
+                    onSaveSet={(i, reps, load, count) => saveSet(ex, i, reps, load, count)}
+                    onSwap={() => setSwapFor(ex.id)}
+                    onDirectSwap={(altId) => setSwap(ex.id, altId)}
+                    onRevert={() => setSwap(ex.id, null)}
+                    onSkip={() => toggleSkip(ex.id)}
+                    load={currentLoad}
+                    onLoad={(v) => setLoad(ex.id, v)}
+                    last={last}
+                    onFocus={() => openMode(ex.id)}
+                    onStartRest={startTimer}
+                  />
+                );
+              })}
             </div>
           </>
         )}
@@ -599,6 +677,7 @@ export function TrainView({
             onSaveSet={(it, i, reps, load) => saveSet(it.ex, i, reps, load, it.n)}
             onRemoveSet={(it, i) => toggle(it.ex, i, it.n)}
             onSwap={(exId) => setSwapFor(exId)}
+            onDirectSwap={(exId, altId) => setSwap(exId, altId)}
             onSkip={(exId) => toggleSkip(exId)}
             onClose={() => setMode(null)}
             onFinish={finish}
@@ -611,7 +690,15 @@ export function TrainView({
             summary={isFree
               ? buildFreeWorkoutSummary({ exIds: freeExIds, customExercises, setLog: seriesLog, date: today, session, now: Date.now() })
               : buildWorkoutSummary({
-                  exercises: activeItems.map((it) => ({ id: it.ex.id, name: it.view.name, reps: it.view.reps, sets: it.n })),
+                  exercises: activeItems.map((it) => ({
+                    id: it.ex.id,
+                    name: it.view.name,
+                    reps: it.view.reps,
+                    sets: it.n,
+                    loadUnit: it.view.loadUnit,
+                    plateLb: it.view.plateLb,
+                    aliasIds: aliasesFor(it.ex, it.alt),
+                  })),
                   setLog: seriesLog, sets, loads, date: today, routineId: rid, session, now: Date.now(),
                 })}
             logged={!isFree && !!logged && logged.r === rid}

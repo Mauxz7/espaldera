@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import { X, Check, ChevronLeft, ChevronRight, ArrowLeftRight, History, TrendingUp, Info, ChevronDown, Minus, Plus, Timer, Flag, Trash2, SkipForward, Volume2, VolumeX, BellRing } from "lucide-react";
+import { X, Check, ChevronLeft, ChevronRight, ArrowLeftRight, History, TrendingUp, Info, ChevronDown, Minus, Plus, Timer, Flag, Trash2, SkipForward, Volume2, VolumeX, BellRing, Link2 } from "lucide-react";
 import { fmtShort } from "../lib/dates.js";
 import { effRir } from "../data/program.js";
-import { nextPendingSet, nextPendingExercise, suggestSet, formatClock } from "../lib/workout.js";
+import { EXERCISE_LIBRARY } from "../data/subs.js";
+import { nextPendingSet, nextPendingExercise, suggestSet, formatClock, supersetGroupKey, nextSupersetStep } from "../lib/workout.js";
 import {
   unlockTimerAudio,
   playTimerDoneChime,
@@ -16,9 +17,10 @@ import { btnCls } from "./ui.jsx";
 // Editor de la serie actual: reps con − / + y carga. Se reinicia (por `key`) al cambiar de serie o de ejercicio.
 function SetEditor({ item, setIndex, isDone, onSave, onRemove }) {
   const { view, n, series, currentLoad, last, lastLog } = item;
-  const sug = suggestSet({ series, setIndex, exReps: view.reps, currentLoad, lastLog, last, sets: n });
+  const sug = suggestSet({ series, setIndex, exReps: view.reps, currentLoad, lastLog, last, sets: n, meta: view });
   const [reps, setReps] = useState(sug.reps != null ? String(sug.reps) : "");
   const [load, setLoad] = useState(sug.load || "");
+  const loadPlaceholder = view.loadUnit === "lb" ? "ej. 90 lb o P9" : "ej. 40 kg";
   const step = (d) => setReps((r) => String(Math.max(0, Number(String(r).match(/\d+/)?.[0] || 0) + d)));
   const save = () => onSave(reps !== "" && !isNaN(Number(reps)) ? Number(reps) : reps, load);
 
@@ -36,7 +38,7 @@ function SetEditor({ item, setIndex, isDone, onSave, onRemove }) {
         </div>
         <label className="min-w-0 flex-1">
           <div className="mb-1 text-[13px] font-medium text-muted">Carga</div>
-          <input value={load} onChange={(e) => setLoad(e.target.value)} placeholder="ej. 40 kg" maxLength={24}
+          <input value={load} onChange={(e) => setLoad(e.target.value)} placeholder={loadPlaceholder} maxLength={24}
             className="h-12 w-full rounded-2xl border border-line bg-white/[0.06] px-3 font-mono text-lg font-bold text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none" />
         </label>
       </div>
@@ -56,7 +58,7 @@ function SetEditor({ item, setIndex, isDone, onSave, onRemove }) {
  * Modo entreno a pantalla completa: un ejercicio a la vez.
  * items: [{ ex, view, alt, n, done, series, currentLoad, last, lastLog }] (calculados en TrainView).
  */
-export function WorkoutMode({ routine, week, items, startIndex = 0, session, timer, startTimer, onClearTimer, onSaveSet, onRemoveSet, onSwap, onSkip, onClose, onFinish }) {
+export function WorkoutMode({ routine, week, items, startIndex = 0, session, timer, startTimer, onClearTimer, onSaveSet, onRemoveSet, onSwap, onDirectSwap, onSkip, onClose, onFinish }) {
   const [idx, setIdx] = useState(() => Math.min(Math.max(0, startIndex), Math.max(0, items.length - 1)));
   const [picked, setPicked] = useState(null); // serie elegida a mano; null = la primera pendiente
   const [localRest, setLocalRest] = useState(null); // respaldo si no se pasa timer global
@@ -148,7 +150,28 @@ export function WorkoutMode({ routine, week, items, startIndex = 0, session, tim
   const goTo = (i) => { setIdx(i); setPicked(null); setTips(false); setRestDoneBanner(false); };
   const elapsedMs = session && session.startAt ? Math.max(0, (session.endAt || now) - session.startAt) : null;
   const restSec = ex.emom ? 60 : ex.rest || 0;
-  const target = suggestSet({ series, setIndex: exerciseDone ? n - 1 : setIndex, exReps: view.reps, currentLoad: item.currentLoad, lastLog: item.lastLog, last, sets: n });
+  const target = suggestSet({ series, setIndex: exerciseDone ? n - 1 : setIndex, exReps: view.reps, currentLoad: item.currentLoad, lastLog: item.lastLog, last, sets: n, meta: view });
+
+  const ssKey = supersetGroupKey(ex.block);
+  let supersetMembers = null;
+  if (ssKey) {
+    let start = idx;
+    while (start > 0 && supersetGroupKey(items[start - 1]?.ex?.block) === ssKey) start -= 1;
+    let end = idx;
+    while (end < items.length - 1 && supersetGroupKey(items[end + 1]?.ex?.block) === ssKey) end += 1;
+    if (end - start + 1 >= 2) {
+      supersetMembers = [];
+      for (let i = start; i <= end; i++) {
+        supersetMembers.push({ index: i, block: items[i].ex.block, name: items[i].view.name });
+      }
+    }
+  }
+  const canDirectSwap = Boolean(
+    target.progression?.type === "swap"
+    && target.progression.swapId
+    && onDirectSwap
+    && EXERCISE_LIBRARY.some((a) => a.id === target.progression.swapId),
+  );
 
   const toggleSound = () => {
     unlockTimerAudio();
@@ -198,6 +221,19 @@ export function WorkoutMode({ routine, week, items, startIndex = 0, session, tim
     if (!wasDone && restSec && !usesGlobalTimer) {
       setLocalRest({ endAt: Date.now() + restSec * 1000, total: restSec * 1000 });
     }
+    if (!wasDone && supersetMembers && setIndex >= 0) {
+      const projected = items.map((it, i) => {
+        if (i !== idx) return it;
+        const nextDone = it.done.map((d, sIdx) => (sIdx === setIndex ? true : d));
+        return { ...it, done: nextDone };
+      });
+      const step = nextSupersetStep(projected, idx, setIndex);
+      if (step && step.index !== idx) {
+        setIdx(step.index);
+        setPicked(null);
+        setTips(false);
+      }
+    }
   };
 
   return (
@@ -245,7 +281,28 @@ export function WorkoutMode({ routine, week, items, startIndex = 0, session, tim
 
         {/* Ejercicio actual */}
         <div className="min-h-0 flex-1 overflow-y-auto pb-4 pt-3">
-          <div className="text-[13px] font-medium text-accent">Ejercicio {idx + 1} de {items.length} · {ex.block}</div>
+          {supersetMembers && (
+            <div className="mb-2 flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-1 text-[11px] font-semibold text-accent">
+                <Link2 size={12} />
+                Superset {ssKey} · {supersetMembers.map((m) => m.block).join(" ↔ ")}
+              </span>
+              {supersetMembers.filter((m) => m.index !== idx).map((partner) => (
+                <button
+                  key={partner.index}
+                  type="button"
+                  onClick={() => goTo(partner.index)}
+                  className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2.5 py-1 text-[11px] font-medium text-fg transition hover:bg-accent/15 hover:text-accent"
+                >
+                  Ir a {partner.block}: <span className="max-w-[11rem] truncate">{partner.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-accent">
+            <span>Ejercicio {idx + 1} de {items.length} · {ex.block}</span>
+            {view.loadUnit === "lb" && <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] text-muted">Torre 150 lb</span>}
+          </div>
           <h2 className="mt-0.5 text-[28px] font-bold leading-tight tracking-tight sm:text-[32px]">{view.name}</h2>
           {alt && <div className="mt-1 text-xs text-cool">Sustituye a: {ex.name}</div>}
 
@@ -274,8 +331,19 @@ export function WorkoutMode({ routine, week, items, startIndex = 0, session, tim
             )}
           </div>
           {target.progression && (
-            <div className={`mt-2 flex items-start gap-1.5 text-sm ${target.progression.type === "load" ? "text-good" : target.progression.type === "reps" ? "text-accent" : "text-warn"}`}>
-              <TrendingUp size={15} className="mt-0.5 shrink-0" /><span>{target.progression.text}</span>
+            <div className={`mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm ${target.progression.type === "load" ? "text-good" : target.progression.type === "reps" ? "text-accent" : target.progression.type === "tempo" || target.progression.type === "swap" ? "text-cool" : "text-warn"}`}>
+              <span className="inline-flex min-w-0 flex-1 items-start gap-1.5">
+                <TrendingUp size={15} className="mt-0.5 shrink-0" /><span>{target.progression.text}</span>
+              </span>
+              {canDirectSwap && (
+                <button
+                  type="button"
+                  onClick={() => onDirectSwap(ex.id, target.progression.swapId)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-cool/15 px-3 py-1.5 text-xs font-semibold text-cool transition hover:bg-cool/25"
+                >
+                  <ArrowLeftRight size={12} />Cambiar a unilateral
+                </button>
+              )}
             </div>
           )}
           {last && (last.v || last.reps) && (
@@ -363,7 +431,7 @@ export function WorkoutMode({ routine, week, items, startIndex = 0, session, tim
             )}
             <button type="button" onClick={() => setTips((t) => !t)} aria-expanded={tips} className={btnCls("ghost", "px-3 text-sm")}><Info size={16} />Tips<ChevronDown size={16} className={`transition-transform ${tips ? "rotate-180" : ""}`} /></button>
           </div>
-          {tips && <ul className="mt-2 space-y-1.5 text-sm text-muted">{view.tips.map((t, i) => <li key={i} className="flex gap-2"><span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-accent" />{t}</li>)}</ul>}
+          {tips && <ul className="mt-2 space-y-1.5 text-sm text-muted">{(view.tips || []).map((t, i) => <li key={i} className="flex gap-2"><span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-accent" />{t}</li>)}</ul>}
         </div>
 
         {/* Acciones al alcance del pulgar */}

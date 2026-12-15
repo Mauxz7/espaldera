@@ -3,6 +3,7 @@
 import { dkey, fromKey, addDays, dayDiff } from "./dates.js";
 import { computeBaseline, median, clamp } from "./baselines.js";
 import { ROUTINES, effRir, day3Exercises } from "../data/program.js";
+import { EXERCISE_LIBRARY } from "../data/subs.js";
 import { parseLoad, isTimedSpec } from "./workout.js";
 import { resolveWorkoutKind, isExtraActivity } from "./workouts.js";
 
@@ -69,7 +70,7 @@ const round1 = (v) => Math.round(v * 10) / 10;
 const round2 = (v) => Math.round(v * 100) / 100;
 const round3 = (v) => Math.round(v * 1000) / 1000;
 
-// Índice estático de ejercicios (todas las rutinas y variantes) para leer RIR objetivo y formato de reps.
+// Índice estático de ejercicios (todas las rutinas, variantes y biblioteca) para leer RIR objetivo, formato de reps y unidades.
 const EXERCISE_BY_ID = (() => {
   const map = {};
   for (const r of ROUTINES) {
@@ -79,6 +80,7 @@ const EXERCISE_BY_ID = (() => {
     }
   }
   for (const ex of day3Exercises(1)) map[ex.id] = ex;
+  for (const ex of EXERCISE_LIBRARY) if (!map[ex.id]) map[ex.id] = ex;
   return map;
 })();
 
@@ -610,7 +612,7 @@ function computeMuscularLoadForDay({ setLogDay, setsDay, loadsDay, blockWeek = 1
         let factorVol = 1.0;
         if (!timed && s && typeof s === "object") {
           const reps = s.reps !== "" && s.reps != null && Number.isFinite(Number(s.reps)) ? Number(s.reps) : null;
-          const kg = parseLoad(s.load || fallbackLoad);
+          const kg = parseLoad(s.load || fallbackLoad, { defaultUnit: ex.loadUnit || "kg", plateLb: ex.plateLb || 10 });
           if (reps && reps > 0 && kg && kg > 0) {
             const setVol = reps * kg;
             if (!setVolumesByEx[exId]) setVolumesByEx[exId] = [];

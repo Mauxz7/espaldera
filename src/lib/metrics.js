@@ -240,6 +240,8 @@ function getExerciseIndex() {
       muscles: validMuscles(ex.muscles) || fallback?.muscles || null,
       rir: isNum(ex.rir) ? ex.rir : fallback?.rir ?? null,
       tempo: typeof ex.tempo === "string" ? ex.tempo : fallback?.tempo ?? null,
+      loadUnit: ex.loadUnit || fallback?.loadUnit || "kg",
+      plateLb: isNum(ex.plateLb) ? ex.plateLb : fallback?.plateLb ?? 10,
     };
   };
   for (const r of ROUTINES) {

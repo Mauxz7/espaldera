@@ -107,3 +107,75 @@ export function getAlternativesForExercise(ex) {
 
   return { suggested, samePattern, otherPatterns };
 }
+
+let cachedAliasGraph = null;
+
+function buildAliasGraph(routinesList) {
+  const graph = new Map();
+  const link = (a, b) => {
+    if (!a || !b || a === b) return;
+    if (!graph.has(a)) graph.set(a, new Set());
+    if (!graph.has(b)) graph.set(b, new Set());
+    graph.get(a).add(b);
+    graph.get(b).add(a);
+  };
+  const scan = (ex) => {
+    if (ex && ex.id && ex.aliasId) link(ex.id, ex.aliasId);
+  };
+  for (const r of Array.isArray(routinesList) ? routinesList : []) {
+    for (const ex of r?.exercises || []) scan(ex);
+    for (const v of r?.variants || []) {
+      for (const ex of v?.exercises || []) scan(ex);
+    }
+  }
+  for (const ex of EXERCISE_LIBRARY) scan(ex);
+  for (const list of Object.values(SUBS || {})) {
+    for (const sub of Array.isArray(list) ? list : []) scan(sub);
+  }
+  return graph;
+}
+
+/**
+ * Devuelve los IDs equivalentes bilaterales para compartir historial entre rutinas y biblioteca
+ * (excluyendo el propio ID y excluyendo `unilateralId`, que usa cargas distintas).
+ */
+export function exerciseAliasIds(ex, routinesList = ROUTINES) {
+  if (!ex) return [];
+  const id = typeof ex === "string" ? ex : ex.id;
+  const directAlias = typeof ex === "object" ? ex.aliasId : null;
+  if (!id && !directAlias) return [];
+
+  let graph;
+  if (routinesList === ROUTINES) {
+    if (!cachedAliasGraph) cachedAliasGraph = buildAliasGraph(ROUTINES);
+    graph = cachedAliasGraph;
+  } else {
+    graph = buildAliasGraph(routinesList);
+  }
+
+  const visited = new Set();
+  const queue = [];
+  if (id) {
+    visited.add(id);
+    queue.push(id);
+  }
+  if (directAlias && !visited.has(directAlias)) {
+    visited.add(directAlias);
+    queue.push(directAlias);
+  }
+
+  while (queue.length) {
+    const cur = queue.shift();
+    const neighbors = graph.get(cur);
+    if (!neighbors) continue;
+    for (const nb of neighbors) {
+      if (!visited.has(nb)) {
+        visited.add(nb);
+        queue.push(nb);
+      }
+    }
+  }
+
+  if (id) visited.delete(id);
+  return [...visited];
+}

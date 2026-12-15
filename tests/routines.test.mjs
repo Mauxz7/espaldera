@@ -13,8 +13,11 @@ import {
   getAlternativesForExercise,
 } from "../src/lib/routines.js";
 
-test("EQ incluye correas, rueda abdominal, tabla inclinada y paralelas además del equipo previo", () => {
-  for (const key of ["ladder", "dips", "trx", "wheel", "board", "bar", "db", "kb", "mb", "bw", "run", "bike"]) {
+test("EQ incluye los 5 tokens de Torre Marcy además de los 12 equipos previos", () => {
+  for (const key of [
+    "ladder", "dips", "trx", "wheel", "board", "bar", "db", "kb", "mb", "bw", "run", "bike",
+    "marcy_press", "marcy_high", "marcy_ab", "marcy_low", "marcy_leg",
+  ]) {
     assert.ok(EQ[key], `falta equipo ${key}`);
   }
 });
@@ -75,28 +78,31 @@ test("todos los ejercicios en ROUTINES, variantes, SUBS y EXERCISE_LIBRARY son v
 });
 
 test("Día 4 base reemplaza Turkish get-up y Suitcase march manteniendo thruster, complejo KB, negativas y L-sit", () => {
-  const d4 = routineById("d4");
+  const d4 = routineById("d4", undefined, "base");
   const ids = d4.exercises.map((e) => e.id);
   assert.deepEqual(ids, ["d4a", "d4b", "d4c1", "d4c2p", "d4d1", "d4d2s"]);
   assert.equal(d4.exercises.find((e) => e.id === "d4c2p").name, "Press de pecho en correas");
   assert.equal(d4.exercises.find((e) => e.id === "d4d2s").name, "Swings con KB");
 });
 
-test("las variantes nuevas existen y routineById mantiene compatibilidad hacia atrás", () => {
-  assert.deepEqual(variantsFor("d1").map((v) => v.id), ["base", "trx"]);
-  assert.deepEqual(variantsFor("d2").map((v) => v.id), ["base", "uni"]);
+test("las variantes Torre Marcy son activas por defecto y las previas siguen seleccionables", () => {
+  assert.deepEqual(variantsFor("d1").map((v) => v.id), ["marcy", "base", "trx"]);
+  assert.deepEqual(variantsFor("d2").map((v) => v.id), ["marcy", "base", "uni"]);
   assert.deepEqual(variantsFor("d3"), []);
-  assert.deepEqual(variantsFor("d4").map((v) => v.id), ["base", "bar_trx", "express"]);
-  assert.deepEqual(variantsFor("low").map((v) => v.id), ["base", "trx_upper"]);
+  assert.deepEqual(variantsFor("d4").map((v) => v.id), ["marcy", "base", "bar_trx", "express"]);
+  assert.deepEqual(variantsFor("low").map((v) => v.id), ["marcy", "base", "trx_upper"]);
 
-  assert.equal(routineById("d1").name, "Torso Fuerza / Calistenia");
+  assert.equal(routineById("d1").variantId, "marcy");
+  assert.equal(routineById("d1").name, "Torso · Torre Marcy");
+  assert.equal(routineById("d1", 1, "base").name, "Torso Fuerza / Calistenia");
   assert.equal(routineById("d1", 1, "trx").name, "Torso en Correas & Hipertrofia");
   assert.equal(routineById("d2", undefined, "uni").name, "Pierna Unilateral & Estabilidad");
   assert.equal(routineById("d4", undefined, "bar_trx").name, "Full Body · Barra & Correas");
   assert.equal(routineById("d4", undefined, "express").minutes, 30);
+  assert.equal(routineById("low").name, "Torre Marcy · 20 min");
   assert.equal(routineById("low", undefined, "trx_upper").name, "Torso Express en Correas (20 min)");
-  // Variante desconocida cae a la primera variante (base)
-  assert.equal(routineById("d1", 1, "inexistente").variantId, "base");
+  // Variante desconocida cae a la primera variante (marcy)
+  assert.equal(routineById("d1", 1, "inexistente").variantId, "marcy");
 });
 
 test("altFor resuelve tanto sustitutos directos como ejercicios de EXERCISE_LIBRARY", () => {
@@ -107,9 +113,10 @@ test("altFor resuelve tanto sustitutos directos como ejercicios de EXERCISE_LIBR
 });
 
 test("resolveVariantId, setRoutineVariant y getActiveRoutine gestionan la variante elegida", () => {
-  assert.equal(resolveVariantId("d1", {}), "base");
+  assert.equal(resolveVariantId("d1", {}), "marcy");
+  assert.equal(resolveVariantId("d1", { d1: "base" }), "base");
   assert.equal(resolveVariantId("d1", { d1: "trx" }), "trx");
-  assert.equal(resolveVariantId("d1", { d1: "vieja" }), "base");
+  assert.equal(resolveVariantId("d1", { d1: "vieja" }), "marcy");
   assert.equal(resolveVariantId("d3", { d3: "algo" }), null);
 
   const next = setRoutineVariant({ d1: "base" }, "d4", "express");
@@ -158,7 +165,7 @@ test("computeRoutineProgress excluye saltados y no marca 100 % si todos fueron s
 });
 
 test("getAlternativesForExercise separa sugeridas, mismo patrón y otros patrones sin duplicados", () => {
-  const d1 = routineById("d1");
+  const d1 = routineById("d1", undefined, "base");
   const ex = d1.exercises.find((e) => e.id === "d1b1"); // Remo inclinado con barra (pull_h)
   const { suggested, samePattern, otherPatterns } = getAlternativesForExercise(ex);
 

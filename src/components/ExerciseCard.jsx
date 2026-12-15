@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useId, useMemo } from "react";
 import { X, Check, ChevronDown, Info, ArrowLeftRight, Undo2, History, Pencil, TrendingUp, Maximize2, SkipForward, RotateCcw, Timer } from "lucide-react";
 import { fmtShort } from "../lib/dates.js";
 import { EQ, effSets, effRir } from "../data/program.js";
-import { SUB_KIND, PATTERNS } from "../data/subs.js";
+import { SUB_KIND, PATTERNS, EXERCISE_LIBRARY } from "../data/subs.js";
 import { getAlternativesForExercise } from "../lib/routines.js";
 import { parseTargetReps } from "../lib/setLog.js";
 import { suggestProgression } from "../lib/progression.js";
@@ -179,7 +179,25 @@ export function SwapModal({ ex, week, current, skipped = false, onPick, onSkip, 
 
 // El ejercicio con los datos del sustituto (si hay uno activo): lo comparten la tarjeta y el modo entreno.
 export function withAlt(original, alt) {
-  return alt ? { ...original, name: alt.name, eq: alt.eq, reps: alt.reps, tempo: alt.tempo, rir: alt.rir, tips: [alt.why, ...original.tips.slice(0, 1)] } : original;
+  if (!alt) return original;
+  return {
+    ...original,
+    id: alt.id || original.id,
+    name: alt.name,
+    eq: alt.eq,
+    reps: alt.reps,
+    tempo: alt.tempo,
+    rir: alt.rir,
+    tips: Array.isArray(alt.tips) && alt.tips.length
+      ? alt.tips
+      : [alt.why, ...(original.tips || []).slice(0, 1)].filter(Boolean),
+    loadUnit: alt.loadUnit || undefined,
+    maxLoadKg: alt.maxLoadKg ?? undefined,
+    stepLb: alt.stepLb ?? undefined,
+    plateLb: alt.plateLb ?? undefined,
+    unilateralId: alt.unilateralId ?? undefined,
+    aliasId: alt.aliasId ?? undefined,
+  };
 }
 
 export function ExerciseCard({
@@ -190,6 +208,7 @@ export function ExerciseCard({
   skipped = false,
   onToggle,
   onSwap,
+  onDirectSwap,
   onRevert,
   onSkip,
   load,
@@ -212,7 +231,14 @@ export function ExerciseCard({
   const n = effSets(original, week);
   const count = done.filter(Boolean).length;
   const complete = count >= n;
-  const progression = suggestProgression(last, ex.reps, n);
+  const progression = suggestProgression(last, ex.reps, n, ex);
+  const loadPlaceholder = ex.loadUnit === "lb" ? "ej. 90 lb o P9" : "ej. 40 kg";
+  const canDirectSwap = Boolean(
+    progression?.type === "swap"
+    && progression.swapId
+    && onDirectSwap
+    && EXERCISE_LIBRARY.some((a) => a.id === progression.swapId),
+  );
 
   if (skipped) {
     return (
@@ -309,7 +335,10 @@ export function ExerciseCard({
               <button onClick={onRevert} className="inline-flex items-center gap-1 text-muted underline-offset-2 hover:text-fg hover:underline"><Undo2 size={12} />Volver al original</button>
             </div>
           )}
-          <div className="mt-1.5 flex flex-wrap gap-1.5">{ex.eq.map((e) => <Chip key={e}>{EQ[e]}</Chip>)}</div>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {ex.eq.map((e) => <Chip key={e}>{EQ[e]}</Chip>)}
+            {ex.loadUnit === "lb" && <Chip tone="accent">Torre 150 lb</Chip>}
+          </div>
         </div>
         {onFocus && (
           <button type="button" onClick={onFocus} className="-mr-1 -mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted hover:bg-white/[0.08] hover:text-accent" aria-label={`Abrir ${ex.name} en modo entreno`} title="Modo entreno desde aquí">
@@ -334,8 +363,8 @@ export function ExerciseCard({
         )}
         <label className="ml-auto flex items-center gap-1.5 text-xs text-muted">
           Carga
-          <input value={load || ""} onChange={(e) => onLoad(e.target.value)} placeholder="ej. 40 kg" maxLength={24}
-            className="w-24 rounded-xl border border-line bg-white/[0.06] px-2.5 py-1.5 font-mono text-xs font-bold text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none" />
+          <input value={load || ""} onChange={(e) => onLoad(e.target.value)} placeholder={loadPlaceholder} maxLength={24}
+            className="w-28 rounded-xl border border-line bg-white/[0.06] px-2.5 py-1.5 font-mono text-xs font-bold text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none" />
         </label>
       </div>
       {last && (last.v || last.reps) && (
@@ -343,18 +372,18 @@ export function ExerciseCard({
           <button
             type="button"
             onClick={() => last.v && onLoad(last.v)}
-            className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted hover:text-accent"
+            className="mt-2 inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-left text-xs text-muted hover:text-accent"
           >
-            <History size={13} />
-            Última vez ({fmtShort(last.d)}):{" "}
+            <History size={13} className="shrink-0" />
+            <span>Última vez ({fmtShort(last.d)}):</span>
             {last.v && <span className="font-mono font-bold text-fg">{last.v}</span>}
             {last.reps && <span className="text-muted">({last.reps})</span>}
-            {last.v && " · usar"}
+            {last.v && <span>· usar</span>}
           </button>
         ) : (
-          <div className="mt-2 flex items-center gap-1.5 text-xs text-muted">
-            <History size={13} />
-            Última vez ({fmtShort(last.d)}):{" "}
+          <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
+            <History size={13} className="shrink-0" />
+            <span>Última vez ({fmtShort(last.d)}):</span>
             {last.v && <span className="font-mono font-bold text-fg">{last.v}</span>}
             {last.reps && <span className="text-muted">({last.reps})</span>}
           </div>
@@ -362,16 +391,29 @@ export function ExerciseCard({
       )}
       {progression && (
         <div
-          className={`mt-1.5 flex items-center gap-1.5 text-xs ${
+          className={`mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs ${
             progression.type === "load"
               ? "text-good"
               : progression.type === "reps"
                 ? "text-accent"
-                : "text-warn"
+                : progression.type === "tempo" || progression.type === "swap"
+                  ? "text-cool"
+                  : "text-warn"
           }`}
         >
-          <TrendingUp size={13} className="shrink-0" />
-          <span className="truncate">{progression.text}</span>
+          <span className="inline-flex min-w-0 flex-1 items-start gap-1.5">
+            <TrendingUp size={13} className="mt-0.5 shrink-0" />
+            <span className="min-w-0 break-words">{progression.text}</span>
+          </span>
+          {canDirectSwap && (
+            <button
+              type="button"
+              onClick={() => onDirectSwap(progression.swapId)}
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-cool/15 px-2.5 py-1 text-[11px] font-semibold text-cool transition hover:bg-cool/25"
+            >
+              <ArrowLeftRight size={11} />Cambiar a unilateral
+            </button>
+          )}
         </div>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -519,9 +561,9 @@ export function ExerciseCard({
                   if (e.key === "Enter") handleSaveEdit();
                   else if (e.key === "Escape") setEditingIndex(null);
                 }}
-                placeholder="ej. 40 kg"
+                placeholder={loadPlaceholder}
                 maxLength={24}
-                className="w-24 rounded-lg border border-line bg-bg/50 px-2 py-1 font-mono text-xs font-bold text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                className="w-28 rounded-lg border border-line bg-bg/50 px-2 py-1 font-mono text-xs font-bold text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
               />
             </div>
             <button
@@ -539,7 +581,7 @@ export function ExerciseCard({
         <span className="inline-flex items-center gap-1"><Info size={13} />Tips técnicos</span>
         <ChevronDown size={16} className={`transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
-      {open && <ul className="mt-2 space-y-1.5 border-t border-line pt-2 text-sm text-muted">{ex.tips.map((t, i) => <li key={i} className="flex gap-2"><span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-accent" />{t}</li>)}</ul>}
+      {open && <ul className="mt-2 space-y-1.5 border-t border-line pt-2 text-sm text-muted">{(ex.tips || []).map((t, i) => <li key={i} className="flex gap-2"><span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-accent" />{t}</li>)}</ul>}
     </Card>
   );
 }

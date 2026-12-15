@@ -15,23 +15,164 @@ export const PATTERNS = {
   run: "Cardio y tobillos",
 };
 
+const MARCY_LIB_META = {
+  loadUnit: "lb",
+  maxLoadKg: 68.04,
+  stepLb: 10,
+  plateLb: 10,
+};
+
+export const EXERCISE_LIBRARY = [
+  // Tracción vertical (pull_v)
+  { id: "lib_pullup_prona", pattern: "pull_v", muscles: { lats: 1, biceps: 0.6, upperBack: 0.5 }, kind: "eq", name: "Dominadas pronas", eq: ["ladder"], reps: "4–6", tempo: "3-1-1-0", rir: 2, why: "Tracción vertical clásica para dorsal ancho." },
+  { id: "lib_chinup", pattern: "pull_v", muscles: { lats: 1, biceps: 0.8, upperBack: 0.5 }, kind: "eq", name: "Dominadas supinas", eq: ["ladder"], reps: "5–7", tempo: "3-1-1-0", rir: 2, why: "Mismo dorsal con mayor aporte de bíceps." },
+  { id: "lib_pullup_neg", pattern: "pull_v", muscles: { lats: 1, biceps: 0.6, upperBack: 0.5 }, kind: "eq", name: "Dominadas negativas lentas", eq: ["ladder"], reps: "4–5", tempo: "5-0-X-0", rir: 2, why: "Sobrecarga excéntrica de 5 s sin añadir peso." },
+  { id: "lib_pullup_assist", pattern: "pull_v", muscles: { lats: 1, biceps: 0.6, upperBack: 0.5 }, kind: "eq", name: "Dominadas asistidas con pies en peldaño", eq: ["ladder"], reps: "6–8", tempo: "3-0-1-0", rir: 2, why: "Rango completo descargando peso con los pies." },
+
+  // Remo y espalda alta (pull_h)
+  { id: "lib_trx_row", pattern: "pull_h", muscles: { upperBack: 1, lats: 0.6, biceps: 0.5, core: 0.3 }, kind: "imp", name: "Remo invertido en correas", eq: ["trx"], reps: "10–14", tempo: "2-0-1-2", rir: 2, why: "Espalda media y dorsal regulando el ángulo con los pies." },
+  { id: "lib_trx_yfly", pattern: "pull_h", muscles: { upperBack: 1, shoulders: 0.7 }, kind: "imp", name: "Aperturas en Y en correas", eq: ["trx"], reps: "10–12", tempo: "2-1-1-1", rir: 2, why: "Trapecio inferior, deltoide posterior y salud de hombro." },
+  { id: "lib_trx_facepull", pattern: "pull_h", muscles: { upperBack: 1, shoulders: 0.7, biceps: 0.2 }, kind: "imp", name: "Face pull en correas", eq: ["trx"], reps: "10–15", tempo: "2-1-1-1", rir: 2, why: "Rotación externa de hombro y postura de espalda alta." },
+  { id: "lib_bar_row", pattern: "pull_h", muscles: { upperBack: 1, lats: 0.7, biceps: 0.5, core: 0.3 }, kind: "eq", name: "Remo inclinado con barra", eq: ["bar"], reps: "8–10", tempo: "2-0-1-2", rir: 2, why: "Remo pesado con pausa de 2 s arriba." },
+  { id: "lib_pendlay_row", pattern: "pull_h", muscles: { upperBack: 1, lats: 0.7, biceps: 0.5, hamstrings: 0.3, core: 0.3 }, kind: "eq", name: "Remo Pendlay con barra", eq: ["bar"], reps: "6–8", tempo: "1-0-X-1", rir: 2, why: "Desde el piso en cada rep: potencia de espalda media." },
+  { id: "lib_db_row_1", pattern: "pull_h", muscles: { lats: 1, upperBack: 0.8, biceps: 0.5, core: 0.3 }, kind: "imp", name: "Remo unilateral con mancuerna", eq: ["db"], reps: "10–12 / lado", tempo: "3-1-1-1", rir: 1, why: "Trabajo unilateral que evita compensaciones." },
+
+  // Empuje horizontal (push_h)
+  { id: "lib_dips", pattern: "push_h", muscles: { chest: 1, triceps: 0.7, shoulders: 0.5 }, kind: "eq", name: "Fondos en paralelas", eq: ["dips"], reps: "6–8", tempo: "3-1-1-0", rir: 2, why: "Empuje profundo para pecho bajo y tríceps." },
+  { id: "lib_trx_press", pattern: "push_h", muscles: { chest: 1, triceps: 0.5, shoulders: 0.5, core: 0.3 }, kind: "imp", name: "Press de pecho en correas", eq: ["trx"], reps: "10–12", tempo: "3-1-1-0", rir: 2, why: "Pecho y core en plancha sin cambiar de estación." },
+  { id: "lib_trx_fly", pattern: "push_h", muscles: { chest: 1, shoulders: 0.4, core: 0.3 }, kind: "imp", name: "Aperturas de pecho en correas", eq: ["trx"], reps: "10–12", tempo: "3-1-1-0", rir: 2, why: "Aislamiento de pectoral con control escapular." },
+  { id: "lib_board_incline", pattern: "push_h", muscles: { chest: 1, shoulders: 0.6, triceps: 0.5 }, kind: "imp", name: "Press inclinado en tabla con mancuernas", eq: ["board", "db"], reps: "10–12", tempo: "3-1-1-0", rir: 2, why: "Pecho superior apoyando la tabla en un peldaño bajo." },
+  { id: "lib_bar_floor", pattern: "push_h", muscles: { chest: 1, triceps: 0.7, shoulders: 0.4 }, kind: "imp", name: "Press de suelo con barra", eq: ["bar"], reps: "8–10", tempo: "3-1-1-0", rir: 2, why: "Empuje con barra de 40 kg protegiendo el hombro." },
+  { id: "lib_pu_deficit", pattern: "push_h", muscles: { chest: 1, triceps: 0.5, shoulders: 0.5, core: 0.3 }, kind: "eq", name: "Flexiones con déficit (manos sobre discos)", eq: ["bw", "bar"], reps: "10–15", tempo: "3-1-1-0", rir: 1, why: "Recorrido extra en pecho y hombros." },
+
+  // Empuje vertical (push_v)
+  { id: "lib_db_ohp_1", pattern: "push_v", muscles: { shoulders: 1, triceps: 0.5, core: 0.4 }, kind: "eq", name: "Press de hombro unilateral con mancuerna", eq: ["db"], reps: "8–10 / lado", tempo: "3-0-1-0", rir: 2, why: "Empuje vertical con antirotación de core." },
+  { id: "lib_kb_ohp_1", pattern: "push_v", muscles: { shoulders: 1, triceps: 0.5, core: 0.4 }, kind: "imp", name: "Press de hombro unilateral con KB", eq: ["kb"], reps: "10–12 / lado", tempo: "3-0-1-0", rir: 2, why: "La KB exige más control y estabilidad de muñeca y hombro." },
+  { id: "lib_bar_ohp", pattern: "push_v", muscles: { shoulders: 1, triceps: 0.6, core: 0.4, upperBack: 0.2 }, kind: "imp", name: "Press militar con barra", eq: ["bar"], reps: "6–8", tempo: "3-0-1-0", rir: 2, why: "Empuje vertical bilateral con carga ajustable." },
+  { id: "lib_pike_pu", pattern: "push_v", muscles: { shoulders: 1, triceps: 0.6, chest: 0.3, core: 0.3 }, kind: "eq", name: "Flexiones pike (pies en peldaño)", eq: ["ladder", "bw"], reps: "6–10", tempo: "3-1-1-0", rir: 2, why: "Hombro y tríceps usando tu propio peso." },
+
+  // Brazos (arms)
+  { id: "lib_trx_triceps", pattern: "arms", muscles: { triceps: 1, core: 0.3 }, kind: "eq", name: "Extensión de tríceps en correas", eq: ["trx"], reps: "10–12", tempo: "3-0-1-0", rir: 1, why: "Tríceps con fuerte activación de core." },
+  { id: "lib_trx_curl", pattern: "arms", muscles: { biceps: 1, upperBack: 0.2 }, kind: "eq", name: "Curl de bíceps en correas", eq: ["trx"], reps: "10–14", tempo: "2-0-1-1", rir: 1, why: "Bíceps sin soltar la espalda neutra." },
+  { id: "lib_db_hammer", pattern: "arms", muscles: { biceps: 1 }, kind: "imp", name: "Curl martillo con mancuernas", eq: ["db"], reps: "10–12", tempo: "3-0-1-1", rir: 1, why: "Agarre neutro para bíceps y antebrazos." },
+  { id: "lib_db_skull", pattern: "arms", muscles: { triceps: 1 }, kind: "imp", name: "Press francés con mancuernas en tabla", eq: ["db", "board"], reps: "10–12", tempo: "3-1-1-0", rir: 1, why: "Aislamiento de tríceps aprovechando la tabla." },
+
+  // Sentadilla y rodilla (squat)
+  { id: "lib_bar_front_sq", pattern: "squat", muscles: { quads: 1, glutes: 0.6, core: 0.5, upperBack: 0.3 }, kind: "eq", name: "Sentadilla frontal con barra", eq: ["bar"], reps: "5–8", tempo: "3-1-1-0", rir: 2, why: "Más cuádriceps y torso vertical que la trasera." },
+  { id: "lib_kb_goblet", pattern: "squat", muscles: { quads: 1, glutes: 0.6, core: 0.3 }, kind: "imp", name: "Sentadilla goblet con KB", eq: ["kb"], reps: "10–12", tempo: "3-2-1-0", rir: 2, why: "Excelente para abrir caderas y cuidar la rodilla." },
+  { id: "lib_bulgarian", pattern: "squat", muscles: { quads: 1, glutes: 0.8, hamstrings: 0.3 }, kind: "eq", name: "Sentadilla búlgara en peldaño", eq: ["ladder", "db"], reps: "8–10 / pierna", tempo: "3-1-1-0", rir: 2, why: "Unilateral muy estable para rodilla y glúteo." },
+  { id: "lib_rev_lunge_db", pattern: "squat", muscles: { quads: 1, glutes: 0.8, hamstrings: 0.3 }, kind: "imp", name: "Zancadas inversas con mancuernas", eq: ["db"], reps: "8–10 / pierna", tempo: "2-1-1-0", rir: 2, why: "Ir hacia atrás descarga la presión rotuliana." },
+  { id: "lib_cossack", pattern: "squat", muscles: { quads: 1, glutes: 0.7, hamstrings: 0.4 }, kind: "eq", name: "Sentadilla cosaca con KB", eq: ["kb"], reps: "6–8 / lado", tempo: "3-1-1-0", rir: 2, why: "Movilidad de cadera y tobillo en plano lateral." },
+  { id: "lib_wallsit", pattern: "squat", muscles: { quads: 1, glutes: 0.4 }, kind: "imp", name: "Isométrico contra la pared (wall sit)", eq: ["bw"], reps: "35–45 s", tempo: "Isométrico", rir: 2, why: "Fortalece tendón rotuliano con cero impacto." },
+  { id: "lib_stepup", pattern: "squat", muscles: { quads: 1, glutes: 0.8, calves: 0.3 }, kind: "imp", name: "Step-up lento al peldaño con KB", eq: ["ladder", "kb"], reps: "8 / pierna", tempo: "3-1-1-0", rir: 2, why: "Control fino de rodilla y tobillo al subir." },
+
+  // Bisagra y cadera (hinge)
+  { id: "lib_bar_rdl", pattern: "hinge", muscles: { hamstrings: 1, glutes: 0.9, upperBack: 0.3, core: 0.3 }, kind: "eq", name: "Peso muerto rumano con barra", eq: ["bar"], reps: "8–10", tempo: "3-1-1-0", rir: 2, why: "Cadena posterior pesada y controlada." },
+  { id: "lib_sl_rdl", pattern: "hinge", muscles: { hamstrings: 1, glutes: 0.9, calves: 0.3, core: 0.3 }, kind: "eq", name: "RDL a una pierna con KB", eq: ["kb"], reps: "8–10 / pierna", tempo: "3-1-1-0", rir: 2, why: "Isquio, glúteo y propiocepción de tobillo." },
+  { id: "lib_kb_swing", pattern: "hinge", muscles: { glutes: 1, hamstrings: 0.8, core: 0.3, upperBack: 0.2 }, kind: "imp", name: "Swings con KB", eq: ["kb"], reps: "15", tempo: "Explosivo", rir: 2, why: "Potencia de cadera y pulso sin saltar." },
+  { id: "lib_hip_thrust", pattern: "hinge", muscles: { glutes: 1, hamstrings: 0.5, core: 0.2 }, kind: "imp", name: "Hip thrust con barra", eq: ["bar"], reps: "10–12", tempo: "2-2-1-0", rir: 2, why: "Máxima activación de glúteo en el sitio." },
+  { id: "lib_glute_bridge_1", pattern: "hinge", muscles: { glutes: 1, hamstrings: 0.5, core: 0.2 }, kind: "imp", name: "Puente de glúteo a una pierna", eq: ["bw"], reps: "10–12 / pierna", tempo: "2-1-1-0", rir: 2, why: "Estabilidad de cadera sin cargar la espalda." },
+
+  // Potencia y complejos (full)
+  { id: "lib_bar_thruster", pattern: "full", muscles: { quads: 1, shoulders: 1, glutes: 0.6, triceps: 0.5, core: 0.4 }, kind: "eq", name: "Thruster con barra", eq: ["bar"], reps: "6–8", tempo: "2-0-X-0", rir: 2, why: "Sentadilla frontal + empuje vertical explosivo." },
+  { id: "lib_kb_thruster", pattern: "full", muscles: { quads: 1, shoulders: 1, glutes: 0.6, triceps: 0.5, core: 0.4 }, kind: "imp", name: "Thruster con 2 KB", eq: ["kb"], reps: "8–10", tempo: "2-0-X-0", rir: 2, why: "Más libre para hombros y muñecas." },
+  { id: "lib_kb_complex", pattern: "full", muscles: { glutes: 0.8, quads: 0.7, shoulders: 0.7, hamstrings: 0.5, upperBack: 0.5, core: 0.5, triceps: 0.3 }, kind: "eq", name: "Complejo KB doble: 5 swing + 5 clean + 5 sentadilla + 5 press", eq: ["kb"], reps: "1 ronda (20 reps)", tempo: "Fluido", rir: 2, why: "Flujo completo de cuerpo entero." },
+  { id: "lib_bar_complex", pattern: "full", muscles: { quads: 0.8, glutes: 0.8, hamstrings: 0.7, upperBack: 0.7, shoulders: 0.7, lats: 0.4, core: 0.5, triceps: 0.3 }, kind: "imp", name: "Complejo con barra: 6 RDL + 6 remo + 6 sentadilla + 6 push press", eq: ["bar"], reps: "1 ronda (24 reps)", tempo: "Fluido", rir: 2, why: "Cadena posterior, tracción y pierna sin soltar la barra." },
+
+  // Core y abdomen (core)
+  { id: "lib_trx_fallout", pattern: "core", muscles: { core: 1, lats: 0.3, shoulders: 0.3 }, kind: "eq", name: "Fallout abdominal en correas", eq: ["trx"], reps: "8–12", tempo: "3-1-1-0", rir: 2, why: "Antiextensión intensa graduando la posición de los pies." },
+  { id: "lib_ab_wheel", pattern: "core", muscles: { core: 1, lats: 0.3, shoulders: 0.3 }, kind: "eq", name: "Rueda abdominal", eq: ["wheel"], reps: "8–12", tempo: "3-1-1-0", rir: 2, why: "Control total de abdomen y dorsal en el suelo." },
+  { id: "lib_trx_pike", pattern: "core", muscles: { core: 1, shoulders: 0.4, quads: 0.2 }, kind: "imp", name: "Pike o rodillas al pecho en correas", eq: ["trx"], reps: "10–12", tempo: "2-1-2-0", rir: 2, why: "Flexión de cadera con estabilidad de hombros." },
+  { id: "lib_board_crunch", pattern: "core", muscles: { core: 1 }, kind: "imp", name: "Abdominales en tabla inclinada", eq: ["board"], reps: "10–15", tempo: "2-1-2-0", rir: 2, why: "Flexión de tronco con bajada excéntrica lenta." },
+  { id: "lib_dips_lsit", pattern: "core", muscles: { core: 1, quads: 0.3, triceps: 0.3 }, kind: "eq", name: "L-sit en paralelas (o tuck)", eq: ["dips"], reps: "10–20 s", tempo: "Isométrico", rir: 2, why: "Isométrico de abdomen y flexores de cadera." },
+  { id: "lib_hanging_leg", pattern: "core", muscles: { core: 1, lats: 0.2 }, kind: "eq", name: "Elevaciones de piernas colgado", eq: ["ladder"], reps: "8–12", tempo: "2-1-2-0", rir: 2, why: "Abdomen colgado con retroversión pélvica." },
+  { id: "lib_hollow", pattern: "core", muscles: { core: 1 }, kind: "eq", name: "Hollow hold en el piso", eq: ["bw"], reps: "20–30 s", tempo: "Isométrico", rir: 2, why: "Tensión lumbar-abdominal sin ningún equipo." },
+
+  // Cardio y tobillos (run)
+  { id: "lib_bike_int", pattern: "run", muscles: { quads: 0.8, calves: 0.4, glutes: 0.4 }, kind: "imp", name: "Bici estática: 3 min fuerte + 1 min suave", eq: ["bike"], reps: "3 min fuertes", tempo: "Cadencia alta", rir: 3, why: "Intervalos aeróbicos con cero impacto en rodilla y tobillo." },
+  { id: "lib_power_walk", pattern: "run", muscles: { calves: 0.5, glutes: 0.4, quads: 0.3 }, kind: "eq", name: "Caminata rápida continua", eq: ["run"], reps: "4 min", tempo: "Ritmo fuerte", rir: 3, why: "Trabajo aeróbico suave para días sensibles." },
+  { id: "lib_kb_cardio", pattern: "run", muscles: { glutes: 0.7, hamstrings: 0.5, calves: 0.4, core: 0.3 }, kind: "imp", name: "Circuito sin impacto: swing 30 s + marcha 30 s", eq: ["kb"], reps: "3 min", tempo: "Continuo", rir: 3, why: "Cardio en casa sin despegar los pies." },
+
+  // Torre Marcy MWM-4965 (150 lb / 68.04 kg)
+  { id: "lib_mc_lat_pulldown", pattern: "pull_v", muscles: { lats: 1, biceps: 0.6, upperBack: 0.5 }, kind: "imp", name: "Jalón al pecho en polea alta", eq: ["marcy_high"], reps: "8–10", tempo: "3-1-1-1", rir: 2, unilateralId: "lib_mc_pulldown_1arm", ...MARCY_LIB_META,
+    why: "Tracción vertical con resistencia graduable de 10 en 10 lb hasta 150 lb.",
+    tips: ["Deprime escápulas antes de tirar hacia la clavícula.", "Controla 3 s en la subida y pausa 1 s abajo."] },
+  { id: "lib_mc_pulldown_1arm", pattern: "pull_v", muscles: { lats: 1, biceps: 0.6, upperBack: 0.4, core: 0.3 }, kind: "eq", name: "Jalón unilateral en polea alta", eq: ["marcy_high"], reps: "8–12 / lado", tempo: "3-1-1-1", rir: 2, ...MARCY_LIB_META,
+    why: "Al trabajar un brazo a la vez, la torre de 150 lb vuelve a dar margen de progresión.",
+    tips: ["Suplanta la barra por el maneral simple en la polea alta.", "Evita inclinar el tronco; alarga bien el dorsal arriba y pausa 1 s abajo."] },
+  { id: "lib_mc_chest_press", pattern: "push_h", muscles: { chest: 1, triceps: 0.6, shoulders: 0.5 }, kind: "imp", name: "Press de pecho sentado en máquina", eq: ["marcy_press"], reps: "8–10", tempo: "3-1-1-0", rir: 2, ...MARCY_LIB_META,
+    why: "Empuje estable con respaldo para cargar pectoral y tríceps sin fatiga de muñeca.",
+    tips: ["Ajusta el asiento a la altura media del pecho y mantén escápulas atrás.", "Baja en 3 s con pausa de 1 s sin golpear las placas."] },
+  { id: "lib_mc_pec_deck", pattern: "push_h", muscles: { chest: 1, shoulders: 0.4 }, kind: "eq", name: "Mariposa (pec deck) en máquina", eq: ["marcy_press"], reps: "10–12", tempo: "3-1-1-1", rir: 1, ...MARCY_LIB_META,
+    why: "Aislamiento guiado de pectoral aprovechando los brazos de mariposa.",
+    tips: ["Antebrazos apoyados cómodos en las almohadillas y codos a la altura del pecho.", "Junta al centro apretando 1 s y abre controlado en 3 s."] },
+  { id: "lib_mc_low_row", pattern: "pull_h", muscles: { upperBack: 1, lats: 0.7, biceps: 0.5, core: 0.2 }, kind: "imp", name: "Remo sentado en polea baja", eq: ["marcy_low"], reps: "10–12", tempo: "2-0-1-2", rir: 2, ...MARCY_LIB_META,
+    why: "Remo horizontal guiado en polea baja sin sobrecargar la lumbar.",
+    tips: ["Pies apoyados al frente, espalda neutra y pecho alto.", "Tira hacia el ombligo y sostén 2 s juntando escápulas."] },
+  { id: "lib_mc_face_pull", pattern: "pull_h", muscles: { upperBack: 1, shoulders: 0.7 }, kind: "imp", name: "Face pull en polea alta", eq: ["marcy_high"], reps: "12–15", tempo: "2-1-1-1", rir: 2, ...MARCY_LIB_META,
+    why: "Salud postural, rotación externa de hombro y deltoide posterior en polea alta.",
+    tips: ["Tira hacia la frente con codos altos y manos separándose al final.", "Sostén 1 s en contracción máxima sin encoger el cuello."] },
+  { id: "lib_mc_triceps_pushdown", pattern: "arms", muscles: { triceps: 1, core: 0.2 }, kind: "imp", name: "Extensión de tríceps en polea alta", eq: ["marcy_high"], reps: "10–12", tempo: "3-0-1-1", rir: 1, ...MARCY_LIB_META,
+    why: "Tensión constante en tríceps con los codos pegados al cuerpo.",
+    tips: ["Codos fijos junto a las costillas; extiende firme abajo 1 s.", "Controla 3 s al subir sin balancear los hombros."] },
+  { id: "lib_mc_cable_curl", pattern: "arms", muscles: { biceps: 1 }, kind: "imp", name: "Curl de bíceps de pie en polea baja", eq: ["marcy_low"], reps: "10–12", tempo: "3-0-1-1", rir: 1, ...MARCY_LIB_META,
+    why: "Curl de pie en polea baja con tensión continua en todo el recorrido.",
+    tips: ["De pie frente a la polea baja, abdomen firme y codos pegados a los costados.", "Evita balancear la espalda; sube con control y baja en 3 s."] },
+  { id: "lib_mc_lat_raise", pattern: "push_v", muscles: { shoulders: 1, upperBack: 0.2 }, kind: "imp", name: "Elevación lateral en polea baja", eq: ["marcy_low"], reps: "12–15 / lado", tempo: "2-1-2-0", rir: 2, ...MARCY_LIB_META,
+    why: "Tensión constante desde el inicio del movimiento para deltoide lateral.",
+    tips: ["Usa maneral simple a una mano con polea baja cruzada por delante o detrás.", "Sube hasta la altura del hombro con codo suave, sin encoger trapecio."] },
+  { id: "lib_mc_ab_crunch", pattern: "core", muscles: { core: 1 }, kind: "imp", name: "Crunch abdominal con arnés en polea media", eq: ["marcy_ab"], reps: "12–15", tempo: "2-1-2-0", rir: 2, ...MARCY_LIB_META,
+    why: "Sobrecarga progresiva real para abdomen con polea media.",
+    tips: ["Sujeta el arnés a los lados del cuello y enrolla costillas hacia la pelvis.", "Sostén 1 s abajo y vuelve en 2 s sin soltar la tensión."] },
+  { id: "lib_mc_woodchop", pattern: "core", muscles: { core: 1, shoulders: 0.3 }, kind: "imp", name: "Woodchopper diagonal en polea", eq: ["marcy_low"], reps: "10–12 / lado", tempo: "2-0-1-1", rir: 2, ...MARCY_LIB_META,
+    why: "Rotación y antirotación de oblicuos y core con resistencia limpia.",
+    tips: ["Mantén caderas estables y rota desde el tronco con brazos semiestirados.", "Controla el regreso en 2 s."] },
+  { id: "lib_mc_leg_ext", pattern: "squat", muscles: { quads: 1 }, kind: "imp", name: "Extensión de cuádriceps en máquina", eq: ["marcy_leg"], reps: "10–12", tempo: "3-1-1-0", rir: 2, unilateralId: "lib_mc_leg_ext_1leg", ...MARCY_LIB_META,
+    why: "Aislamiento controlado de cuádriceps en el rango protector 90° → 15°.",
+    tips: ["Alinea el eje de la máquina con tu rodilla y ajusta el rodillo justo arriba del tobillo, sin apoyar en el empeine.", "Trabaja en rango controlado 90° → 15° sin azotar arriba, con 3 s de bajada.", "Si notas molestia rotuliana, cambia al instante por wall sit (lib_wallsit)."] },
+  { id: "lib_mc_leg_ext_1leg", pattern: "squat", muscles: { quads: 1 }, kind: "eq", name: "Extensión de cuádriceps a una pierna", eq: ["marcy_leg"], reps: "10–12 / pierna", tempo: "3-1-1-0", rir: 2, ...MARCY_LIB_META,
+    why: "Versión unilateral para duplicar el margen efectivo de la torre cuidando cada rodilla.",
+    tips: ["Alinea el eje con la rodilla, rodillo arriba del tobillo sin apoyar en empeine y rango 90° → 15°.", "Bajada lenta de 3 s sin bloquear brusco arriba; cambia a wall sit si molesta la rótula."] },
+  { id: "lib_mc_leg_curl", pattern: "hinge", muscles: { hamstrings: 1, calves: 0.2 }, kind: "imp", name: "Curl femoral de pie en máquina", eq: ["marcy_leg"], reps: "10–12 / pierna", tempo: "3-1-1-1", rir: 2, ...MARCY_LIB_META,
+    why: "Fortalece isquiotibiales a una pierna protegiendo la rodilla.",
+    tips: ["Apoya el muslo en la almohadilla frontal con la rodilla alineada al eje.", "Lleva el talón al glúteo, pausa 1 s y baja en 3 s."] },
+  { id: "lib_mc_glute_kick", pattern: "hinge", muscles: { glutes: 1, hamstrings: 0.4, core: 0.2 }, kind: "imp", name: "Patada de glúteo en polea baja", eq: ["marcy_low"], reps: "12–15 / lado", tempo: "2-1-2-0", rir: 2, ...MARCY_LIB_META,
+    why: "Extensión de cadera aislada con tobillera sin carga lumbar.",
+    tips: ["Torso ligeramente inclinado hacia la torre, abdomen firme y espalda neutra.", "Empuja hacia atrás desde el glúteo con pausa de 1 s arriba."] },
+  { id: "lib_mc_hip_abd", pattern: "hinge", muscles: { glutes: 1 }, kind: "imp", name: "Abducción de cadera en polea baja", eq: ["marcy_low"], reps: "12–15 / lado", tempo: "2-1-2-0", rir: 2, ...MARCY_LIB_META,
+    why: "Fortalece glúteo medio para estabilizar la rodilla al caminar y correr.",
+    tips: ["Coloca la tobillera en la pierna exterior, apoya la mano en la torre y separa sin inclinar el torso.", "Regresa en 2 s manteniendo tensión."] },
+  { id: "lib_mc_calf_pulley", pattern: "run", muscles: { calves: 1 }, kind: "imp", name: "Elevación de talón en peldaño con polea o mancuerna", eq: ["marcy_low", "ladder"], reps: "12–15", tempo: "1-0-3-1", rir: 2, ...MARCY_LIB_META,
+    why: "Sobrecarga de gemelo y tendón de Aquiles con bajada excéntrica lenta.",
+    tips: ["Antepié en peldaño o base estable; sube firme y baja en 3 s.", "Pausa de 1 s abajo estirando suave sin rebotar."] },
+];
+
+const LIB_BY_ID = Object.fromEntries(EXERCISE_LIBRARY.map((x) => [x.id, x]));
+const subFromLib = (libId, overrides = {}) => {
+  const base = LIB_BY_ID[libId];
+  return { ...base, ...overrides };
+};
+
 export const SUBS = {
   d1a1: [
     { id: "chin", kind: "eq", name: "Dominadas supinas", eq: ["ladder"], reps: "5–7", tempo: "3-1-1-0", rir: 2, why: "Mismo dorsal con más bíceps; suelen salir 1–2 reps más." },
     { id: "neg", kind: "eq", name: "Dominadas negativas lentas", eq: ["ladder"], reps: "4–5", tempo: "5-0-X-0", rir: 2, why: "Si hoy no salen completas: solo la bajada de 5 s." },
     { id: "dbrow", kind: "imp", muscles: { lats: 1, upperBack: 0.8, biceps: 0.5, core: 0.3 }, name: "Remo unilateral con mancuerna", eq: ["db"], reps: "10–12 / lado", tempo: "3-1-1-1", rir: 1, why: "Tracción con carga externa; más reps porque 10 kg pesan menos que tu cuerpo." },
+    subFromLib("lib_mc_lat_pulldown"),
   ],
   d1a2: [
     { id: "trxpress", kind: "imp", name: "Press de pecho en correas", eq: ["trx"], reps: "10–12", tempo: "3-1-1-0", rir: 2, why: "Mismo empuje de pecho y tríceps sin cargar tanto el hombro arriba." },
     { id: "deficit", kind: "eq", name: "Flexiones con déficit", eq: ["bw", "bar"], reps: "10–15", tempo: "3-1-1-0", rir: 2, why: "Pecho y tríceps con más recorrido, sin cargar el hombro arriba." },
     { id: "diamond", kind: "eq", name: "Flexiones diamante", eq: ["bw"], reps: "8–12", tempo: "2-1-1-0", rir: 2, why: "Más tríceps, como el fondo." },
     { id: "floorpress", kind: "imp", name: "Press de suelo con barra", eq: ["bar"], reps: "8–10", tempo: "3-1-1-0", rir: 2, why: "Mismo empuje con barra; el suelo limita el rango si el hombro molesta." },
+    subFromLib("lib_mc_chest_press"),
   ],
   d1b1: [
     { id: "trxrow", kind: "imp", name: "Remo invertido en correas", eq: ["trx"], reps: "10–14", tempo: "2-0-1-2", rir: 2, why: "Espalda media y dorsal sin cargar la zona lumbar." },
     { id: "pendlay", kind: "eq", name: "Remo Pendlay con barra", eq: ["bar"], reps: "6–8", tempo: "1-0-X-1", rir: 2, why: "Desde el piso cada rep: más potencia y espalda media." },
     { id: "dbrow2", kind: "imp", name: "Remo inclinado con 2 mancuernas", eq: ["db"], reps: "12–15", tempo: "2-0-1-2", rir: 1, why: "Mismo ángulo; compensa los 10 kg con más reps y la pausa." },
     { id: "kbrow", kind: "imp", name: "Remo inclinado con 2 KB", eq: ["kb"], reps: "12–15", tempo: "2-0-1-2", rir: 1, why: "Agarre neutro, más amable para codos." },
+    subFromLib("lib_mc_low_row"),
   ],
   d1b2: [
     { id: "pike", kind: "eq", name: "Flexiones pike (pies en peldaño)", eq: ["ladder", "bw"], reps: "6–10", tempo: "3-1-1-0", rir: 2, why: "Empuje vertical con tu peso; deltoide anterior y tríceps." },
@@ -73,14 +214,17 @@ export const SUBS = {
   d1t5: [
     { id: "d1t5_tfly", kind: "eq", name: "Aperturas en T en correas (deltoide posterior)", eq: ["trx"], reps: "12–15", tempo: "2-1-1-1", rir: 2, why: "Aísla espalda alta y parte trasera del hombro." },
     { id: "d1t5_band", kind: "imp", name: "Remo al mentón / elevaciones con mancuernas", eq: ["db"], reps: "12–15", tempo: "2-1-1-0", rir: 2, why: "Hombro lateral y postura sin correas." },
+    subFromLib("lib_mc_face_pull"),
   ],
   d1t6: [
     { id: "d1t6_dips", kind: "eq", muscles: { triceps: 1, chest: 0.7, shoulders: 0.4 }, name: "Fondos en paralelas (torso recto)", eq: ["dips"], reps: "6–10", tempo: "3-1-1-0", rir: 1, why: "Más carga para tríceps manteniendo el cuerpo vertical." },
     { id: "d1t6_skull", kind: "imp", name: "Press francés con mancuernas en tabla", eq: ["db", "board"], reps: "10–12", tempo: "3-1-1-0", rir: 1, why: "Trabajo directo de cabeza larga del tríceps." },
+    subFromLib("lib_mc_triceps_pushdown"),
   ],
   d1t7: [
     { id: "d1t7_hammer", kind: "imp", name: "Curl martillo con mancuernas", eq: ["db"], reps: "10–12", tempo: "3-0-1-1", rir: 1, why: "Bíceps y braquiorradial, amable con las muñecas." },
     { id: "d1t7_chin", kind: "imp", muscles: { biceps: 1, lats: 0.9, upperBack: 0.5 }, name: "Dominadas supinas (enfoque bíceps)", eq: ["ladder"], reps: "4–6", tempo: "3-1-1-0", rir: 2, why: "Palanca más pesada usando tu peso." },
+    subFromLib("lib_mc_cable_curl"),
   ],
   d1t8: [
     { id: "d1t8_wheel", kind: "eq", name: "Rueda abdominal", eq: ["wheel"], reps: "8–12", tempo: "3-1-1-0", rir: 2, why: "Mismo patrón en el suelo con la rueda." },
@@ -123,6 +267,7 @@ export const SUBS = {
     { id: "boardabs", kind: "imp", name: "Abdominales en tabla inclinada", eq: ["board"], reps: "10–15", tempo: "2-1-2-0", rir: 2, why: "Usa la tabla en peldaño bajo sin colgarte." },
     { id: "kneeschest", kind: "eq", name: "Rodillas al pecho colgado", eq: ["ladder"], reps: "10–12", tempo: "Controlado", rir: 2, why: "Mismo abdomen colgado con palanca corta." },
     { id: "vupmb", kind: "imp", name: "V-ups con balón medicinal", eq: ["mb"], reps: "10–12", tempo: "2-0-1-0", rir: 2, why: "Flexión de cadera y tronco en el piso, pasando el balón de manos a pies." },
+    subFromLib("lib_mc_ab_crunch"),
   ],
   d2f2: [
     { id: "wheel_d2", kind: "imp", name: "Rueda abdominal", eq: ["wheel"], reps: "8–12", tempo: "3-1-1-0", rir: 2, why: "Antiextensión intensa sin colgar de la espaldera." },
@@ -176,6 +321,7 @@ export const SUBS = {
     { id: "slcalf", kind: "eq", name: "Elevaciones de talón a una pierna", eq: ["ladder"], reps: "8 / pierna", tempo: "1-0-3-1", rir: 2, why: "Más carga por tobillo cuando las de dos piernas ya son fáciles." },
     { id: "kbcalf", kind: "imp", name: "Elevaciones de talón con 2 KB", eq: ["kb"], reps: "12–15", tempo: "1-1-3-0", rir: 2, why: "En el piso y con carga en las manos: más estable." },
     { id: "isocalf", kind: "eq", name: "Isométrico de gemelo en peldaño", eq: ["ladder"], reps: "30 s", tempo: "Isométrico", rir: 2, why: "Sin movimiento: la opción si el tendón está cargado." },
+    subFromLib("lib_mc_calf_pulley"),
   ],
   d3f: [
     { id: "heelwalk", kind: "eq", name: "Caminar de talones + equilibrio a una pierna", eq: ["bw"], reps: "30 s + 30 s / pierna", tempo: "Controlado", rir: 3, why: "El mismo tibial, caminando con las puntas arriba." },
@@ -195,11 +341,13 @@ export const SUBS = {
     { id: "assisted", kind: "eq", name: "Dominadas asistidas con pies en peldaño", eq: ["ladder"], reps: "6–8", tempo: "3-0-1-0", rir: 2, why: "Recorrido completo con ayuda de las piernas." },
     { id: "trxrow_d4", kind: "imp", muscles: { upperBack: 1, lats: 0.6, biceps: 0.5, core: 0.3 }, name: "Remo invertido en correas", eq: ["trx"], reps: "10–12", tempo: "2-0-1-2", rir: 2, why: "Tracción rápida en la misma espaldera." },
     { id: "dbrowslow", kind: "imp", muscles: { lats: 1, upperBack: 0.8, biceps: 0.5, core: 0.3 }, name: "Remo unilateral con mancuerna, bajada de 4 s", eq: ["db"], reps: "10 / lado", tempo: "4-0-1-1", rir: 2, why: "Mismo énfasis excéntrico en horizontal." },
+    subFromLib("lib_mc_lat_pulldown"),
   ],
   d4c2p: [
     { id: "dips_d4", kind: "eq", name: "Fondos en paralelas", eq: ["dips"], reps: "6–8", tempo: "3-1-1-0", rir: 2, why: "Empuje más pesado usando las paralelas de la espaldera." },
     { id: "trxfly_d4", kind: "imp", muscles: { upperBack: 1, shoulders: 0.7 }, name: "Face pull / Y-fly en correas", eq: ["trx"], reps: "10–12", tempo: "2-1-1-1", rir: 2, why: "Para dar prioridad a hombros posteriores y postura." },
     { id: "incline_db_d4", kind: "imp", name: "Press inclinado en tabla con mancuernas", eq: ["board", "db"], reps: "10–12", tempo: "3-1-1-0", rir: 2, why: "Pecho superior con carga libre." },
+    subFromLib("lib_mc_chest_press"),
   ],
   d4d1: [
     { id: "trxfallout_d4", kind: "imp", name: "Fallout abdominal en correas", eq: ["trx"], reps: "8–12", tempo: "3-1-1-0", rir: 2, why: "Mismo trabajo abdominal sin colgar en las paralelas." },
@@ -264,11 +412,13 @@ export const SUBS = {
     { id: "neglow", kind: "eq", name: "Dominadas negativas", eq: ["ladder"], reps: "2–3", tempo: "4-0-X-0", rir: 4, why: "Tracción vertical aún más suave." },
     { id: "trxrowlow", kind: "imp", name: "Remo invertido suave en correas", eq: ["trx"], reps: "10", tempo: "2-0-1-1", rir: 4, why: "Tracción amable regulando el ángulo." },
     { id: "dbrowlow", kind: "imp", name: "Remo unilateral con mancuerna", eq: ["db"], reps: "8 / lado", tempo: "2-0-1-0", rir: 4, why: "Tracción con carga ligera." },
+    subFromLib("lib_mc_lat_pulldown", { rir: 3, reps: "10–12" }),
   ],
   lowc: [
     { id: "trxpresslow", kind: "imp", name: "Press de pecho suave en correas", eq: ["trx"], reps: "10–12", tempo: "2-1-1-0", rir: 3, why: "Empuje fácil de graduar dando un paso atrás." },
     { id: "inclow", kind: "eq", name: "Flexiones inclinadas en peldaño", eq: ["ladder", "bw"], reps: "10–12", tempo: "2-0-1-0", rir: 3, why: "Mismo empuje, más fácil." },
     { id: "dbfloorlow", kind: "imp", name: "Press de suelo con mancuernas", eq: ["db"], reps: "10–12", tempo: "2-0-1-0", rir: 3, why: "Empuje acostado, sin cargar muñecas." },
+    subFromLib("lib_mc_chest_press", { rir: 3, reps: "10–12" }),
   ],
   lowd: [
     { id: "kbgoblet", kind: "imp", name: "Sentadilla goblet con KB", eq: ["kb"], reps: "10", tempo: "3-1-1-0", rir: 3, why: "Mismo ejercicio con la KB." },
@@ -299,79 +449,137 @@ export const SUBS = {
     { id: "lowt5_deadbug", kind: "imp", name: "Dead bug con balón medicinal", eq: ["mb"], reps: "8 / lado", tempo: "Lento", rir: 3, why: "Core suave boca arriba." },
     { id: "lowt5_wheel", kind: "eq", name: "Rueda abdominal (rango corto)", eq: ["wheel"], reps: "8", tempo: "2-1-1-0", rir: 3, why: "Activación corta en el piso." },
   ],
+
+  // Alternativas bidireccionales para variante Torre Marcy (d1, d2, d4, low)
+  d1mc1: [
+    subFromLib("lib_mc_pulldown_1arm"),
+    subFromLib("lib_pullup_prona"),
+    subFromLib("lib_chinup"),
+  ],
+  d1mc2: [
+    subFromLib("lib_dips"),
+    subFromLib("lib_trx_press"),
+    subFromLib("lib_pu_deficit"),
+  ],
+  d1mc3: [
+    subFromLib("lib_trx_row"),
+    subFromLib("lib_bar_row"),
+    subFromLib("lib_db_row_1"),
+  ],
+  d1mc4: [
+    subFromLib("lib_kb_ohp_1"),
+    subFromLib("lib_pike_pu"),
+    subFromLib("lib_mc_lat_raise"),
+  ],
+  d1mc5: [
+    subFromLib("lib_trx_fly"),
+    subFromLib("lib_board_incline"),
+    subFromLib("lib_pu_deficit"),
+  ],
+  d1mc6: [
+    subFromLib("lib_trx_facepull"),
+    subFromLib("lib_trx_yfly"),
+  ],
+  d1mc7: [
+    subFromLib("lib_trx_triceps"),
+    subFromLib("lib_db_skull"),
+    subFromLib("lib_dips", { why: "Más demanda para tríceps en paralelas." }),
+  ],
+  d1mc8: [
+    subFromLib("lib_db_hammer"),
+    subFromLib("lib_trx_curl"),
+    subFromLib("lib_chinup"),
+  ],
+  d2mc1: [
+    subFromLib("lib_bar_front_sq"),
+    subFromLib("lib_kb_goblet"),
+    subFromLib("lib_wallsit"),
+  ],
+  d2mc2: [
+    subFromLib("lib_ab_wheel"),
+    subFromLib("lib_board_crunch"),
+    subFromLib("lib_trx_fallout"),
+  ],
+  d2mc3: [
+    subFromLib("lib_sl_rdl"),
+    subFromLib("lib_mc_leg_curl"),
+    subFromLib("lib_hip_thrust"),
+  ],
+  d2mc4: [
+    subFromLib("lib_wallsit", { why: "Alternativa 0 impacto si sientes molestia rotuliana en la máquina." }),
+    subFromLib("lib_mc_leg_ext_1leg"),
+    subFromLib("lib_kb_goblet"),
+  ],
+  d2mc5: [
+    subFromLib("lib_sl_rdl"),
+    subFromLib("lib_glute_bridge_1"),
+    subFromLib("lib_bar_rdl"),
+  ],
+  d2mc6: [
+    subFromLib("lib_mc_calf_pulley"),
+    { id: "d2mc6_sl", kind: "eq", name: "Elevaciones de talón a una pierna", eq: ["ladder"], reps: "8 / pierna", tempo: "1-0-3-1", rir: 2, why: "Mayor estímulo por tobillo cuando las bilaterales quedan fáciles." },
+  ],
+  d2mc7: [
+    subFromLib("lib_mc_glute_kick"),
+    subFromLib("lib_glute_bridge_1"),
+    subFromLib("lib_hip_thrust"),
+  ],
+  d4mc1: [
+    subFromLib("lib_rev_lunge_db"),
+    subFromLib("lib_stepup"),
+    subFromLib("lib_wallsit"),
+  ],
+  d4mc2: [
+    subFromLib("lib_trx_press"),
+    subFromLib("lib_dips"),
+    subFromLib("lib_bar_floor"),
+  ],
+  d4mc3: [
+    subFromLib("lib_mc_pulldown_1arm"),
+    subFromLib("lib_pullup_neg"),
+    subFromLib("lib_chinup"),
+  ],
+  d4mc4: [
+    subFromLib("lib_hip_thrust"),
+    subFromLib("lib_mc_glute_kick"),
+    subFromLib("lib_bar_rdl"),
+  ],
+  d4mc5: [
+    subFromLib("lib_trx_row"),
+    subFromLib("lib_db_row_1"),
+    subFromLib("lib_bar_row"),
+  ],
+  d4mc6: [
+    subFromLib("lib_wallsit", { why: "Opción sin movimiento ni carga rotuliana si la rodilla está sensible." }),
+    subFromLib("lib_mc_leg_ext_1leg"),
+    subFromLib("lib_kb_goblet"),
+  ],
+  d4mc7: [
+    subFromLib("lib_mc_ab_crunch"),
+    subFromLib("lib_ab_wheel"),
+    subFromLib("lib_hollow"),
+  ],
+  lowmc1: [
+    subFromLib("lib_mc_pulldown_1arm", { rir: 3 }),
+    subFromLib("lib_pullup_assist", { rir: 3 }),
+  ],
+  lowmc2: [
+    subFromLib("lib_trx_press", { rir: 3 }),
+    subFromLib("lib_pu_deficit", { rir: 3 }),
+  ],
+  lowmc3: [
+    subFromLib("lib_wallsit", { rir: 3, why: "Cero impacto rotuliano en días de poca energía." }),
+    subFromLib("lib_mc_leg_ext_1leg", { rir: 3 }),
+  ],
+  lowmc4: [
+    subFromLib("lib_trx_row", { rir: 3 }),
+    subFromLib("lib_db_row_1", { rir: 3 }),
+  ],
+  lowmc5: [
+    subFromLib("lib_hollow", { rir: 3 }),
+    subFromLib("lib_board_crunch", { rir: 3 }),
+  ],
 };
-
-export const EXERCISE_LIBRARY = [
-  // Tracción vertical (pull_v)
-  { id: "lib_pullup_prona", pattern: "pull_v", muscles: { lats: 1, biceps: 0.6, upperBack: 0.5 }, kind: "eq", name: "Dominadas pronas", eq: ["ladder"], reps: "4–6", tempo: "3-1-1-0", rir: 2, why: "Tracción vertical clásica para dorsal ancho." },
-  { id: "lib_chinup", pattern: "pull_v", muscles: { lats: 1, biceps: 0.8, upperBack: 0.5 }, kind: "eq", name: "Dominadas supinas", eq: ["ladder"], reps: "5–7", tempo: "3-1-1-0", rir: 2, why: "Mismo dorsal con mayor aporte de bíceps." },
-  { id: "lib_pullup_neg", pattern: "pull_v", muscles: { lats: 1, biceps: 0.6, upperBack: 0.5 }, kind: "eq", name: "Dominadas negativas lentas", eq: ["ladder"], reps: "4–5", tempo: "5-0-X-0", rir: 2, why: "Sobrecarga excéntrica de 5 s sin añadir peso." },
-  { id: "lib_pullup_assist", pattern: "pull_v", muscles: { lats: 1, biceps: 0.6, upperBack: 0.5 }, kind: "eq", name: "Dominadas asistidas con pies en peldaño", eq: ["ladder"], reps: "6–8", tempo: "3-0-1-0", rir: 2, why: "Rango completo descargando peso con los pies." },
-
-  // Remo y espalda alta (pull_h)
-  { id: "lib_trx_row", pattern: "pull_h", muscles: { upperBack: 1, lats: 0.6, biceps: 0.5, core: 0.3 }, kind: "imp", name: "Remo invertido en correas", eq: ["trx"], reps: "10–14", tempo: "2-0-1-2", rir: 2, why: "Espalda media y dorsal regulando el ángulo con los pies." },
-  { id: "lib_trx_yfly", pattern: "pull_h", muscles: { upperBack: 1, shoulders: 0.7 }, kind: "imp", name: "Aperturas en Y en correas", eq: ["trx"], reps: "10–12", tempo: "2-1-1-1", rir: 2, why: "Trapecio inferior, deltoide posterior y salud de hombro." },
-  { id: "lib_trx_facepull", pattern: "pull_h", muscles: { upperBack: 1, shoulders: 0.7, biceps: 0.2 }, kind: "imp", name: "Face pull en correas", eq: ["trx"], reps: "10–15", tempo: "2-1-1-1", rir: 2, why: "Rotación externa de hombro y postura de espalda alta." },
-  { id: "lib_bar_row", pattern: "pull_h", muscles: { upperBack: 1, lats: 0.7, biceps: 0.5, core: 0.3 }, kind: "eq", name: "Remo inclinado con barra", eq: ["bar"], reps: "8–10", tempo: "2-0-1-2", rir: 2, why: "Remo pesado con pausa de 2 s arriba." },
-  { id: "lib_pendlay_row", pattern: "pull_h", muscles: { upperBack: 1, lats: 0.7, biceps: 0.5, hamstrings: 0.3, core: 0.3 }, kind: "eq", name: "Remo Pendlay con barra", eq: ["bar"], reps: "6–8", tempo: "1-0-X-1", rir: 2, why: "Desde el piso en cada rep: potencia de espalda media." },
-  { id: "lib_db_row_1", pattern: "pull_h", muscles: { lats: 1, upperBack: 0.8, biceps: 0.5, core: 0.3 }, kind: "imp", name: "Remo unilateral con mancuerna", eq: ["db"], reps: "10–12 / lado", tempo: "3-1-1-1", rir: 1, why: "Trabajo unilateral que evita compensaciones." },
-
-  // Empuje horizontal (push_h)
-  { id: "lib_dips", pattern: "push_h", muscles: { chest: 1, triceps: 0.7, shoulders: 0.5 }, kind: "eq", name: "Fondos en paralelas", eq: ["dips"], reps: "6–8", tempo: "3-1-1-0", rir: 2, why: "Empuje profundo para pecho bajo y tríceps." },
-  { id: "lib_trx_press", pattern: "push_h", muscles: { chest: 1, triceps: 0.5, shoulders: 0.5, core: 0.3 }, kind: "imp", name: "Press de pecho en correas", eq: ["trx"], reps: "10–12", tempo: "3-1-1-0", rir: 2, why: "Pecho y core en plancha sin cambiar de estación." },
-  { id: "lib_trx_fly", pattern: "push_h", muscles: { chest: 1, shoulders: 0.4, core: 0.3 }, kind: "imp", name: "Aperturas de pecho en correas", eq: ["trx"], reps: "10–12", tempo: "3-1-1-0", rir: 2, why: "Aislamiento de pectoral con control escapular." },
-  { id: "lib_board_incline", pattern: "push_h", muscles: { chest: 1, shoulders: 0.6, triceps: 0.5 }, kind: "imp", name: "Press inclinado en tabla con mancuernas", eq: ["board", "db"], reps: "10–12", tempo: "3-1-1-0", rir: 2, why: "Pecho superior apoyando la tabla en un peldaño bajo." },
-  { id: "lib_bar_floor", pattern: "push_h", muscles: { chest: 1, triceps: 0.7, shoulders: 0.4 }, kind: "imp", name: "Press de suelo con barra", eq: ["bar"], reps: "8–10", tempo: "3-1-1-0", rir: 2, why: "Empuje con barra de 40 kg protegiendo el hombro." },
-  { id: "lib_pu_deficit", pattern: "push_h", muscles: { chest: 1, triceps: 0.5, shoulders: 0.5, core: 0.3 }, kind: "eq", name: "Flexiones con déficit (manos sobre discos)", eq: ["bw", "bar"], reps: "10–15", tempo: "3-1-1-0", rir: 1, why: "Recorrido extra en pecho y hombros." },
-
-  // Empuje vertical (push_v)
-  { id: "lib_db_ohp_1", pattern: "push_v", muscles: { shoulders: 1, triceps: 0.5, core: 0.4 }, kind: "eq", name: "Press de hombro unilateral con mancuerna", eq: ["db"], reps: "8–10 / lado", tempo: "3-0-1-0", rir: 2, why: "Empuje vertical con antirotación de core." },
-  { id: "lib_kb_ohp_1", pattern: "push_v", muscles: { shoulders: 1, triceps: 0.5, core: 0.4 }, kind: "imp", name: "Press de hombro unilateral con KB", eq: ["kb"], reps: "10–12 / lado", tempo: "3-0-1-0", rir: 2, why: "La KB exige más control y estabilidad de muñeca y hombro." },
-  { id: "lib_bar_ohp", pattern: "push_v", muscles: { shoulders: 1, triceps: 0.6, core: 0.4, upperBack: 0.2 }, kind: "imp", name: "Press militar con barra", eq: ["bar"], reps: "6–8", tempo: "3-0-1-0", rir: 2, why: "Empuje vertical bilateral con carga ajustable." },
-  { id: "lib_pike_pu", pattern: "push_v", muscles: { shoulders: 1, triceps: 0.6, chest: 0.3, core: 0.3 }, kind: "eq", name: "Flexiones pike (pies en peldaño)", eq: ["ladder", "bw"], reps: "6–10", tempo: "3-1-1-0", rir: 2, why: "Hombro y tríceps usando tu propio peso." },
-
-  // Brazos (arms)
-  { id: "lib_trx_triceps", pattern: "arms", muscles: { triceps: 1, core: 0.3 }, kind: "eq", name: "Extensión de tríceps en correas", eq: ["trx"], reps: "10–12", tempo: "3-0-1-0", rir: 1, why: "Tríceps con fuerte activación de core." },
-  { id: "lib_trx_curl", pattern: "arms", muscles: { biceps: 1, upperBack: 0.2 }, kind: "eq", name: "Curl de bíceps en correas", eq: ["trx"], reps: "10–14", tempo: "2-0-1-1", rir: 1, why: "Bíceps sin soltar la espalda neutra." },
-  { id: "lib_db_hammer", pattern: "arms", muscles: { biceps: 1 }, kind: "imp", name: "Curl martillo con mancuernas", eq: ["db"], reps: "10–12", tempo: "3-0-1-1", rir: 1, why: "Agarre neutro para bíceps y antebrazos." },
-  { id: "lib_db_skull", pattern: "arms", muscles: { triceps: 1 }, kind: "imp", name: "Press francés con mancuernas en tabla", eq: ["db", "board"], reps: "10–12", tempo: "3-1-1-0", rir: 1, why: "Aislamiento de tríceps aprovechando la tabla." },
-
-  // Sentadilla y rodilla (squat)
-  { id: "lib_bar_front_sq", pattern: "squat", muscles: { quads: 1, glutes: 0.6, core: 0.5, upperBack: 0.3 }, kind: "eq", name: "Sentadilla frontal con barra", eq: ["bar"], reps: "5–8", tempo: "3-1-1-0", rir: 2, why: "Más cuádriceps y torso vertical que la trasera." },
-  { id: "lib_kb_goblet", pattern: "squat", muscles: { quads: 1, glutes: 0.6, core: 0.3 }, kind: "imp", name: "Sentadilla goblet con KB", eq: ["kb"], reps: "10–12", tempo: "3-2-1-0", rir: 2, why: "Excelente para abrir caderas y cuidar la rodilla." },
-  { id: "lib_bulgarian", pattern: "squat", muscles: { quads: 1, glutes: 0.8, hamstrings: 0.3 }, kind: "eq", name: "Sentadilla búlgara en peldaño", eq: ["ladder", "db"], reps: "8–10 / pierna", tempo: "3-1-1-0", rir: 2, why: "Unilateral muy estable para rodilla y glúteo." },
-  { id: "lib_rev_lunge_db", pattern: "squat", muscles: { quads: 1, glutes: 0.8, hamstrings: 0.3 }, kind: "imp", name: "Zancadas inversas con mancuernas", eq: ["db"], reps: "8–10 / pierna", tempo: "2-1-1-0", rir: 2, why: "Ir hacia atrás reduce la presión rotuliana." },
-  { id: "lib_cossack", pattern: "squat", muscles: { quads: 1, glutes: 0.7, hamstrings: 0.4 }, kind: "eq", name: "Sentadilla cosaca con KB", eq: ["kb"], reps: "6–8 / lado", tempo: "3-1-1-0", rir: 2, why: "Movilidad de cadera y tobillo en plano lateral." },
-  { id: "lib_wallsit", pattern: "squat", muscles: { quads: 1, glutes: 0.4 }, kind: "imp", name: "Isométrico contra la pared (wall sit)", eq: ["bw"], reps: "35–45 s", tempo: "Isométrico", rir: 2, why: "Fortalece tendón rotuliano con cero impacto." },
-  { id: "lib_stepup", pattern: "squat", muscles: { quads: 1, glutes: 0.8, calves: 0.3 }, kind: "imp", name: "Step-up lento al peldaño con KB", eq: ["ladder", "kb"], reps: "8 / pierna", tempo: "3-1-1-0", rir: 2, why: "Control fino de rodilla y tobillo al subir." },
-
-  // Bisagra y cadera (hinge)
-  { id: "lib_bar_rdl", pattern: "hinge", muscles: { hamstrings: 1, glutes: 0.9, upperBack: 0.3, core: 0.3 }, kind: "eq", name: "Peso muerto rumano con barra", eq: ["bar"], reps: "8–10", tempo: "3-1-1-0", rir: 2, why: "Cadena posterior pesada y controlada." },
-  { id: "lib_sl_rdl", pattern: "hinge", muscles: { hamstrings: 1, glutes: 0.9, calves: 0.3, core: 0.3 }, kind: "eq", name: "RDL a una pierna con KB", eq: ["kb"], reps: "8–10 / pierna", tempo: "3-1-1-0", rir: 2, why: "Isquio, glúteo y propiocepción de tobillo." },
-  { id: "lib_kb_swing", pattern: "hinge", muscles: { glutes: 1, hamstrings: 0.8, core: 0.3, upperBack: 0.2 }, kind: "imp", name: "Swings con KB", eq: ["kb"], reps: "15", tempo: "Explosivo", rir: 2, why: "Potencia de cadera y pulso sin saltar." },
-  { id: "lib_hip_thrust", pattern: "hinge", muscles: { glutes: 1, hamstrings: 0.5, core: 0.2 }, kind: "imp", name: "Hip thrust con barra", eq: ["bar"], reps: "10–12", tempo: "2-2-1-0", rir: 2, why: "Máxima activación de glúteo en el sitio." },
-  { id: "lib_glute_bridge_1", pattern: "hinge", muscles: { glutes: 1, hamstrings: 0.5, core: 0.2 }, kind: "imp", name: "Puente de glúteo a una pierna", eq: ["bw"], reps: "10–12 / pierna", tempo: "2-1-1-0", rir: 2, why: "Estabilidad de cadera sin cargar la espalda." },
-
-  // Potencia y complejos (full)
-  { id: "lib_bar_thruster", pattern: "full", muscles: { quads: 1, shoulders: 1, glutes: 0.6, triceps: 0.5, core: 0.4 }, kind: "eq", name: "Thruster con barra", eq: ["bar"], reps: "6–8", tempo: "2-0-X-0", rir: 2, why: "Sentadilla frontal + empuje vertical explosivo." },
-  { id: "lib_kb_thruster", pattern: "full", muscles: { quads: 1, shoulders: 1, glutes: 0.6, triceps: 0.5, core: 0.4 }, kind: "imp", name: "Thruster con 2 KB", eq: ["kb"], reps: "8–10", tempo: "2-0-X-0", rir: 2, why: "Más libre para hombros y muñecas." },
-  { id: "lib_kb_complex", pattern: "full", muscles: { glutes: 0.8, quads: 0.7, shoulders: 0.7, hamstrings: 0.5, upperBack: 0.5, core: 0.5, triceps: 0.3 }, kind: "eq", name: "Complejo KB doble: 5 swing + 5 clean + 5 sentadilla + 5 press", eq: ["kb"], reps: "1 ronda (20 reps)", tempo: "Fluido", rir: 2, why: "Flujo completo de cuerpo entero." },
-  { id: "lib_bar_complex", pattern: "full", muscles: { quads: 0.8, glutes: 0.8, hamstrings: 0.7, upperBack: 0.7, shoulders: 0.7, lats: 0.4, core: 0.5, triceps: 0.3 }, kind: "imp", name: "Complejo con barra: 6 RDL + 6 remo + 6 sentadilla + 6 push press", eq: ["bar"], reps: "1 ronda (24 reps)", tempo: "Fluido", rir: 2, why: "Cadena posterior, tracción y pierna sin soltar la barra." },
-
-  // Core y abdomen (core)
-  { id: "lib_trx_fallout", pattern: "core", muscles: { core: 1, lats: 0.3, shoulders: 0.3 }, kind: "eq", name: "Fallout abdominal en correas", eq: ["trx"], reps: "8–12", tempo: "3-1-1-0", rir: 2, why: "Antiextensión intensa graduando la posición de los pies." },
-  { id: "lib_ab_wheel", pattern: "core", muscles: { core: 1, lats: 0.3, shoulders: 0.3 }, kind: "eq", name: "Rueda abdominal", eq: ["wheel"], reps: "8–12", tempo: "3-1-1-0", rir: 2, why: "Control total de abdomen y dorsal en el suelo." },
-  { id: "lib_trx_pike", pattern: "core", muscles: { core: 1, shoulders: 0.4, quads: 0.2 }, kind: "imp", name: "Pike o rodillas al pecho en correas", eq: ["trx"], reps: "10–12", tempo: "2-1-2-0", rir: 2, why: "Flexión de cadera con estabilidad de hombros." },
-  { id: "lib_board_crunch", pattern: "core", muscles: { core: 1 }, kind: "imp", name: "Abdominales en tabla inclinada", eq: ["board"], reps: "10–15", tempo: "2-1-2-0", rir: 2, why: "Flexión de tronco con bajada excéntrica lenta." },
-  { id: "lib_dips_lsit", pattern: "core", muscles: { core: 1, quads: 0.3, triceps: 0.3 }, kind: "eq", name: "L-sit en paralelas (o tuck)", eq: ["dips"], reps: "10–20 s", tempo: "Isométrico", rir: 2, why: "Isométrico de abdomen y flexores de cadera." },
-  { id: "lib_hanging_leg", pattern: "core", muscles: { core: 1, lats: 0.2 }, kind: "eq", name: "Elevaciones de piernas colgado", eq: ["ladder"], reps: "8–12", tempo: "2-1-2-0", rir: 2, why: "Abdomen colgado con retroversión pélvica." },
-  { id: "lib_hollow", pattern: "core", muscles: { core: 1 }, kind: "eq", name: "Hollow hold en el piso", eq: ["bw"], reps: "20–30 s", tempo: "Isométrico", rir: 2, why: "Tensión lumbar-abdominal sin ningún equipo." },
-
-  // Cardio y tobillos (run)
-  { id: "lib_bike_int", pattern: "run", muscles: { quads: 0.8, calves: 0.4, glutes: 0.4 }, kind: "imp", name: "Bici estática: 3 min fuerte + 1 min suave", eq: ["bike"], reps: "3 min fuertes", tempo: "Cadencia alta", rir: 3, why: "Intervalos aeróbicos con cero impacto en rodilla y tobillo." },
-  { id: "lib_power_walk", pattern: "run", muscles: { calves: 0.5, glutes: 0.4, quads: 0.3 }, kind: "eq", name: "Caminata rápida continua", eq: ["run"], reps: "4 min", tempo: "Ritmo fuerte", rir: 3, why: "Trabajo aeróbico suave para días sensibles." },
-  { id: "lib_kb_cardio", pattern: "run", muscles: { glutes: 0.7, hamstrings: 0.5, calves: 0.4, core: 0.3 }, kind: "imp", name: "Circuito sin impacto: swing 30 s + marcha 30 s", eq: ["kb"], reps: "3 min", tempo: "Continuo", rir: 3, why: "Cardio en casa sin despegar los pies." },
-];
 
 export const altFor = (exId, altId) => {
   if (!altId) return null;
