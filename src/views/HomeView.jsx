@@ -8,9 +8,11 @@ import { MAIN, TAG, DEFAULT_WEEK_TARGETS, WEEK_TARGET_PRESETS, countMainCodes } 
 import { PLANNABLE_FITBIT_CATALOG, findPlannableFitbit, plannedFitbitShortLabel } from "../lib/workouts.js";
 import { weekProgress, todayPlan, buildTodayBevelBanner } from "../lib/home.js";
 import { lastNight, isPoorSleep, fmtSleep } from "../lib/sleep.js";
+import { DEFAULT_LAYOUT_PREFS, getVisibleOrder, isCustomLayout, normalizeLayoutPrefs } from "../lib/layoutPrefs.js";
 import { Ring, Card, SectionTitle, btnCls } from "../components/ui.jsx";
 import { recoveryTone } from "../components/HealthRings.jsx";
 import { SheetDialog } from "../components/SheetDialog.jsx";
+import { LayoutSheet } from "../components/LayoutSheet.jsx";
 import { WorkoutLinkSheet } from "../components/WorkoutLinkSheet.jsx";
 import { DayAssignSheet, COUNT_AS_OPTIONS, countAsShortLabel } from "../components/DayAssignSheet.jsx";
 import { WorkoutIcon } from "../components/WorkoutIcon.jsx";
@@ -632,11 +634,16 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
   );
 }
 
-export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs, block, setBlock, goTrain, goHealth, wins, setWins, reviews, openReview, routineVariants, bevelHistory, workoutLinks = {}, onChangeWorkoutLink = null }) {
+export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs, block, setBlock, goTrain, goHealth, wins, setWins, reviews, openReview, routineVariants, bevelHistory, workoutLinks = {}, onChangeWorkoutLink = null, layoutPrefs = DEFAULT_LAYOUT_PREFS, setLayoutPrefs = null }) {
   const today = dkey();
   const [targetsOpen, setTargetsOpen] = useState(false);
   const [assignDayIdx, setAssignDayIdx] = useState(null);
   const [linkingWorkout, setLinkingWorkout] = useState(null);
+  const [layoutOpen, setLayoutOpen] = useState(false);
+  const normLayout = useMemo(() => normalizeLayoutPrefs(layoutPrefs), [layoutPrefs]);
+  const homeCustom = isCustomLayout("home", normLayout);
+  const hiddenHomeCount = normLayout.home.hidden.length;
+  const visibleIds = useMemo(() => getVisibleOrder("home", normLayout), [normLayout]);
   const [workouts] = usePersisted("workouts", []);
   const [fitbit] = useFitbitShortcut();
   const [sleep] = usePersisted("sleep", null);
@@ -674,16 +681,10 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
   const hasRings = bevelToday && (recScore != null || sleepScore != null || strain?.target);
   const recSub = rec?.mode === "missing" ? "Esperando a Fitbit" : rec?.label || (rec?.mode === "estimated" ? "Estimada" : "—");
 
-  return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-      <div className="min-w-0 space-y-5">
-        <div className="px-1">
-          <div className="text-[13px] font-medium text-muted">{DAYS_LONG[wp.todayIdx]} · Semana {week} · {bw.label}</div>
-          <h1 className="text-[34px] font-bold leading-tight tracking-tight">Hoy</h1>
-        </div>
-
-        {/* Anillos del día: Recuperación, Sueño y Strain (abren Salud) */}
-        {hasRings && (
+  const renderBlock = (id) => {
+    switch (id) {
+      case "rings":
+        return hasRings ? (
           <Card as="button" type="button" onClick={goHealth} className="block w-full text-left transition active:scale-[0.99]" aria-label="Ver Salud">
             <div className="grid grid-cols-3 gap-1 pt-1">
               <Ring size="xl" value={recScore} goal={100} display={recScore != null ? `${recScore}%` : "—"} label="Recuperación" sub={recSub} color={recScore == null ? "muted" : recTone === "good" ? "good" : recTone === "accent" ? "accent" : "warn"} />
@@ -697,153 +698,247 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
               </div>
             )}
           </Card>
-        )}
+        ) : null;
 
-        {/* Tarjeta de hoy: una sola acción principal */}
-        <div>
-          <SectionTitle
-            aside={
-              plan.state === "planned_fitbit"
-                ? (plan.plannedFitbit.countAs && plan.plannedFitbit.countAs !== "none"
-                    ? `Fitbit → ${countAsShortLabel(plan.plannedFitbit.countAs)}`
-                    : "Fitbit")
-                : (routine && plan.state !== "rest" ? routine.short : null)
-            }
-          >
-            {plan.state === "rest" ? "Descanso" : plan.state === "planned_fitbit" ? "Deporte de hoy" : "Entreno de hoy"}
-          </SectionTitle>
-          <Card glow={plan.state === "done" || plan.state === "fitbit" || plan.state === "planned_fitbit" ? "good" : plan.state === "rest" ? null : "accent"}>
-            <div className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-muted">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.07] px-2.5 py-1">{info.office ? <Building2 size={13} className="text-warn" /> : <Home size={13} />}{info.office ? "Oficina" : "Casa"}{(plan.state === "planned" || plan.state === "planned_fitbit") && !plan.evening ? ` · ${info.wake}` : ""}</span>
-              {(plan.state === "planned" || plan.state === "planned_fitbit") && plan.evening && <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.07] px-2.5 py-1"><Moon size={13} className="text-cool" />De noche</span>}
-              {!hasRings && night && <span className={`rounded-full bg-white/[0.07] px-2.5 py-1 ${isPoorSleep(night) ? "text-warn" : ""}`}>Dormiste {fmtSleep(night.min)}</span>}
-            </div>
+      case "today":
+        return (
+          <div>
+            <SectionTitle
+              aside={
+                plan.state === "planned_fitbit"
+                  ? (plan.plannedFitbit.countAs && plan.plannedFitbit.countAs !== "none"
+                      ? `Fitbit → ${countAsShortLabel(plan.plannedFitbit.countAs)}`
+                      : "Fitbit")
+                  : (routine && plan.state !== "rest" ? routine.short : null)
+              }
+            >
+              {plan.state === "rest" ? "Descanso" : plan.state === "planned_fitbit" ? "Deporte de hoy" : "Entreno de hoy"}
+            </SectionTitle>
+            <Card glow={plan.state === "done" || plan.state === "fitbit" || plan.state === "planned_fitbit" ? "good" : plan.state === "rest" ? null : "accent"}>
+              <div className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-muted">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.07] px-2.5 py-1">{info.office ? <Building2 size={13} className="text-warn" /> : <Home size={13} />}{info.office ? "Oficina" : "Casa"}{(plan.state === "planned" || plan.state === "planned_fitbit") && !plan.evening ? ` · ${info.wake}` : ""}</span>
+                {(plan.state === "planned" || plan.state === "planned_fitbit") && plan.evening && <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.07] px-2.5 py-1"><Moon size={13} className="text-cool" />De noche</span>}
+                {!hasRings && night && <span className={`rounded-full bg-white/[0.07] px-2.5 py-1 ${isPoorSleep(night) ? "text-warn" : ""}`}>Dormiste {fmtSleep(night.min)}</span>}
+              </div>
 
-            {plan.state === "rest" ? (
-              <>
-                <h3 className="flex items-center gap-2 text-[22px] font-bold leading-tight tracking-tight"><Coffee size={22} className="text-muted" />Hoy toca recuperar</h3>
-                <p className="mt-1 text-sm text-muted">Una caminata suave o 10 min de movilidad suman sin cargar rodillas ni tobillos.{next ? ` Lo siguiente: ${next.name}.` : ""}</p>
-                {banner && !hasRings && (
-                  <p className="mt-3 text-sm"><span className={`font-semibold ${bannerTitleCls}`}>{banner.title}.</span> {banner.text}</p>
-                )}
-                <button onClick={() => goTrain("low")} className={btnCls("ghost", "mt-4 w-full")}>
-                  <BatteryLow size={17} />Sesión suave de 20 min
-                </button>
-              </>
-            ) : plan.state === "planned_fitbit" ? (
-              <>
-                <h3 className="flex items-center gap-2 text-[22px] font-bold leading-tight tracking-tight">
-                  <WorkoutIcon workout={plan.plannedFitbit} size={22} className="shrink-0 text-good" />
-                  <span>Hoy toca {plan.plannedFitbit.label} (Fitbit)</span>
-                </h3>
-                <p className="mt-1 text-sm text-muted">
-                  Se registrará automáticamente al sincronizar Fitbit
-                  {plan.plannedFitbit.countAs && plan.plannedFitbit.countAs !== "none"
-                    ? ` y contará para tu meta semanal de ${countAsShortLabel(plan.plannedFitbit.countAs)}.`
-                    : " como actividad extra."}
-                </p>
-                <div className="mt-4 flex flex-wrap gap-2.5">
-                  <button type="button" onClick={() => goTrain("low")} className={btnCls("ghost", "min-w-0 flex-1 basis-[9.5rem]")}>
-                    <BatteryLow size={17} />Sesión suave
+              {plan.state === "rest" ? (
+                <>
+                  <h3 className="flex items-center gap-2 text-[22px] font-bold leading-tight tracking-tight"><Coffee size={22} className="text-muted" />Hoy toca recuperar</h3>
+                  <p className="mt-1 text-sm text-muted">Una caminata suave o 10 min de movilidad suman sin cargar rodillas ni tobillos.{next ? ` Lo siguiente: ${next.name}.` : ""}</p>
+                  {banner && !hasRings && (
+                    <p className="mt-3 text-sm"><span className={`font-semibold ${bannerTitleCls}`}>{banner.title}.</span> {banner.text}</p>
+                  )}
+                  <button onClick={() => goTrain("low")} className={btnCls("ghost", "mt-4 w-full")}>
+                    <BatteryLow size={17} />Sesión suave de 20 min
                   </button>
-                  <button type="button" onClick={() => goTrain("free")} className={btnCls("ghost", "min-w-0 flex-1 basis-[9.5rem]")}>
-                    <Dumbbell size={17} />Entreno libre
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <h3 className="text-[22px] font-bold leading-tight tracking-tight">{routine.name}</h3>
-                <p className="mt-1 text-sm text-muted">{routine.focus}</p>
-                <div className="mt-3 flex gap-5">
-                  <div className="text-xs text-muted"><b className="block font-mono text-[17px] font-bold text-fg">~{routine.minutes} min</b>Duración</div>
-                  {strain?.target && <div className="text-xs text-muted"><b className="block font-mono text-[17px] font-bold text-fg">{strain.target.min}–{strain.target.max}%</b>Strain meta</div>}
-                </div>
-                {banner && !hasRings && (
-                  <p className="mt-3 text-sm"><span className={`font-semibold ${bannerTitleCls}`}>{banner.title}</span> {banner.text}</p>
-                )}
-                {banner?.offerLow && (
-                  <button onClick={() => goTrain("low")} className={btnCls("soft-warn", "mt-3 w-full")}>
-                    <BatteryLow size={17} />Cambiar a sesión suave
-                  </button>
-                )}
-                {plan.state === "done" && (
-                  <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-good"><Check size={16} />Hecha hoy</p>
-                )}
-                {plan.state === "fitbit" && (
-                  <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-good">
-                    <Watch size={16} />
-                    {todayFitSession
-                      ? `Fitbit ya la registró hoy (${todayFitSession.type} · ${todayFitSession.min} min)`
-                      : "Fitbit ya la registró hoy"}
+                </>
+              ) : plan.state === "planned_fitbit" ? (
+                <>
+                  <h3 className="flex items-center gap-2 text-[22px] font-bold leading-tight tracking-tight">
+                    <WorkoutIcon workout={plan.plannedFitbit} size={22} className="shrink-0 text-good" />
+                    <span>Hoy toca {plan.plannedFitbit.label} (Fitbit)</span>
+                  </h3>
+                  <p className="mt-1 text-sm text-muted">
+                    Se registrará automáticamente al sincronizar Fitbit
+                    {plan.plannedFitbit.countAs && plan.plannedFitbit.countAs !== "none"
+                      ? ` y contará para tu meta semanal de ${countAsShortLabel(plan.plannedFitbit.countAs)}.`
+                      : " como actividad extra."}
                   </p>
-                )}
-                <div className="mt-4 flex gap-2.5">
-                  {plan.state === "planned" ? (
-                    <>
-                      <button onClick={() => goTrain(plan.rid)} className={btnCls("primary", "flex-1")}>
-                        <Play size={17} fill="currentColor" />Empezar
-                      </button>
-                      {!fitbit.hidden && (
-                        <a href={buildFitbitShortcutUrl(fitbit.name)} onClick={() => goTrain(plan.rid)} className={btnCls("ghost", "flex-1")}>
-                          <Watch size={17} />Con Fitbit
-                        </a>
-                      )}
-                    </>
-                  ) : (
-                    <button onClick={() => goTrain(plan.rid)} className={btnCls("ghost", "w-full")}>
-                      Ver rutina<ChevronRight size={16} />
+                  <div className="mt-4 flex flex-wrap gap-2.5">
+                    <button type="button" onClick={() => goTrain("low")} className={btnCls("ghost", "min-w-0 flex-1 basis-[9.5rem]")}>
+                      <BatteryLow size={17} />Sesión suave
+                    </button>
+                    <button type="button" onClick={() => goTrain("free")} className={btnCls("ghost", "min-w-0 flex-1 basis-[9.5rem]")}>
+                      <Dumbbell size={17} />Entreno libre
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h3 className="text-[22px] font-bold leading-tight tracking-tight">{routine.name}</h3>
+                  <p className="mt-1 text-sm text-muted">{routine.focus}</p>
+                  <div className="mt-3 flex gap-5">
+                    <div className="text-xs text-muted"><b className="block font-mono text-[17px] font-bold text-fg">~{routine.minutes} min</b>Duración</div>
+                    {strain?.target && <div className="text-xs text-muted"><b className="block font-mono text-[17px] font-bold text-fg">{strain.target.min}–{strain.target.max}%</b>Strain meta</div>}
+                  </div>
+                  {banner && !hasRings && (
+                    <p className="mt-3 text-sm"><span className={`font-semibold ${bannerTitleCls}`}>{banner.title}</span> {banner.text}</p>
+                  )}
+                  {banner?.offerLow && (
+                    <button onClick={() => goTrain("low")} className={btnCls("soft-warn", "mt-3 w-full")}>
+                      <BatteryLow size={17} />Cambiar a sesión suave
                     </button>
                   )}
-                </div>
-              </>
-            )}
-          </Card>
-        </div>
+                  {plan.state === "done" && (
+                    <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-good"><Check size={16} />Hecha hoy</p>
+                  )}
+                  {plan.state === "fitbit" && (
+                    <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-good">
+                      <Watch size={16} />
+                      {todayFitSession
+                        ? `Fitbit ya la registró hoy (${todayFitSession.type} · ${todayFitSession.min} min)`
+                        : "Fitbit ya la registró hoy"}
+                    </p>
+                  )}
+                  <div className="mt-4 flex gap-2.5">
+                    {plan.state === "planned" ? (
+                      <>
+                        <button onClick={() => goTrain(plan.rid)} className={btnCls("primary", "flex-1")}>
+                          <Play size={17} fill="currentColor" />Empezar
+                        </button>
+                        {!fitbit.hidden && (
+                          <a href={buildFitbitShortcutUrl(fitbit.name)} onClick={() => goTrain(plan.rid)} className={btnCls("ghost", "flex-1")}>
+                            <Watch size={17} />Con Fitbit
+                          </a>
+                        )}
+                      </>
+                    ) : (
+                      <button onClick={() => goTrain(plan.rid)} className={btnCls("ghost", "w-full")}>
+                        Ver rutina<ChevronRight size={16} />
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </Card>
+          </div>
+        );
 
-        {/* Anillos de la semana */}
-        <div>
-          <SectionTitle aside={`${prog.sessions.value} de ${prog.sessions.goal} sesiones`}>Esta semana</SectionTitle>
-          <Card>
-            <div className="grid grid-cols-3 gap-2">
-              <Ring value={prog.sessions.value} goal={prog.sessions.goal} label="Sesiones" sub={`de ${prog.sessions.goal}`} color="accent" />
-              <Ring value={prog.habits.value} goal={prog.habits.goal} label="Hábitos" sub={`días de ${prog.habits.goal}`} color="good" />
-              <Ring value={prog.minutes.value} goal={prog.minutes.goal} label="Minutos" sub={`Fitbit · meta ${prog.minutes.goal}`} color="cool" />
-            </div>
-            {prog.extraCount > 0 && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs">
-                <span className="inline-flex items-center gap-1.5 font-medium text-cool">
-                  <Footprints size={13} aria-hidden="true" />Actividad extra
-                </span>
-                <span className="font-mono text-muted tabular-nums">
-                  {prog.extraCount} {prog.extraCount === 1 ? "caminata" : "caminatas"} · {prog.extraMin} min
-                </span>
+      case "weekRings":
+        return (
+          <div>
+            <SectionTitle aside={`${prog.sessions.value} de ${prog.sessions.goal} sesiones`}>Esta semana</SectionTitle>
+            <Card>
+              <div className="grid grid-cols-3 gap-2">
+                <Ring value={prog.sessions.value} goal={prog.sessions.goal} label="Sesiones" sub={`de ${prog.sessions.goal}`} color="accent" />
+                <Ring value={prog.habits.value} goal={prog.habits.goal} label="Hábitos" sub={`días de ${prog.habits.goal}`} color="good" />
+                <Ring value={prog.minutes.value} goal={prog.minutes.goal} label="Minutos" sub={`Fitbit · meta ${prog.minutes.goal}`} color="cool" />
               </div>
-            )}
-          </Card>
+              {prog.extraCount > 0 && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-cool">
+                    <Footprints size={13} aria-hidden="true" />Actividad extra
+                  </span>
+                  <span className="font-mono text-muted tabular-nums">
+                    {prog.extraCount} {prog.extraCount === 1 ? "caminata" : "caminatas"} · {prog.extraMin} min
+                  </span>
+                </div>
+              )}
+            </Card>
+          </div>
+        );
+
+      case "weekPlan":
+        return (
+          <WeekSection
+            wp={wp}
+            log={log}
+            routineVariants={routineVariants}
+            onOpenTargets={() => setTargetsOpen(true)}
+            onOpenDayAssign={(dayIdx) => setAssignDayIdx(dayIdx)}
+            onOpenLink={(workoutId, dayIdx, fallbackEntry) => setLinkingWorkout({ workoutId, dayIdx, fallbackEntry })}
+          />
+        );
+
+      case "habits":
+        return (
+          <div>
+            <SectionTitle>Hábitos de hoy</SectionTitle>
+            <Card>
+              <HabitsMini habits={habits} setHabits={setHabits} habitDefs={habitDefs} />
+            </Card>
+          </div>
+        );
+
+      case "identity":
+        return <IdentityCard wp={wp} log={log} setLog={setLog} habits={habits} habitDefs={habitDefs} workoutLinks={workoutLinks} />;
+
+      case "review":
+        return <ReviewCard wins={wins} setWins={setWins} reviews={reviews} onOpenReview={openReview} />;
+
+      case "block":
+        return <BlockCard block={block} setBlock={setBlock} />;
+
+      default:
+        return null;
+    }
+  };
+
+  const rendered = visibleIds
+    .map((id) => ({ id, el: renderBlock(id) }))
+    .filter((item) => item.el !== null);
+  const splitIdx = Math.ceil(rendered.length / 2);
+  const mainItems = rendered.slice(0, splitIdx);
+  const asideItems = rendered.slice(splitIdx);
+
+  return (
+    <div className={asideItems.length > 0 ? "grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]" : "grid gap-5"}>
+      <div className="min-w-0 space-y-5">
+        <div className="flex items-end justify-between gap-3 px-1">
+          <div className="min-w-0">
+            <div className="text-[13px] font-medium text-muted">{DAYS_LONG[wp.todayIdx]} · Semana {week} · {bw.label}</div>
+            <h1 className="text-[34px] font-bold leading-tight tracking-tight">Hoy</h1>
+          </div>
+          {setLayoutPrefs && (
+            <button
+              type="button"
+              onClick={() => setLayoutOpen(true)}
+              aria-label={homeCustom ? "Ordenar bloques de Inicio (personalizado)" : "Ordenar bloques de Inicio"}
+              className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-2xl px-3 py-2 text-xs font-semibold transition active:scale-[0.98] ${
+                homeCustom
+                  ? "bg-accent/15 text-accent ring-1 ring-inset ring-accent/40 hover:bg-accent/25"
+                  : "bg-white/[0.08] text-fg hover:bg-white/[0.13]"
+              }`}
+            >
+              <SlidersHorizontal size={14} aria-hidden="true" />
+              <span>Ordenar</span>
+              {homeCustom && (
+                hiddenHomeCount > 0 ? (
+                  <span className="rounded-full bg-accent/20 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums leading-none text-accent">
+                    −{hiddenHomeCount}
+                  </span>
+                ) : (
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+                )
+              )}
+            </button>
+          )}
         </div>
 
-        <WeekSection
-          wp={wp}
-          log={log}
-          routineVariants={routineVariants}
-          onOpenTargets={() => setTargetsOpen(true)}
-          onOpenDayAssign={(dayIdx) => setAssignDayIdx(dayIdx)}
-          onOpenLink={(workoutId, dayIdx, fallbackEntry) => setLinkingWorkout({ workoutId, dayIdx, fallbackEntry })}
-        />
+        {mainItems.map(({ id, el }) => (
+          <div key={id} className="min-w-0" data-widget-id={id}>
+            {el}
+          </div>
+        ))}
+
+        {rendered.length === 0 && (
+          <Card>
+            <p className="text-sm text-muted">
+              No hay bloques visibles disponibles ahora mismo.
+            </p>
+            {setLayoutPrefs && (
+              <button
+                type="button"
+                onClick={() => setLayoutOpen(true)}
+                className={btnCls("ghost", "mt-3 min-h-[44px] w-full text-sm")}
+              >
+                <SlidersHorizontal size={15} aria-hidden="true" />
+                Mostrar otros bloques
+              </button>
+            )}
+          </Card>
+        )}
       </div>
 
-      <aside className="grid min-w-0 content-start gap-5 md:grid-cols-2 xl:grid-cols-1">
-        <div>
-          <SectionTitle>Hábitos de hoy</SectionTitle>
-          <Card>
-            <HabitsMini habits={habits} setHabits={setHabits} habitDefs={habitDefs} />
-          </Card>
-        </div>
-        <IdentityCard wp={wp} log={log} setLog={setLog} habits={habits} habitDefs={habitDefs} workoutLinks={workoutLinks} />
-        <ReviewCard wins={wins} setWins={setWins} reviews={reviews} onOpenReview={openReview} />
-        <BlockCard block={block} setBlock={setBlock} />
-      </aside>
+      {asideItems.length > 0 && (
+        <aside className="grid min-w-0 content-start gap-5 md:grid-cols-2 xl:grid-cols-1">
+          {asideItems.map(({ id, el }) => (
+            <div key={id} className="min-w-0" data-widget-id={id}>
+              {el}
+            </div>
+          ))}
+        </aside>
+      )}
 
       {targetsOpen && (
         <WeekTargetsSheet
@@ -885,6 +980,15 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
           />
         ) : null;
       })()}
+
+      {layoutOpen && setLayoutPrefs && (
+        <LayoutSheet
+          section="home"
+          layoutPrefs={normLayout}
+          onChangeLayout={setLayoutPrefs}
+          onClose={() => setLayoutOpen(false)}
+        />
+      )}
     </div>
   );
 }

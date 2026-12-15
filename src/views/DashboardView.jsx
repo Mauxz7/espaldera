@@ -1,9 +1,10 @@
 import { useState, useMemo, useEffect } from "react";
 import { ResponsiveContainer, ComposedChart, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Cell } from "recharts";
-import { Dumbbell, Activity, X, Zap, Trophy, Footprints, ClipboardPaste, Save, Trash2, Moon, Flame, TrendingUp, TrendingDown, CalendarDays, HeartPulse } from "lucide-react";
+import { Dumbbell, Activity, X, Zap, Trophy, Footprints, ClipboardPaste, Save, Trash2, Moon, Flame, TrendingUp, TrendingDown, CalendarDays, HeartPulse, SlidersHorizontal } from "lucide-react";
 import { pad, dkey, fromKey, addDays, mondayOf, DAYS, DAYS_LONG, fmtShort, fmtInt, fmtSleep, hhmm } from "../lib/dates.js";
 import { GH_SEED, SAMPLE_EMAIL, parseHealth, deriveWeek, fmtRange, hideHealthWeek, findWorkoutStrain } from "../lib/health.js";
 import { computeStreak } from "../lib/planner.js";
+import { DEFAULT_LAYOUT_PREFS, getVisibleOrder, isCustomLayout, normalizeLayoutPrefs } from "../lib/layoutPrefs.js";
 import { routineById } from "../data/program.js";
 import { hasFreeWorkout } from "../lib/metrics.js";
 import { WORKOUT_KINDS, KIND_LABELS, validWorkouts, lastWeeks, isExtraActivity, isTrainingWorkout } from "../lib/workouts.js";
@@ -14,6 +15,7 @@ import { HealthMonitor } from "../components/HealthMonitor.jsx";
 import { FitnessSection } from "../components/FitnessSection.jsx";
 import { BiomarkersSection } from "../components/BiomarkersSection.jsx";
 import { HealthSheets } from "../components/HealthSheets.jsx";
+import { LayoutSheet } from "../components/LayoutSheet.jsx";
 import { ShiftWeeklyReport } from "../components/ShiftWeeklyReport.jsx";
 
 const KIND_COLOR = {
@@ -381,13 +383,21 @@ export function DashboardView({
   wins = [],
   reviews = {},
   onOpenReview = null,
+  layoutPrefs = DEFAULT_LAYOUT_PREFS,
+  setLayoutPrefs = null,
 }) {
   const [subTab, setSubTab] = useState("daily"); // "daily" | "weekly"
   const [activeSheet, setActiveSheet] = useState(null); // null | "recovery" | "sleep" | "strain"
+  const [layoutOpen, setLayoutOpen] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [editing, setEditing] = useState(null);
   const [confirmDel, setConfirmDel] = useState(null);
   const [sel, setSel] = useState(null);
+
+  const normLayout = useMemo(() => normalizeLayoutPrefs(layoutPrefs), [layoutPrefs]);
+  const healthCustom = isCustomLayout("health", normLayout);
+  const hiddenHealthCount = normLayout.health.hidden.length;
+  const visibleHealthIds = useMemo(() => getVisibleOrder("health", normLayout), [normLayout]);
 
   const todayKey = dkey();
   const navDates = useMemo(() => {
@@ -464,13 +474,99 @@ export function DashboardView({
     setSel(null);
   };
 
+  const renderDailyBlock = (id) => {
+    switch (id) {
+      case "rings":
+        return (
+          <HealthRings
+            day={activeDay}
+            selectedDate={selectedDate}
+            todayKey={todayKey}
+            canPrev={canPrevDate}
+            canNext={canNextDate}
+            onPrev={goPrevDate}
+            onNext={goNextDate}
+            onToday={goTodayDate}
+            onOpenSheet={setActiveSheet}
+            vitals={vitals}
+            fitbitSync={fitbitSync}
+            onSyncFitbit={onSyncFitbit}
+            onDismissFitbitMessage={onDismissFitbitMessage}
+            hasSyncConfig={hasSyncConfig}
+            onOpenSettings={onOpenSettings}
+          />
+        );
+      case "monitor":
+        return (
+          <HealthMonitor
+            vitals={vitals}
+            sleep={sleep}
+            bevelHistory={bevelHistory}
+            selectedDate={selectedDate}
+            todayKey={todayKey}
+          />
+        );
+      case "fitness":
+        return (
+          <FitnessSection
+            bevelHistory={bevelHistory}
+            workouts={workouts}
+            setLog={setLog}
+            log={log}
+            customExercises={customExercises}
+            soreness={soreness}
+            setSoreness={setSoreness}
+            selectedDate={selectedDate}
+            todayKey={todayKey}
+          />
+        );
+      case "biomarkers":
+        return (
+          <BiomarkersSection
+            vitals={vitals}
+            health={health}
+            selectedDate={selectedDate}
+            todayKey={todayKey}
+          />
+        );
+      case "workouts":
+        return <WorkoutsSection workouts={workouts} log={log} setLog={setLog} bevelHistory={bevelHistory} />;
+      default:
+        return null;
+    }
+  };
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3 px-1">
+      <div className="flex items-end justify-between gap-3 px-1">
         <div className="min-w-0">
           <div className="text-[13px] font-medium text-muted">Salud · seguimiento diario y semanal</div>
           <h1 className="text-[34px] font-bold leading-tight tracking-tight">Salud</h1>
         </div>
+        {subTab === "daily" && setLayoutPrefs && (
+          <button
+            type="button"
+            onClick={() => setLayoutOpen(true)}
+            aria-label={healthCustom ? "Ordenar bloques de Salud (personalizado)" : "Ordenar bloques de Salud"}
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-2xl px-3 py-2 text-xs font-semibold transition active:scale-[0.98] ${
+              healthCustom
+                ? "bg-accent/15 text-accent ring-1 ring-inset ring-accent/40 hover:bg-accent/25"
+                : "bg-white/[0.08] text-fg hover:bg-white/[0.13]"
+            }`}
+          >
+            <SlidersHorizontal size={14} aria-hidden="true" />
+            <span>Ordenar</span>
+            {healthCustom && (
+              hiddenHealthCount > 0 ? (
+                <span className="rounded-full bg-accent/20 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums leading-none text-accent">
+                  −{hiddenHealthCount}
+                </span>
+              ) : (
+                <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+              )
+            )}
+          </button>
+        )}
       </div>
 
       {/* Sub-pestañas: Resumen diario (por defecto) / Reportes semanales */}
@@ -504,62 +600,15 @@ export function DashboardView({
       <div role="tabpanel" aria-labelledby="health-tab-daily" hidden={subTab !== "daily"}>
         {subTab === "daily" && (
           <div className="space-y-5">
-            <HealthRings
-              day={activeDay}
-              selectedDate={selectedDate}
-              todayKey={todayKey}
-              canPrev={canPrevDate}
-              canNext={canNextDate}
-              onPrev={goPrevDate}
-              onNext={goNextDate}
-              onToday={goTodayDate}
-              onOpenSheet={setActiveSheet}
-              vitals={vitals}
-              fitbitSync={fitbitSync}
-              onSyncFitbit={onSyncFitbit}
-              onDismissFitbitMessage={onDismissFitbitMessage}
-              hasSyncConfig={hasSyncConfig}
-              onOpenSettings={onOpenSettings}
-            />
-            <HealthMonitor
-              vitals={vitals}
-              sleep={sleep}
-              bevelHistory={bevelHistory}
-              selectedDate={selectedDate}
-              todayKey={todayKey}
-            />
-            <FitnessSection
-              bevelHistory={bevelHistory}
-              workouts={workouts}
-              setLog={setLog}
-              log={log}
-              customExercises={customExercises}
-              soreness={soreness}
-              setSoreness={setSoreness}
-              selectedDate={selectedDate}
-              todayKey={todayKey}
-            />
-            <BiomarkersSection
-              vitals={vitals}
-              health={health}
-              selectedDate={selectedDate}
-              todayKey={todayKey}
-            />
-            <WorkoutsSection workouts={workouts} log={log} setLog={setLog} bevelHistory={bevelHistory} />
-            {activeSheet && (
-              <HealthSheets
-                activeSheet={activeSheet}
-                onClose={() => setActiveSheet(null)}
-                bevelHistory={bevelHistory}
-                day={activeDay}
-                selectedDate={selectedDate}
-                todayKey={todayKey}
-                canPrev={canPrevDate}
-                canNext={canNextDate}
-                onPrev={goPrevDate}
-                onNext={goNextDate}
-              />
-            )}
+            {visibleHealthIds.map((id) => {
+              const el = renderDailyBlock(id);
+              if (!el) return null;
+              return (
+                <div key={id} className="min-w-0" data-widget-id={id}>
+                  {el}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -748,6 +797,30 @@ export function DashboardView({
           </div>
         )}
       </div>
+
+      {activeSheet && (
+        <HealthSheets
+          activeSheet={activeSheet}
+          onClose={() => setActiveSheet(null)}
+          bevelHistory={bevelHistory}
+          day={activeDay}
+          selectedDate={selectedDate}
+          todayKey={todayKey}
+          canPrev={canPrevDate}
+          canNext={canNextDate}
+          onPrev={goPrevDate}
+          onNext={goNextDate}
+        />
+      )}
+
+      {layoutOpen && setLayoutPrefs && (
+        <LayoutSheet
+          section="health"
+          layoutPrefs={normLayout}
+          onChangeLayout={setLayoutPrefs}
+          onClose={() => setLayoutOpen(false)}
+        />
+      )}
 
       {showImport && <ImportPanel initial={editing} onSave={saveWeek} onClose={() => { setShowImport(false); setEditing(null); }} />}
     </div>
