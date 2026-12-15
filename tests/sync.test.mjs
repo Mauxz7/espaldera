@@ -201,3 +201,29 @@ test("SYNC_KEYS incluye workoutLinks y se sincroniza con retrocompatibilidad", a
   await b.sync();
   assert.deepEqual(await b.read("workoutLinks"), linksSample);
 });
+
+test("SYNC_KEYS incluye layoutPrefs y se sincroniza con retrocompatibilidad", async () => {
+  const { SYNC_KEYS } = await import("../src/lib/storage.js");
+  assert.ok(SYNC_KEYS.includes("layoutPrefs"));
+
+  const oldDev = await device("lp0");
+  await oldDev.sync();
+  assert.equal(await oldDev.read("layoutPrefs"), undefined);
+
+  const a = await device("lp1");
+  const b = await device("lp2");
+  const layoutSample = {
+    home: {
+      order: ["weekPlan", "rings", "today", "weekRings", "habits", "identity", "review", "block"],
+      hidden: ["block"],
+    },
+    health: {
+      order: ["workouts", "rings", "monitor", "fitness", "biomarkers"],
+      hidden: [],
+    },
+  };
+  await a.write("layoutPrefs", layoutSample, 11000);
+  await a.sync();
+  await b.sync();
+  assert.deepEqual(await b.read("layoutPrefs"), layoutSample);
+});

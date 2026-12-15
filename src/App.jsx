@@ -13,6 +13,7 @@ import { dkey, addDays } from "./lib/dates.js";
 import { DEFAULT_HABIT_DEFS } from "./data/habits.js";
 import { useWeekPlan } from "./lib/planner.js";
 import { DEFAULT_HEALTH_PREFS, computeBevelHistory } from "./lib/bevel.js";
+import { DEFAULT_LAYOUT_PREFS } from "./lib/layoutPrefs.js";
 import { useCalendarSync } from "./lib/calendar.js";
 import { unlockTimerAudio, REST_TIMER_STORAGE_KEY, sanitizeRestoredTimer } from "./lib/timerSound.js";
 import { SyncBadge } from "./components/ui.jsx";
@@ -72,6 +73,7 @@ export default function App() {
   const [workouts] = usePersisted("workouts", []); // de Fitbit; solo lectura
   const [vitals] = usePersisted("vitals", {}); // de Fitbit; solo lectura
   const [healthPrefs, setHealthPrefs] = usePersisted("healthPrefs", DEFAULT_HEALTH_PREFS);
+  const [layoutPrefs, setLayoutPrefs] = usePersisted("layoutPrefs", DEFAULT_LAYOUT_PREFS);
   const today = dkey();
   const bevelHistory = useMemo(
     () => computeBevelHistory({ sleep, workouts, vitals, setLog: seriesLog, sets, loads, log, block, healthPrefs, today }),
@@ -415,10 +417,10 @@ export default function App() {
           <SyncBadge />
         </header>
         <div className="mx-auto max-w-6xl">
-          {tab === "home" && <HomeView wp={wp} log={log} setLog={seriesLog} habits={habits} setHabits={setHabits} habitDefs={habitDefs} block={block} setBlock={setBlock} goTrain={goTrain} goHealth={goHealth} wins={wins} setWins={setWins} reviews={reviews} openReview={openReview} routineVariants={routineVariants} bevelHistory={bevelHistory} workoutLinks={workoutLinks} onChangeWorkoutLink={wp.setWorkoutLink} />}
+          {tab === "home" && <HomeView wp={wp} log={log} setLog={seriesLog} habits={habits} setHabits={setHabits} habitDefs={habitDefs} block={block} setBlock={setBlock} goTrain={goTrain} goHealth={goHealth} wins={wins} setWins={setWins} reviews={reviews} openReview={openReview} routineVariants={routineVariants} bevelHistory={bevelHistory} workoutLinks={workoutLinks} onChangeWorkoutLink={wp.setWorkoutLink} layoutPrefs={layoutPrefs} setLayoutPrefs={setLayoutPrefs} />}
           {tab === "review" && <ReviewView wp={wp} log={log} setLog={seriesLog} habits={habits} habitDefs={habitDefs} wins={wins} setWins={setWins} reviews={reviews} setReviews={setReviews} onBack={goHome} weeklyEmail={weeklyEmail} onSendWeeklyEmail={sendWeeklyEmailNow} onDismissWeeklyEmailMessage={dismissWeeklyEmailMessage} hasSyncConfig={Boolean(Sync.cfg())} onOpenSettings={goSettings} workoutLinks={workoutLinks} />}
           {tab === "train" && <TrainView key={trainRid || "auto"} initialRid={trainRid} sets={sets} setSets={setSets} seriesLog={seriesLog} setSeriesLog={setSeriesLog} log={log} setLog={setLog} block={block} swaps={swaps} setSwaps={setSwaps} loads={loads} setLoads={setLoads} lastLoads={lastLoads} setLastLoads={setLastLoads} routineVariants={routineVariants} setRoutineVariants={setRoutineVariants} skips={skips} setSkips={setSkips} customExercises={customExercises} setCustomExercises={setCustomExercises} freeSessions={freeSessions} setFreeSessions={setFreeSessions} soreness={soreness} timer={timer} setTimer={setTimer} startTimer={startTimer} openWarmup={() => setWarmup(true)} wp={wp} bevelHistory={bevelHistory} />}
-          {tab === "fitbit" && <DashboardView health={health} setHealth={setHealth} log={log} bevelHistory={bevelHistory} vitals={vitals} sleep={sleep} workouts={workouts} setLog={seriesLog} customExercises={customExercises} soreness={soreness} setSoreness={setSoreness} workoutLinks={workoutLinks} fitbitSync={fitbitSync} onSyncFitbit={() => syncFitbitNow({ manual: true })} onDismissFitbitMessage={dismissFitbitMessage} hasSyncConfig={Boolean(Sync.cfg())} onOpenSettings={goSettings} habits={habits} habitDefs={habitDefs} wins={wins} reviews={reviews} onOpenReview={openReview} />}
+          {tab === "fitbit" && <DashboardView health={health} setHealth={setHealth} log={log} bevelHistory={bevelHistory} vitals={vitals} sleep={sleep} workouts={workouts} setLog={seriesLog} customExercises={customExercises} soreness={soreness} setSoreness={setSoreness} workoutLinks={workoutLinks} fitbitSync={fitbitSync} onSyncFitbit={() => syncFitbitNow({ manual: true })} onDismissFitbitMessage={dismissFitbitMessage} hasSyncConfig={Boolean(Sync.cfg())} onOpenSettings={goSettings} habits={habits} habitDefs={habitDefs} wins={wins} reviews={reviews} onOpenReview={openReview} layoutPrefs={layoutPrefs} setLayoutPrefs={setLayoutPrefs} />}
           {tab === "settings" && <SettingsView habitDefs={habitDefs} setHabitDefs={setHabitDefs} reminderCard={<ReminderCard rem={rem} />} healthPrefs={healthPrefs} setHealthPrefs={setHealthPrefs} weeklyEmail={weeklyEmail} onSendWeeklyEmail={sendWeeklyEmailNow} onDismissWeeklyEmailMessage={dismissWeeklyEmailMessage} />}
           {tab === "habits" && <HabitsView habits={habits} setHabits={setHabits} habitDefs={habitDefs} tomorrow={wp.info(dkey(addDays(new Date(), 1)))} tonight={wp.info(dkey())} routineVariants={routineVariants} />}
         </div>
