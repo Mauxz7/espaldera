@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, ArrowUpDown, Dumbbell, Flame } from "lucide-react";
-import { muscleGroups, toggleSoreness, FRESH_STATUS } from "../lib/metrics.js";
+import { muscleGroups, projectMuscleFreshness, toggleSoreness, FRESH_STATUS } from "../lib/metrics.js";
 import { dkey, fromKey, addDays, fmtShort, DAYS } from "../lib/dates.js";
 import { SheetDialog } from "./SheetDialog.jsx";
 import { StatusDot, btnCls } from "./ui.jsx";
@@ -23,8 +23,9 @@ const DOT = { good: "bg-good", accent: "bg-accent", warn: "bg-warn" };
 const SEG = { good: "bg-good", accent: "bg-accent", warn: "bg-warn", strain: "bg-strain", cool: "bg-cool" };
 
 const shiftKey = (k, n) => dkey(addDays(fromKey(k), n));
-const dayLabel = (k, today) => {
+const dayLabel = (k, today, tomorrowKey) => {
   if (k === today) return `Hoy, ${fmtShort(k)}`;
+  if (k === tomorrowKey) return `Mañana, ${fmtShort(k)} · en teoría`;
   if (k === shiftKey(today, -1)) return `Ayer, ${fmtShort(k)}`;
   return `${DAYS[(fromKey(k).getDay() + 6) % 7]}, ${fmtShort(k)}`;
 };
@@ -43,19 +44,79 @@ function Segments({ frac, tone }) {
 
 /**
  * Hoja «Grupos musculares»: mapa corporal + lista con Frescura / Carga / Volumen,
- * filtro por estado y navegación por días.
+ * filtro por estado y navegación por días (incluyendo proyección teórica «Mañana»).
  */
-export function MuscleGroupsSheet({ setLog, log, workouts, customExercises = [], soreness = {}, setSoreness = null, initialDate, todayKey, onClose }) {
+export function MuscleGroupsSheet({
+  setLog,
+  log,
+  workouts,
+  customExercises = [],
+  soreness = {},
+  setSoreness = null,
+  initialDate,
+  todayKey,
+  initialHorizon = "today",
+  assumePlannedToday = false,
+  plannedTodayRid = null,
+  plannedTodayFitbit = null,
+  doneToday = null,
+  routineVariants = {},
+  weekTargets = null,
+  tomorrowDoneCodes = null,
+  plannedTomorrowRid = null,
+  onClose,
+}) {
   const today = todayKey || dkey();
-  const [date, setDate] = useState(initialDate || today);
+  const tomorrowKey = shiftKey(today, 1);
+  const [date, setDate] = useState(() => {
+    const base = initialDate || today;
+    return initialHorizon === "tomorrow" && base === today ? tomorrowKey : base;
+  });
   const [tab, setTab] = useState("fresh");
   const [filter, setFilter] = useState("all");
   const [asc, setAsc] = useState(true);
   const [picked, setPicked] = useState(null);
 
+  const isTomorrow = date === tomorrowKey;
+  const projection = useMemo(() => {
+    if (!isTomorrow) return null;
+    return projectMuscleFreshness(setLog, today, {
+      log,
+      workouts,
+      customExercises,
+      soreness,
+      assumePlannedToday,
+      plannedTodayRid,
+      plannedTodayFitbit,
+      doneToday,
+      routineVariants,
+      weekTargets,
+      tomorrowDoneCodes,
+      plannedTomorrowRid,
+    });
+  }, [
+    isTomorrow,
+    setLog,
+    today,
+    log,
+    workouts,
+    customExercises,
+    soreness,
+    assumePlannedToday,
+    plannedTodayRid,
+    plannedTodayFitbit,
+    doneToday,
+    routineVariants,
+    weekTargets,
+    tomorrowDoneCodes,
+    plannedTomorrowRid,
+  ]);
+
   const { groups, counts } = useMemo(
-    () => muscleGroups(setLog, date, { log, workouts, customExercises, soreness }),
-    [setLog, log, workouts, customExercises, soreness, date],
+    () => (projection
+      ? { groups: projection.groups, counts: projection.counts }
+      : muscleGroups(setLog, date, { log, workouts, customExercises, soreness })),
+    [projection, setLog, date, log, workouts, customExercises, soreness],
   );
   const maxSets = Math.max(1, ...groups.map((g) => g.sets));
   const maxReps = Math.max(1, ...groups.map((g) => g.reps));
@@ -141,14 +202,22 @@ export function MuscleGroupsSheet({ setLog, log, workouts, customExercises = [],
 
         {/* Día */}
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setDate((d) => shiftKey(d, -1))} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/[0.07] text-muted hover:text-fg" aria-label="Día anterior">
+          <button type="button" onClick={() => setDate((d) => shiftKey(d, -1))} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/[0.07] text-muted hover:text-fg" aria-label="Día anterior">
             <ChevronLeft size={18} />
           </button>
-          <div className="flex h-10 min-w-0 flex-1 items-center justify-center rounded-full bg-white/[0.05] text-sm font-semibold">{dayLabel(date, today)}</div>
-          <button type="button" disabled={date >= today} onClick={() => setDate((d) => shiftKey(d, 1))} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/[0.07] text-muted hover:text-fg disabled:opacity-30" aria-label="Día siguiente">
+          <div className="flex min-h-[44px] min-w-0 flex-1 items-center justify-center rounded-full bg-white/[0.05] px-3 text-center text-sm font-semibold">{dayLabel(date, today, tomorrowKey)}</div>
+          <button type="button" disabled={date >= tomorrowKey} onClick={() => setDate((d) => shiftKey(d, 1))} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/[0.07] text-muted hover:text-fg disabled:opacity-30" aria-label="Día siguiente">
             <ChevronRight size={18} />
           </button>
         </div>
+
+        {isTomorrow && (
+          <p className="rounded-2xl bg-white/[0.05] px-3.5 py-2.5 text-xs leading-snug text-muted">
+            {projection?.assumedToday
+              ? `Proyección teórica (+24 h) simulando que hoy haces ${projection.assumedToday.label}.`
+              : "Proyección teórica (+24 h) asumiendo la recuperación esperada y sin carga extra hoy."}
+          </p>
+        )}
 
         {/* Lista */}
         <div>
@@ -173,7 +242,7 @@ export function MuscleGroupsSheet({ setLog, log, workouts, customExercises = [],
             </div>
           </div>
 
-          {pickedGroup && setSoreness && (
+          {pickedGroup && setSoreness && !isTomorrow && (
             <div className="mb-3 rounded-2xl bg-white/[0.05] p-3.5">
               <button
                 type="button"
@@ -219,6 +288,11 @@ export function MuscleGroupsSheet({ setLog, log, workouts, customExercises = [],
                           <>
                             <StatusDot tone={tone}>{FRESH_STATUS[g.status].label}</StatusDot>
                             <span className="font-mono font-bold text-fg">{g.pct} %</span>
+                            {isTomorrow && typeof g.deltaPct === "number" && g.deltaPct !== 0 && (
+                              <span className={`font-mono font-semibold ${g.deltaPct > 0 ? "text-good" : "text-warn"}`}>
+                                {g.deltaPct > 0 ? `+${g.deltaPct}` : `−${Math.abs(g.deltaPct)}`} %
+                              </span>
+                            )}
                           </>
                         ) : (
                           <span className="font-mono font-bold text-fg">{tab === "load" ? `${g.reps} reps` : `${g.sets} series`}</span>

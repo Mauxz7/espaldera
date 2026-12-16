@@ -373,6 +373,9 @@ export function DashboardView({
   soreness = {},
   setSoreness = null,
   workoutLinks = {},
+  wp = null,
+  routineVariants = {},
+  goTrain = null,
   fitbitSync = null,
   onSyncFitbit = null,
   onDismissFitbitMessage = null,
@@ -516,6 +519,9 @@ export function DashboardView({
             customExercises={customExercises}
             soreness={soreness}
             setSoreness={setSoreness}
+            wp={wp}
+            routineVariants={routineVariants}
+            goTrain={goTrain}
             selectedDate={selectedDate}
             todayKey={todayKey}
           />

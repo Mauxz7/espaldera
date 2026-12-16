@@ -10,6 +10,8 @@ import {
   trainingLoads,
   muscleGroups,
   recommendTraining,
+  projectMuscleFreshness,
+  effectiveWeekDone,
   cardioFocus,
   exerciseMuscles,
   MUSCLE_GROUPS,
@@ -1360,6 +1362,143 @@ export function computeCorrelations(state, { days = 60, minGroupN = 5, today = n
   return entries.map(({ _score, ...pub }) => pub);
 }
 
+/**
+ * Calcula frescura muscular de hoy, recomendación actual y proyección teórica «mañana» (+24 h)
+ * reutilizando exactamente `muscleGroups`, `recommendTraining` y `projectMuscleFreshness` (sin notas ni logros).
+ */
+export function computeBodyReadiness(
+  state,
+  { today = null, days = 7, assumePlannedToday = false, now = null, bevelHistory = null } = {},
+) {
+  const st = normalizeState(state);
+  const todayKey = resolveToday(today);
+  const tomorrowKey = shiftDate(todayKey, 1);
+
+  const { valid: cleanWorkouts } = extractWorkouts(st);
+  const bevel = ensureBevelHistory(st, todayKey, 90, bevelHistory, cleanWorkouts);
+  const rec = bevel.byDate[todayKey]?.recovery || null;
+  const recoveryScore = rec && isNum(rec.score) ? rec.score : null;
+
+  const wpToday = resolveWeekPlanDay(st, todayKey);
+  const wpTomorrow = resolveWeekPlanDay(st, tomorrowKey);
+
+  const thisMon = dkey(mondayOf(fromKey(todayKey)));
+  const weekDates = datesInRange(thisMon, todayKey);
+  const { fromFitbitByDate: weekFitbit } = resolveWindowWorkoutLinks(st, cleanWorkouts, weekDates);
+
+  const weekPlan = st.weekPlan && typeof st.weekPlan === "object" ? st.weekPlan : null;
+  const thisWeekEntry = weekPlan && typeof weekPlan[thisMon] === "object" ? weekPlan[thisMon] : null;
+  const todayTargets = thisWeekEntry?.targets || weekPlan?.defaultTargets || null;
+
+  const tomorrowMon = dkey(mondayOf(fromKey(tomorrowKey)));
+  const tomorrowWeekEntry = weekPlan && typeof weekPlan[tomorrowMon] === "object" ? weekPlan[tomorrowMon] : null;
+  const tomorrowTargets = tomorrowWeekEntry?.targets || weekPlan?.defaultTargets || null;
+
+  const priorDoneCodes = [];
+  for (const d of weekDates) {
+    if (d >= todayKey) continue;
+    const rid = st.log?.[d]?.r || weekFitbit[d] || null;
+    if (rid && MAIN_ROUTINES.has(rid)) priorDoneCodes.push(rid);
+  }
+  const doneToday = st.log?.[todayKey]?.r
+    || weekFitbit[todayKey]
+    || (hasFreeWorkout(st.setLog, todayKey) ? "free" : null);
+
+  const weekDone = effectiveWeekDone({ doneCodes: priorDoneCodes, targets: todayTargets });
+  const isNewWeekTomorrow = fromKey(tomorrowKey).getDay() === 1;
+  const todayMain = doneToday && MAIN_ROUTINES.has(doneToday) ? doneToday : null;
+  const tomorrowDoneCodes = isNewWeekTomorrow
+    ? []
+    : [...priorDoneCodes, ...(todayMain ? [todayMain] : [])];
+
+  const mg = muscleGroups(st.setLog || {}, todayKey, {
+    log: st.log || null,
+    workouts: cleanWorkouts,
+    customExercises: st.customExercises || null,
+    soreness: st.soreness || null,
+    now,
+    days,
+  });
+
+  const recTrain = recommendTraining({
+    groups: mg.groups,
+    recovery: recoveryScore,
+    plannedRid: wpToday.plannedRid,
+    doneToday,
+    weekDone,
+    routineVariants: st.routineVariants || {},
+    setLog: st.setLog || null,
+    today: todayKey,
+    workouts: cleanWorkouts,
+  });
+
+  const proj = projectMuscleFreshness(st.setLog || {}, todayKey, {
+    log: st.log || null,
+    workouts: cleanWorkouts,
+    customExercises: st.customExercises || null,
+    soreness: st.soreness || null,
+    now,
+    days,
+    assumePlannedToday: assumePlannedToday === true,
+    plannedTodayRid: !doneToday ? wpToday.plannedRid : null,
+    plannedTodayFitbit: !doneToday ? wpToday.plannedFitbit : null,
+    doneToday,
+    plannedTomorrowRid: wpTomorrow.plannedRid,
+    plannedTomorrowFitbit: wpTomorrow.plannedFitbit,
+    tomorrowDoneCodes,
+    weekTargets: tomorrowTargets,
+    routineVariants: st.routineVariants || {},
+  });
+
+  const routineMetaById = Object.fromEntries(ROUTINES.map((r) => [r.id, r]));
+  const ranking = recTrain.ranking.map((entry) => ({
+    ...entry,
+    short: routineMetaById[entry.rid]?.short || entry.rid,
+    name: routineMetaById[entry.rid]?.name || entry.rid,
+  }));
+
+  return {
+    date: todayKey,
+    tomorrowDate: tomorrowKey,
+    windowDays: days,
+    recoveryScore,
+    today: {
+      plannedRid: wpToday.plannedRid,
+      ...(wpToday.pinned ? { pinned: true } : {}),
+      ...(wpToday.plannedFitbit && !doneToday ? { plannedFitbit: wpToday.plannedFitbit } : {}),
+      doneToday,
+      weekDone,
+      counts: mg.counts,
+      groups: mg.groups,
+      recommendation: {
+        rid: recTrain.rid,
+        kind: recTrain.kind,
+        readiness: recTrain.readiness,
+        reason: recTrain.reason,
+        fresh: recTrain.fresh,
+        tired: recTrain.tired,
+      },
+      lowerBodyProtection: recTrain.lowerBodyProtection || null,
+      ranking,
+    },
+    tomorrow: {
+      date: proj.targetDate,
+      hoursAhead: proj.hoursAhead,
+      assumedToday: proj.assumedToday,
+      plannedRid: wpTomorrow.plannedRid,
+      ...(wpTomorrow.pinned ? { pinned: true } : {}),
+      ...(wpTomorrow.plannedFitbit ? { plannedFitbit: wpTomorrow.plannedFitbit } : {}),
+      counts: proj.counts,
+      groups: proj.groups,
+      deltas: proj.deltas,
+      recommendation: proj.recommendation,
+      lowerBodyProtection: proj.lowerBodyProtection || null,
+      options: proj.options,
+      allOptions: proj.allOptions,
+    },
+  };
+}
+
 // ───────────────────────── 7. buildCoachDigest ─────────────────────────
 
 function buildTodayBevelAdjustment(rec, plannedRid, doneToday) {
@@ -1493,37 +1632,10 @@ export function buildCoachDigest(state, { today = null, includeJournal = false }
     hrvRange: hrvTrend.range,
   });
 
-  // Semana actual y calendario de hoy
+  // Semana actual, calendario y estado muscular (hoy + proyección mañana)
   const wpToday = resolveWeekPlanDay(st, todayKey);
-  const thisMon = dkey(mondayOf(fromKey(todayKey)));
-  const weekDates = datesInRange(thisMon, todayKey);
-  const { fromFitbitByDate: weekFitbit } = resolveWindowWorkoutLinks(st, cleanWorkouts, weekDates);
-  const weekDone = [];
-  for (const d of weekDates) {
-    const rid = st.log?.[d]?.r || weekFitbit[d] || null;
-    if (rid && MAIN_ROUTINES.has(rid)) weekDone.push(rid);
-  }
-  const doneToday = st.log?.[todayKey]?.r
-    || weekFitbit[todayKey]
-    || (hasFreeWorkout(st.setLog, todayKey) ? "free" : null);
-
-  const mg = muscleGroups(st.setLog || {}, todayKey, {
-    log: st.log || null,
-    workouts: cleanWorkouts,
-    customExercises: st.customExercises || null,
-    soreness: st.soreness || null,
-  });
-  const recTrain = recommendTraining({
-    groups: mg.groups,
-    recovery: rec && isNum(rec.score) ? rec.score : null,
-    plannedRid: wpToday.plannedRid,
-    doneToday,
-    weekDone,
-    routineVariants: st.routineVariants || {},
-    setLog: st.setLog || null,
-    today: todayKey,
-    workouts: cleanWorkouts,
-  });
+  const body = computeBodyReadiness(st, { today: todayKey, bevelHistory: bevel });
+  const doneToday = body.today.doneToday;
 
   // Hábitos de hoy y 30d
   const activeDefs = resolveHabitDefs(st.habitDefs);
@@ -1678,17 +1790,31 @@ export function buildCoachDigest(state, { today = null, includeJournal = false }
         doneToday,
       },
       muscleReadiness: {
-        counts: mg.counts,
-        tired: mg.groups
+        counts: body.today.counts,
+        tired: body.today.groups
           .filter((g) => g.status !== "recovered")
           .sort((a, b) => a.pct - b.pct)
           .slice(0, 5)
           .map((g) => ({ group: g.group, pct: g.pct, ...(g.manual ? { manual: true } : {}) })),
         recommendation: {
-          rid: recTrain.rid,
-          kind: recTrain.kind,
-          readiness: recTrain.readiness,
-          reason: recTrain.reason,
+          rid: body.today.recommendation.rid,
+          kind: body.today.recommendation.kind,
+          readiness: body.today.recommendation.readiness,
+          reason: body.today.recommendation.reason,
+        },
+        tomorrow: {
+          counts: body.tomorrow.counts,
+          tired: body.tomorrow.groups
+            .filter((g) => g.status !== "recovered")
+            .sort((a, b) => a.pct - b.pct)
+            .slice(0, 4)
+            .map((g) => ({ group: g.group, pct: g.pct })),
+          options: body.tomorrow.options.slice(0, 3).map((o) => ({
+            rid: o.rid,
+            readiness: o.readiness,
+            ...(o.planned ? { planned: true } : {}),
+          })),
+          ...(body.tomorrow.lowerBodyProtection ? { lowerBodyProtection: true } : {}),
         },
       },
       habitsPending,

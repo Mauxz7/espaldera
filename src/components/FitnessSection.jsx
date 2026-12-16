@@ -1,11 +1,9 @@
 import { useMemo, useState } from "react";
-import { Flame, Dumbbell, HeartPulse, ChevronRight, ShieldAlert } from "lucide-react";
-import { trainingLoads, cardioFocus, muscleGroups, recommendTraining, FRESH_STATUS } from "../lib/metrics.js";
-import { routineById } from "../data/program.js";
+import { Flame, Dumbbell, HeartPulse } from "lucide-react";
+import { trainingLoads, cardioFocus } from "../lib/metrics.js";
 import { Card, SectionTitle, StatusDot } from "./ui.jsx";
 import { LOAD_STATUS_META, TrainingLoadSheet } from "./TrainingLoadSheet.jsx";
-import { MuscleGroupsSheet } from "./MuscleGroupsSheet.jsx";
-import { BodyMap, TONE_RGB } from "./BodyMap.jsx";
+import { BodyFreshnessCard } from "./BodyFreshnessCard.jsx";
 
 function semiPoint(cx, cy, r, frac) {
   const theta = Math.PI * (1 - frac);
@@ -116,9 +114,8 @@ function SemiGaugeCard({ title, icon: Icon, load, onClick }) {
 /**
  * Sección Fitness dentro de Salud: Carga cardio, Carga muscular, Cardio Focus y Frescura muscular.
  */
-export function FitnessSection({ bevelHistory, workouts, setLog, log, customExercises = [], soreness = {}, setSoreness = null, selectedDate, todayKey }) {
+export function FitnessSection({ bevelHistory, workouts, setLog, log, customExercises = [], soreness = {}, setSoreness = null, wp = null, routineVariants = {}, goTrain = null, selectedDate, todayKey }) {
   const [openLoad, setOpenLoad] = useState(null); // null | "cardio" | "muscular"
-  const [openMuscles, setOpenMuscles] = useState(false);
 
   const loads = useMemo(
     () => trainingLoads(bevelHistory, selectedDate),
@@ -128,31 +125,6 @@ export function FitnessSection({ bevelHistory, workouts, setLog, log, customExer
     () => cardioFocus(workouts, selectedDate, { days: 30 }),
     [workouts, selectedDate],
   );
-  const muscles = useMemo(
-    () => muscleGroups(setLog, selectedDate, { log, workouts, customExercises, soreness }),
-    [setLog, log, workouts, customExercises, soreness, selectedDate],
-  );
-  const recDay = bevelHistory?.byDate?.[selectedDate]?.recovery;
-  const recoveryScore = recDay && recDay.mode !== "missing" && typeof recDay.score === "number" ? recDay.score : null;
-  const trainRec = useMemo(
-    () => recommendTraining({
-      groups: muscles.groups,
-      recovery: recoveryScore,
-      doneToday: log?.[selectedDate]?.r || null,
-      setLog,
-      today: selectedDate,
-      workouts,
-    }),
-    [muscles.groups, recoveryScore, log, selectedDate, setLog, workouts],
-  );
-  const safeRoutine = trainRec?.rid && trainRec.rid !== "low" ? routineById(trainRec.rid) : null;
-  const tiredest = muscles.groups.filter((g) => g.status !== "recovered").sort((a, b) => a.pct - b.pct).slice(0, 3);
-  const previewColor = (group) => {
-    const g = muscles.groups.find((x) => x.group === group);
-    if (!g) return null;
-    if (!g.trained && !g.manual) return { fill: "rgb(255 255 255)", opacity: 0.1 };
-    return { fill: TONE_RGB[FRESH_STATUS[g.status].tone], opacity: 0.35 + 0.6 * (g.pct / 100) };
-  };
 
   const focusTotalMin = focus
     ? Math.round((focus.minutes.light || 0) + (focus.minutes.moderate || 0) + (focus.minutes.vigorous || 0) + (focus.minutes.peak || 0))
@@ -243,68 +215,22 @@ export function FitnessSection({ bevelHistory, workouts, setLog, log, customExer
         </Card>
       </div>
 
-      {/* Grupos musculares: vista previa que abre la hoja con mapa corporal */}
-      <div>
-        <SectionTitle aside="Toca para ver el detalle">Grupos musculares</SectionTitle>
-        <Card as="button" type="button" onClick={() => setOpenMuscles(true)} className="block w-full min-w-0 text-left transition active:scale-[0.99]" aria-label="Abrir grupos musculares">
-          <div className="flex items-center gap-4">
-            <BodyMap colorFor={previewColor} className="w-[148px] shrink-0 [&_figcaption]:hidden" />
-            <div className="min-w-0 flex-1 space-y-2.5">
-              <div className="space-y-1">
-                <StatusDot tone="good">{muscles.counts.recovered} recuperados</StatusDot>
-                <div><StatusDot tone="accent">{muscles.counts.fatigued} fatigados</StatusDot></div>
-                <div><StatusDot tone="warn">{muscles.counts.depleted} agotados</StatusDot></div>
-              </div>
-              {tiredest.length > 0 ? (
-                <div className="border-t border-line pt-2 text-xs text-muted">
-                  {tiredest.map((g) => (
-                    <div key={g.group} className="flex justify-between gap-2">
-                      <span className="flex min-w-0 items-center gap-1.5 truncate">
-                        <span className="truncate">{g.label}</span>
-                        {g.manual && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" title="Marcado como cargado" />}
-                      </span>
-                      <span className="font-mono font-bold text-fg">{g.pct} %</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="border-t border-line pt-2 text-xs text-muted">Todo listo para entrenar.</p>
-              )}
-              <div className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent">Ver grupos<ChevronRight size={14} /></div>
-            </div>
-          </div>
-        </Card>
-        {trainRec?.lowerBodyProtection && (
-          <Card glow="warn" className="mt-3">
-            <div className="flex items-start gap-2.5">
-              <ShieldAlert size={18} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
-              <div className="min-w-0 flex-1">
-                <div className="text-[13px] font-semibold text-warn">Protección de rodilla y tobillo</div>
-                <p className="mt-0.5 text-xs leading-snug text-fg/90">{trainRec.lowerBodyProtection.message}</p>
-                {safeRoutine && (
-                  <p className="mt-1 text-xs font-medium text-good">
-                    Sugerido: {safeRoutine.short} · {safeRoutine.name}
-                  </p>
-                )}
-              </div>
-            </div>
-          </Card>
-        )}
-      </div>
-
-      {openMuscles && (
-        <MuscleGroupsSheet
-          setLog={setLog}
-          log={log}
-          workouts={workouts}
-          customExercises={customExercises}
-          soreness={soreness}
-          setSoreness={setSoreness}
-          initialDate={selectedDate}
-          todayKey={todayKey}
-          onClose={() => setOpenMuscles(false)}
-        />
-      )}
+      {/* Grupos musculares: mapa corporal con Hoy | Mañana y detalle */}
+      <BodyFreshnessCard
+        mode="health"
+        setLog={setLog}
+        log={log}
+        workouts={workouts}
+        customExercises={customExercises}
+        soreness={soreness}
+        setSoreness={setSoreness}
+        bevelHistory={bevelHistory}
+        wp={wp}
+        routineVariants={routineVariants}
+        selectedDate={selectedDate}
+        todayKey={todayKey}
+        onPickRoutine={goTrain}
+      />
 
       {openLoad && (
         <TrainingLoadSheet
