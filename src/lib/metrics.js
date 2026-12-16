@@ -6,6 +6,7 @@ import { median, mad, clamp, MAD_SCALE } from "./baselines.js";
 import { ROUTINES, day3Exercises, routineById } from "../data/program.js";
 import { SUBS, EXERCISE_LIBRARY } from "../data/subs.js";
 import { normalizeWorkout, isExtraActivity, resolveWorkoutKind } from "./workouts.js";
+import { isWarmupSet } from "./setLog.js";
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -292,13 +293,13 @@ export function exerciseMuscles(exId, customExercises = null) {
   return {};
 }
 
-/** Indica si hay al menos una serie válida registrada hoy en el entreno libre (`setLog[date].free`). */
+/** Indica si hay al menos una serie de trabajo válida registrada hoy en el entreno libre (`setLog[date].free`). */
 export function hasFreeWorkout(setLog, dateKey) {
   const free = setLog && dateKey ? setLog[dateKey]?.free : null;
   if (!free || typeof free !== "object") return false;
   for (const series of Object.values(free)) {
     if (!Array.isArray(series)) continue;
-    if (series.some((s) => s && (isNum(s.reps) ? s.reps > 0 : Boolean(String(s.reps || "").trim())))) {
+    if (series.some((s) => s && !isWarmupSet(s) && (isNum(s.reps) ? s.reps > 0 : Boolean(String(s.reps || "").trim())))) {
       return true;
     }
   }
@@ -611,13 +612,24 @@ export function findYesterdayLowerBodyStress(workouts, dateKey) {
  * inteligente por tipo).
  * @returns {Array<{ day: string, exId: string|null, pattern: string|null, muscles: object|null, sets: number, effSets: number, reps: number, at?: number|null }>}
  */
+function hasWorkingSetsInRoutine(routineLog) {
+  if (!routineLog || typeof routineLog !== "object") return false;
+  for (const series of Object.values(routineLog)) {
+    if (!Array.isArray(series)) continue;
+    if (series.some((x) => x && !isWarmupSet(x) && isNum(x.reps) && x.reps > 0)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function workEntries(setLog, { log = null, workouts = null, customExercises = null } = {}) {
   const out = [];
   const daysWithSets = new Set();
   for (const [day, routines] of Object.entries(setLog || {})) {
     for (const exs of Object.values(routines || {})) {
       for (const [exId, series] of Object.entries(exs || {})) {
-        const ok = (Array.isArray(series) ? series : []).filter((x) => x && isNum(x.reps) && x.reps > 0);
+        const ok = (Array.isArray(series) ? series : []).filter((x) => x && !isWarmupSet(x) && isNum(x.reps) && x.reps > 0);
         if (!ok.length) continue;
         daysWithSets.add(day);
         const custom = findCustomExercise(exId, customExercises);
@@ -642,7 +654,7 @@ function workEntries(setLog, { log = null, workouts = null, customExercises = nu
   }
   for (const [day, entry] of Object.entries(log || {})) {
     const rid = entry && entry.r;
-    if (!rid || rid === "free" || (setLog?.[day]?.[rid] && Object.keys(setLog[day][rid]).length)) continue;
+    if (!rid || rid === "free" || hasWorkingSetsInRoutine(setLog?.[day]?.[rid])) continue;
     const routine = routineById(rid, 1, entry.v);
     for (const ex of routine?.exercises || []) {
       const muscles = ex.muscles || exerciseMuscles(ex.id);

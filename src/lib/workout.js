@@ -1,6 +1,6 @@
 // Modo entreno y resumen al terminar: cálculos puros (sin interfaz).
 // Lee el registro por serie (`setLog`) y las casillas (`sets`) tal como ya se guardan; no cambia su forma.
-import { getLastExerciseLog, resolveDefaultSet, parseLoad } from "./setLog.js";
+import { getLastExerciseLog, resolveDefaultSet, parseLoad, isWarmupSet, splitSeries } from "./setLog.js";
 import { parseRepRange, suggestProgression } from "./progression.js";
 
 export { parseLoad };
@@ -16,11 +16,12 @@ export function isTimedSpec(repsSpec) {
 
 const numReps = (s) => (s && s.reps !== "" && s.reps != null && !isNaN(Number(s.reps)) ? Number(s.reps) : null);
 
-/** Carga total de una lista de series: suma de reps × carga (kg). Las series sin número no suman. */
+/** Carga total de una lista de series: suma de reps × carga (kg). Excluye calentamiento y series sin número. */
 export function seriesVolume(series, { timed = false, fallbackLoad = "", defaultUnit = "kg", plateLb = 10 } = {}) {
   if (timed || !Array.isArray(series)) return 0;
   let total = 0;
   for (const s of series) {
+    if (!s || isWarmupSet(s)) continue;
     const reps = numReps(s);
     const kg = parseLoad((s && s.load) || fallbackLoad, { defaultUnit, plateLb });
     if (reps && kg) total += reps * kg;
@@ -66,8 +67,8 @@ export function suggestSet({ series = [], setIndex, exReps, currentLoad = "", la
  * 3. "volume": más carga total (reps × carga).
  */
 export function exerciseRecord(todaySeries, lastSeries, { timed = false, fallbackLoad = "", defaultUnit = "kg", plateLb = 10 } = {}) {
-  const today = (todaySeries || []).filter((s) => numReps(s));
-  const prev = (lastSeries || []).filter((s) => numReps(s));
+  const today = (todaySeries || []).filter((s) => s && !isWarmupSet(s) && numReps(s));
+  const prev = (lastSeries || []).filter((s) => s && !isWarmupSet(s) && numReps(s));
   if (!today.length || !prev.length) return null;
 
   const loadOpts = { defaultUnit, plateLb };
@@ -121,7 +122,8 @@ export function buildWorkoutSummary({ exercises = [], setLog = {}, sets = {}, lo
 
   for (const ex of exercises) {
     const n = ex.sets || 0;
-    const series = (daySetLog[ex.id] || []).slice(0, n);
+    const { working } = splitSeries(daySetLog[ex.id]);
+    const series = working.slice(0, n);
     const boxes = daySets[ex.id] || [];
     let done = 0;
     for (let i = 0; i < n; i++) if (series[i] || boxes[i]) done++;

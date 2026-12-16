@@ -1,4 +1,4 @@
-import { getLastExerciseLog, parseLoad, parsePlateCount, LB_TO_KG } from "./setLog.js";
+import { getLastExerciseLog, parseLoad, parsePlateCount, LB_TO_KG, isWarmupSet } from "./setLog.js";
 
 /**
  * Parsea la especificación de repeticiones de un ejercicio (ej. "4–6", "8–10 / lado", "10", "10–20 s").
@@ -79,16 +79,17 @@ function normalizeHistory(history) {
 
   if (Array.isArray(history)) {
     if (history.length === 0) return null;
-    // Si es una lista de sesiones con .series, tomar la más reciente con datos
+    // Si es una lista de sesiones con .series, tomar la más reciente con series de trabajo
     if (history.some((item) => item && typeof item === "object" && Array.isArray(item.series))) {
       const sorted = [...history]
-        .filter((item) => item && Array.isArray(item.series) && item.series.some(Boolean))
+        .filter((item) => item && Array.isArray(item.series) && item.series.some((s) => s && !isWarmupSet(s)))
         .sort((a, b) => String(b.date || b.d || "").localeCompare(String(a.date || a.d || "")));
       if (sorted.length === 0) return null;
       return normalizeHistory(sorted[0]);
     }
-    // Lista directa de series [{ reps, load }, ...]
-    const series = history;
+    // Lista directa de series [{ reps, load }, ...] excluyendo calentamiento
+    const series = history.filter((s) => s && !isWarmupSet(s));
+    if (series.length === 0) return null;
     let load = "";
     for (let i = series.length - 1; i >= 0; i--) {
       if (series[i] && series[i].load) {
@@ -101,14 +102,16 @@ function normalizeHistory(history) {
 
   if (typeof history === "object") {
     if (Array.isArray(history.series)) {
+      const series = history.series.filter((s) => s && !isWarmupSet(s));
+      if (series.length === 0) return null;
       let load = history.load || history.v || "";
-      for (let i = history.series.length - 1; i >= 0; i--) {
-        if (history.series[i] && history.series[i].load) {
-          load = String(history.series[i].load).trim();
+      for (let i = series.length - 1; i >= 0; i--) {
+        if (series[i] && series[i].load) {
+          load = String(series[i].load).trim();
           break;
         }
       }
-      return { series: history.series, load: String(load || "").trim() };
+      return { series, load: String(load || "").trim() };
     }
   }
 
@@ -168,7 +171,7 @@ export function suggestProgression(historyOrOptions, repsSpec, targetSets, meta 
   if (!norm || !Array.isArray(norm.series) || norm.series.length === 0) return null;
 
   const validSets = norm.series
-    .filter((s) => s != null && s.reps !== "" && s.reps != null && !isNaN(Number(s.reps)))
+    .filter((s) => s != null && !isWarmupSet(s) && s.reps !== "" && s.reps != null && !isNaN(Number(s.reps)))
     .map((s) => ({
       reps: Number(s.reps),
       load: s.load ? String(s.load).trim() : "",
@@ -178,7 +181,7 @@ export function suggestProgression(historyOrOptions, repsSpec, targetSets, meta 
   if (validSets.length === 0) return null;
 
   const expectedSets =
-    typeof sets === "number" && sets > 0 ? sets : norm.series.length || validSets.length;
+    typeof sets === "number" && sets > 0 ? sets : validSets.length;
   const completedAllSets = validSets.length >= expectedSets;
   const minRepsDone = Math.min(...validSets.map((s) => s.reps));
   const load = norm.load || "";

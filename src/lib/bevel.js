@@ -6,6 +6,7 @@ import { ROUTINES, effRir, day3Exercises } from "../data/program.js";
 import { EXERCISE_LIBRARY } from "../data/subs.js";
 import { parseLoad, isTimedSpec } from "./workout.js";
 import { resolveWorkoutKind, isExtraActivity } from "./workouts.js";
+import { splitSeries } from "./setLog.js";
 
 export const DEFAULT_HEALTH_PREFS = Object.freeze({
   sleepBaseMin: 450,
@@ -589,7 +590,7 @@ function computeMuscularLoadForDay({ setLogDay, setsDay, loadsDay, blockWeek = 1
     const exIds = new Set([...Object.keys(rLog), ...Object.keys(rBoxes)]);
 
     for (const exId of exIds) {
-      const series = Array.isArray(rLog[exId]) ? rLog[exId] : [];
+      const { working: series } = splitSeries(rLog[exId]);
       const boxes = Array.isArray(rBoxes[exId]) ? rBoxes[exId] : [];
       const count = Math.max(series.length, boxes.length);
       if (count === 0) continue;
