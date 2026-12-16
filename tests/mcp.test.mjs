@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import worker, { clearWorkerDataCache } from "../mcp/worker.mjs";
 import { signToken, sha256Base64Url } from "../mcp/oauth.mjs";
 import { createLocalDataLoader } from "../mcp/dataLoader.mjs";
+import { computeBodyReadiness } from "../src/lib/insights.js";
 import { dkey, fromKey, addDays, mondayOf } from "../src/lib/dates.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1352,6 +1353,68 @@ test("PR 3: MCP get_today_snapshot y get_muscle_readiness contemplan pinned y pl
       const muscle = (await muscleRes.json()).result.structuredContent;
       assert.equal(muscle.plannedRid, "d3");
       assert.equal(muscle.pinned, true);
+      assert.equal(muscle.tomorrow.groups.length, 11);
+      assert.ok(Array.isArray(muscle.tomorrow.options));
+      assert.ok(muscle.tomorrow.deltas);
+    },
+  );
+});
+
+test("PR 7: MCP get_muscle_readiness expone tomorrow, assumePlannedToday y coincide con computeBodyReadiness sin filtrar diario", async () => {
+  clearWorkerDataCache();
+  const TODAY = "2026-11-24"; // martes
+  const data = {
+    weekPlan: {
+      v: {
+        "2026-11-23": {
+          office: Array(7).fill(false),
+          night: Array(7).fill(false),
+          plannedFitbit: {
+            1: { exerciseType: "SOCCER", label: "Fútbol", kind: "sport", countAs: "d3" },
+          },
+          plan: ["d1", null, "d2", null, "d4", null, null],
+        },
+      },
+      at: 1796000000000,
+    },
+    reviews: { v: { "2026-11-23": { good: "SECRET_REVIEW_MCP" } }, at: 1796000000000 },
+    wins: { v: [{ id: "w1", date: TODAY, text: "SECRET_WIN_MCP" }], at: 1796000000000 },
+  };
+  const { tokens } = await performFullOAuthCodeGrant({ authStyle: "basic" });
+
+  await withMockedFetch(
+    async () => new Response(JSON.stringify(data), { status: 200 }),
+    async () => {
+      const simRes = await rpcCall("/mcp", tokens.access_token, {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "get_muscle_readiness", arguments: { date: TODAY, days: 7, assumePlannedToday: true } },
+      });
+      const simRpc = await simRes.json();
+      const sim = simRpc.result.structuredContent;
+      const expected = computeBodyReadiness(data, { today: TODAY, days: 7, assumePlannedToday: true });
+
+      assert.deepEqual(sim.tomorrow, expected.tomorrow);
+      assert.equal(sim.tomorrow.assumedToday?.kind, "fitbit");
+      assert.ok(sim.tomorrow.lowerBodyProtection?.simulated);
+      assert.ok(!sim.tomorrow.options.some((o) => o.rid === "d2" || o.rid === "d3"));
+      assert.equal(sim.tomorrow.allOptions.length, 5);
+      assert.equal(JSON.stringify(sim).includes("SECRET_REVIEW_MCP"), false);
+      assert.equal(JSON.stringify(sim).includes("SECRET_WIN_MCP"), false);
+
+      const snapRes = await rpcCall("/mcp", tokens.access_token, {
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: { name: "get_today_snapshot", arguments: { date: TODAY } },
+      });
+      const snapText = (await snapRes.json()).result.content[0].text;
+      const snap = JSON.parse(snapText);
+      assert.ok(snap.muscleReadiness.tomorrow);
+      assert.ok(Array.isArray(snap.muscleReadiness.tomorrow.options));
+      assert.equal(snapText.includes("SECRET_REVIEW_MCP"), false);
+      assert.equal(snapText.includes("SECRET_WIN_MCP"), false);
     },
   );
 });

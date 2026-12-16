@@ -708,6 +708,13 @@ function workEntries(setLog, { log = null, workouts = null, customExercises = nu
   return out;
 }
 
+function resolveRefTime(dateKey, now) {
+  if (now instanceof Date && !Number.isNaN(now.getTime())) return now;
+  return dateKey === dkey()
+    ? new Date()
+    : new Date(fromKey(dateKey).getTime() + 23.99 * 3600e3);
+}
+
 /**
  * Grupos musculares a una fecha: frescura (0–100 %), estado, volumen (series ponderadas),
  * carga (repeticiones ponderadas) de los últimos `days` días y marca manual (`soreness`).
@@ -719,7 +726,7 @@ function workEntries(setLog, { log = null, workouts = null, customExercises = nu
  */
 export function muscleGroups(setLog, dateKey, { log = null, workouts = null, customExercises = null, soreness = null, now = null, sessionHour = 7, days = 7 } = {}) {
   // Hoy se mide «ahora»; un día pasado, al final de ese día.
-  const ref = now instanceof Date ? now : dateKey === dkey() ? new Date() : new Date(fromKey(dateKey).getTime() + 23.99 * 3600e3);
+  const ref = resolveRefTime(dateKey, now);
   const entries = workEntries(setLog, { log, workouts, customExercises });
   // Hora real de la sesión: prioridad a la marca propia del entreno (p. ej. Fitbit por la tarde), luego `log.at`, luego `sessionHour`.
   const logStart = (day) => {
@@ -834,6 +841,44 @@ export function routineMuscles(rid, variantId = null) {
 }
 
 const RECOMMENDABLE = ["d1", "d2", "d3", "d4"];
+const DEFAULT_WEEK_TARGETS_METRIC = Object.freeze({ d1: 1, d2: 1, d3: 1, d4: 1 });
+
+function routineReadiness(rid, byGroup, routineVariants = {}) {
+  const weights = routineMuscles(rid, routineVariants?.[rid]);
+  const main = Object.entries(weights).filter(([, w]) => w >= 0.4);
+  const tot = main.reduce((a, [, w]) => a + w, 0);
+  const readiness = tot
+    ? Math.round(main.reduce((a, [g, w]) => a + w * (byGroup[g]?.pct ?? 100), 0) / tot)
+    : 100;
+  return {
+    readiness,
+    main: main.sort((a, b) => b[1] - a[1]).map(([g]) => g),
+  };
+}
+
+/**
+ * Convierte las rutinas hechas en la semana y las metas flexibles en la lista efectiva
+ * de códigos cubiertos para `recommendTraining` (soporta metas 0× o 2×/3× por rutina).
+ */
+export function effectiveWeekDone({ doneCodes = [], targets = null } = {}) {
+  const t = targets && typeof targets === "object" ? targets : DEFAULT_WEEK_TARGETS_METRIC;
+  const counts = { d1: 0, d2: 0, d3: 0, d4: 0 };
+  for (const code of Array.isArray(doneCodes) ? doneCodes : []) {
+    if (counts[code] !== undefined) counts[code] += 1;
+  }
+  const out = [];
+  for (const c of RECOMMENDABLE) {
+    const raw = t[c];
+    const num = raw !== null && raw !== "" && raw !== undefined && typeof raw !== "boolean" ? Number(raw) : NaN;
+    const target = Number.isFinite(num) && num >= 0 ? num : DEFAULT_WEEK_TARGETS_METRIC[c];
+    const done = counts[c] || 0;
+    if (target === 0) out.push(c);
+    else if (done >= target) {
+      for (let n = 0; n < done - target + 1; n++) out.push(c);
+    }
+  }
+  return out;
+}
 
 /**
  * Qué conviene entrenar hoy: ordena las rutinas por lo frescos que están sus músculos
@@ -849,14 +894,11 @@ export function recommendTraining({ groups, recovery = null, plannedRid = null, 
   const stress = findYesterdayLowerBodyStress(workouts, refDate);
   const byGroup = Object.fromEntries((groups || []).map((g) => [g.group, g]));
   const ranking = RECOMMENDABLE.map((rid) => {
-    const weights = routineMuscles(rid, routineVariants?.[rid]);
-    const main = Object.entries(weights).filter(([, w]) => w >= 0.4);
-    const tot = main.reduce((a, [, w]) => a + w, 0);
-    const readiness = tot ? Math.round(main.reduce((a, [g, w]) => a + w * (byGroup[g]?.pct ?? 100), 0) / tot) : 100;
+    const { readiness, main } = routineReadiness(rid, byGroup, routineVariants);
     const timesThisWeek = weekDone.filter((r) => r === rid).length;
     const avoided = Boolean(stress && (rid === "d2" || rid === "d3"));
     const score = readiness + (rid === plannedRid ? 6 : 0) + (timesThisWeek ? -10 * timesThisWeek : 6) - (avoided ? 100 : 0);
-    return { rid, readiness, score, main: main.sort((a, b) => b[1] - a[1]).map(([g]) => g), ...(avoided ? { avoided: true } : {}) };
+    return { rid, readiness, score, main, ...(avoided ? { avoided: true } : {}) };
   }).sort((a, b) => b.score - a.score);
 
   const verb = stress ? (stress.kind === "sport" ? "jugaste" : "hiciste") : null;
@@ -889,6 +931,262 @@ export function recommendTraining({ groups, recovery = null, plannedRid = null, 
     || ((top.readiness >= 80 ? "Los músculos de esta rutina están frescos." : "Es la rutina con los músculos más recuperados.")
       + (avoid ? ` Dejas descansar ${avoid.label.toLowerCase()} (${avoid.pct} %).` : ""));
   return { rid: top.rid, kind: "train", readiness: top.readiness, reason, fresh, tired, ranking, lowerBodyProtection };
+}
+
+function filterMapUpTo(map, maxDate) {
+  if (!map || typeof map !== "object" || Array.isArray(map)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(map)) {
+    if (k <= maxDate) out[k] = v;
+  }
+  return out;
+}
+
+/**
+ * Proyección teórica de frescura muscular (+`hoursAhead` h, por defecto 24 h = mañana),
+ * reutilizando `muscleGroups` y `recommendTraining` sin duplicar fórmulas.
+ * Opcionalmente simula el impacto de hacer hoy la rutina o deporte Fitbit planeado.
+ */
+export function projectMuscleFreshness(
+  setLog,
+  dateKey,
+  {
+    hoursAhead = 24,
+    log = null,
+    workouts = null,
+    customExercises = null,
+    soreness = null,
+    now = null,
+    sessionHour = 7,
+    days = 7,
+    assumePlannedToday = false,
+    plannedTodayRid = null,
+    plannedTodayFitbit = null,
+    doneToday = null,
+    plannedTomorrowRid = null,
+    plannedTomorrowFitbit = null,
+    tomorrowDoneCodes = null,
+    tomorrowWeekDone = null,
+    weekTargets = null,
+    routineVariants = {},
+    recovery = null,
+  } = {},
+) {
+  const baseDate = dateKey || dkey();
+  const safeHours = isNum(hoursAhead) && hoursAhead >= 0 ? hoursAhead : 24;
+  const refToday = resolveRefTime(baseDate, now);
+  const refTarget = new Date(refToday.getTime() + safeHours * 3600e3);
+  const targetDate = safeHours === 24 ? shift(baseDate, 1) : dkey(refTarget);
+
+  const baseSetLog = filterMapUpTo(setLog, baseDate);
+  const baseLog = filterMapUpTo(log, baseDate);
+  const baseSoreness = filterMapUpTo(soreness, baseDate);
+  const baseWorkouts = Array.isArray(workouts)
+    ? workouts.filter((w) => {
+        const nw = normalizeWorkout(w);
+        return nw && nw.date <= baseDate;
+      })
+    : [];
+
+  const current = muscleGroups(baseSetLog, baseDate, {
+    log: baseLog,
+    workouts: baseWorkouts,
+    customExercises,
+    soreness: baseSoreness,
+    now: refToday,
+    sessionHour,
+    days,
+  });
+
+  const alreadyDoneToday = doneToday || baseLog?.[baseDate]?.r || (hasFreeWorkout(baseSetLog, baseDate) ? "free" : null);
+  let effectiveLog = baseLog;
+  let effectiveWorkouts = baseWorkouts;
+  let assumedToday = null;
+  let simulatedWorkId = null;
+  const simAt = dkey(refToday) === baseDate
+    ? refToday.getTime()
+    : fromKey(baseDate).getTime() + sessionHour * 3600e3;
+
+  if (assumePlannedToday && !alreadyDoneToday) {
+    if (plannedTodayRid && ["d1", "d2", "d3", "d4", "low"].includes(plannedTodayRid)) {
+      const rMeta = routineById(plannedTodayRid, 1, routineVariants?.[plannedTodayRid]);
+      effectiveLog = {
+        ...baseLog,
+        [baseDate]: {
+          r: plannedTodayRid,
+          ...(rMeta?.variantId ? { v: rMeta.variantId } : {}),
+          at: simAt,
+        },
+      };
+      assumedToday = {
+        kind: "routine",
+        rid: plannedTodayRid,
+        short: rMeta.short,
+        label: `${rMeta.short} · ${rMeta.name}`,
+      };
+    } else if (plannedTodayFitbit && (plannedTodayFitbit.exerciseType || plannedTodayFitbit.label)) {
+      simulatedWorkId = `__sim_${baseDate}_${plannedTodayFitbit.exerciseType || "sport"}`;
+      const simW = {
+        id: simulatedWorkId,
+        type: plannedTodayFitbit.label || "Deporte",
+        kind: plannedTodayFitbit.kind || "sport",
+        ...(plannedTodayFitbit.exerciseType ? { exerciseType: plannedTodayFitbit.exerciseType } : {}),
+        min: isNum(plannedTodayFitbit.min) && plannedTodayFitbit.min > 0 ? plannedTodayFitbit.min : 45,
+        start: new Date(simAt).toISOString(),
+      };
+      effectiveWorkouts = [...baseWorkouts, simW];
+      assumedToday = {
+        kind: "fitbit",
+        exerciseType: simW.exerciseType || null,
+        label: simW.type,
+        countAs: plannedTodayFitbit.countAs || "none",
+      };
+    }
+  }
+
+  const projected = muscleGroups(baseSetLog, targetDate, {
+    log: effectiveLog,
+    workouts: effectiveWorkouts,
+    customExercises,
+    soreness: baseSoreness,
+    now: refTarget,
+    sessionHour,
+    days,
+  });
+
+  const curByGroup = Object.fromEntries(current.groups.map((g) => [g.group, g]));
+  const projectedGroups = projected.groups.map((g) => ({
+    ...g,
+    deltaPct: g.pct - (curByGroup[g.group]?.pct ?? 100),
+  }));
+  const avgFreshnessNow = Math.round(
+    current.groups.length ? current.groups.reduce((a, g) => a + g.pct, 0) / current.groups.length : 100,
+  );
+  const avgFreshnessProjected = Math.round(
+    projectedGroups.length ? projectedGroups.reduce((a, g) => a + g.pct, 0) / projectedGroups.length : 100,
+  );
+  const deltas = {
+    recoveredGain: projected.counts.recovered - current.counts.recovered,
+    avgFreshnessNow,
+    avgFreshnessProjected,
+    avgDeltaPct: avgFreshnessProjected - avgFreshnessNow,
+  };
+
+  const isNewWeekTomorrow = fromKey(targetDate).getDay() === 1;
+  let resolvedWeekDone;
+  if (Array.isArray(tomorrowWeekDone)) {
+    resolvedWeekDone = tomorrowWeekDone;
+  } else {
+    const baseCodes = !isNewWeekTomorrow && Array.isArray(tomorrowDoneCodes) ? [...tomorrowDoneCodes] : [];
+    if (!isNewWeekTomorrow && assumedToday) {
+      const code = assumedToday.kind === "routine" ? assumedToday.rid : assumedToday.countAs;
+      if (RECOMMENDABLE.includes(code)) baseCodes.push(code);
+    }
+    resolvedWeekDone = effectiveWeekDone({ doneCodes: baseCodes, targets: weekTargets });
+  }
+
+  const rec = recommendTraining({
+    groups: projectedGroups,
+    recovery,
+    plannedRid: plannedTomorrowRid || null,
+    doneToday: null,
+    weekDone: resolvedWeekDone,
+    routineVariants,
+    setLog: null,
+    today: targetDate,
+    workouts: effectiveWorkouts,
+  });
+
+  let lowerBodyProtection = rec.lowerBodyProtection;
+  let recReason = rec.reason;
+  if (rec.lowerBodyProtection) {
+    const w = rec.lowerBodyProtection.workout;
+    const isSim = Boolean(simulatedWorkId && w.id === simulatedWorkId);
+    const verb = isSim
+      ? (w.kind === "sport" ? "juegas" : "haces")
+      : (w.kind === "sport" ? "jugaste" : "hiciste");
+    const msg = isSim
+      ? `Si hoy ${verb} ${w.type}: mañana priorizamos descanso de rodilla y tobillo antes de cargar pierna.`
+      : `Hoy ${verb} ${w.type} (${w.min} min): mañana priorizamos descanso de rodilla y tobillo antes de cargar pierna.`;
+    lowerBodyProtection = {
+      ...rec.lowerBodyProtection,
+      message: msg,
+      ...(isSim ? { simulated: true } : {}),
+    };
+    if (rec.reason === rec.lowerBodyProtection.message) {
+      recReason = msg;
+    }
+  }
+
+  const projByGroup = Object.fromEntries(projectedGroups.map((g) => [g.group, g]));
+  const mainOptions = rec.ranking.map((entry) => {
+    const r = routineById(entry.rid, 1, routineVariants?.[entry.rid]);
+    return {
+      rid: entry.rid,
+      short: r.short,
+      name: r.name,
+      minutes: r.minutes,
+      readiness: entry.readiness,
+      status: freshnessStatus(entry.readiness),
+      score: entry.score,
+      main: entry.main,
+      planned: entry.rid === plannedTomorrowRid,
+      avoided: Boolean(entry.avoided),
+      isLow: false,
+    };
+  });
+  const { readiness: lowReadiness, main: lowMain } = routineReadiness("low", projByGroup, routineVariants);
+  const lowMeta = routineById("low", 1, routineVariants?.low);
+  const lowOption = {
+    rid: "low",
+    short: lowMeta.short,
+    name: lowMeta.name,
+    minutes: lowMeta.minutes,
+    readiness: lowReadiness,
+    status: freshnessStatus(lowReadiness),
+    score: lowReadiness,
+    main: lowMain,
+    planned: plannedTomorrowRid === "low",
+    avoided: false,
+    isLow: true,
+  };
+  const allOptions = [...mainOptions, lowOption];
+
+  const eligible = mainOptions.filter((o) => !o.avoided);
+  let options;
+  if (rec.kind === "low" || (eligible[0]?.readiness ?? 0) < 65) {
+    options = [lowOption, ...eligible.slice(0, 2)];
+  } else if (eligible.length <= 2 || (eligible[0]?.readiness ?? 100) < 75 || projected.counts.depleted >= 3) {
+    options = [...eligible.slice(0, 2), lowOption];
+  } else {
+    options = eligible.slice(0, 3);
+  }
+
+  return {
+    baseDate,
+    targetDate,
+    hoursAhead: safeHours,
+    assumedToday,
+    current: { groups: current.groups, counts: current.counts },
+    groups: projectedGroups,
+    counts: projected.counts,
+    deltas,
+    lowerBodyProtection,
+    plannedTomorrow: {
+      rid: plannedTomorrowRid || null,
+      fitbit: plannedTomorrowFitbit || null,
+    },
+    recommendation: {
+      rid: rec.rid,
+      kind: rec.kind,
+      readiness: rec.readiness,
+      reason: recReason,
+      fresh: rec.fresh,
+      tired: rec.tired,
+    },
+    options,
+    allOptions,
+  };
 }
 
 // ───────────────────────── Cardio Focus y zonas ─────────────────────────

@@ -371,3 +371,22 @@ test("privacidad: exerciseNotes nunca sale por unpackDataJson, insights ni herra
   }
   assert.equal(JSON.parse(schemaRes.text).privacyDefaults.exerciseNotesExcluded, true);
 });
+
+test("calentamiento no altera projectMuscleFreshness (frescura de mañana)", async () => {
+  const { projectMuscleFreshness } = await import("../src/lib/metrics.js");
+  const now = new Date(2026, 11, 16, 9, 0);
+  const work = [{ reps: 8, load: "40 kg" }, { reps: 8, load: "40 kg" }];
+  const heavyWarmups = [{ reps: 10, load: "100 kg", warmup: true }, { reps: 10, load: "100 kg", warmup: true }];
+  const base = { "2026-12-15": { d1: { d1b1: work } } };
+  const withWarmups = { "2026-12-15": { d1: { d1b1: [...heavyWarmups, ...work] } } };
+  assert.deepEqual(
+    projectMuscleFreshness(withWarmups, "2026-12-16", { now }).groups,
+    projectMuscleFreshness(base, "2026-12-16", { now }).groups,
+  );
+  // Un día con solo calentamiento no cuenta como entreno en la proyección
+  const onlyWarm = { "2026-12-15": { d1: { d1b1: heavyWarmups } } };
+  assert.deepEqual(
+    projectMuscleFreshness(onlyWarm, "2026-12-16", { now }).groups,
+    projectMuscleFreshness({}, "2026-12-16", { now }).groups,
+  );
+});

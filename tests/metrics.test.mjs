@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { trendCard, seriesOf, dailyStress, stressLevel, loadStatus, trainingLoad, muscleFreshness, muscleGroups, routineMuscles, recommendTraining, exercisePattern, exerciseMuscles, rirFactor, eccentricFactor, recoveryDecay, toggleSoreness, cardioFocus, hasFreeWorkout, SPORT_MUSCLE_LOAD, workoutMuscleProfile, findYesterdayLowerBodyStress } from "../src/lib/metrics.js";
+import { trendCard, seriesOf, dailyStress, stressLevel, loadStatus, trainingLoad, muscleFreshness, muscleGroups, routineMuscles, recommendTraining, projectMuscleFreshness, effectiveWeekDone, exercisePattern, exerciseMuscles, rirFactor, eccentricFactor, recoveryDecay, toggleSoreness, cardioFocus, hasFreeWorkout, SPORT_MUSCLE_LOAD, workoutMuscleProfile, findYesterdayLowerBodyStress } from "../src/lib/metrics.js";
 import { dkey, fromKey, addDays } from "../src/lib/dates.js";
 
 const day = (base, n) => dkey(addDays(fromKey(base), n));
@@ -395,4 +395,175 @@ test("PR 2: duración/esfuerzo ponderan fatiga y solo deportes de impacto bloque
   assert.ok(findYesterdayLowerBodyStress([{ id: "r35", type: "Correr", kind: "run", exerciseType: "RUNNING", min: 35, start: `${yesterday}T07:00:00` }], D));
   assert.ok(findYesterdayLowerBodyStress([{ id: "jr20", type: "Saltar cuerda", kind: "cardio", exerciseType: "JUMP_ROPE", min: 20, start: `${yesterday}T07:00:00` }], D));
   assert.ok(workoutMuscleProfile({ type: "Natación", kind: "cardio", exerciseType: "SWIMMING" }).muscles.lats > 0);
+});
+
+test("PR 7: effectiveWeekDone soporta metas estándar y flexibles (0× / 2×)", () => {
+  assert.deepEqual(effectiveWeekDone({ doneCodes: ["d1", "d3"] }), ["d1", "d3"]);
+  // Meta 2× d1: 1 hecha todavía no marca d1 como cubierta; 2 hechas sí
+  assert.deepEqual(
+    effectiveWeekDone({ doneCodes: ["d1"], targets: { d1: 2, d2: 1, d3: 0, d4: 1 } }),
+    ["d3"],
+  );
+  assert.deepEqual(
+    effectiveWeekDone({ doneCodes: ["d1", "d1"], targets: { d1: 2, d2: 1, d3: 0, d4: 1 } }),
+    ["d1", "d3"],
+  );
+});
+
+test("PR 7: projectMuscleFreshness reutiliza muscleGroups (+24 h), no filtra futuro y expira soreness", () => {
+  const refDate = "2026-11-21"; // sábado
+  const now = new Date(2026, 10, 21, 9, 0); // 9:00 a. m. local
+  const setLog = {
+    [day(refDate, -1)]: {
+      d1: {
+        d1a1: Array(4).fill({ reps: 6 }),
+        d1a2: Array(4).fill({ reps: 8 }),
+      },
+    },
+    // Datos futuros que NO deben contaminar la proyección desde refDate
+    [day(refDate, 1)]: {
+      d2: { d2a: Array(4).fill({ reps: 10 }) },
+    },
+  };
+  const soreness = {
+    [refDate]: { calves: true },
+    [day(refDate, 1)]: { quads: true },
+  };
+  const log = {
+    [refDate]: { r: "d1", at: new Date(2026, 10, 20, 7, 0).getTime() }, // fecha mismatch: refDate solo si <=
+  };
+
+  const proj = projectMuscleFreshness(setLog, refDate, { now, soreness });
+  assert.equal(proj.baseDate, refDate);
+  assert.equal(proj.targetDate, day(refDate, 1));
+  assert.equal(proj.hoursAhead, 24);
+
+  // Coincide exactamente con muscleGroups evaluado en now + 24 h (sin datos futuros)
+  const expectedTomorrow = muscleGroups(
+    { [day(refDate, -1)]: setLog[day(refDate, -1)] },
+    day(refDate, 1),
+    { now: new Date(now.getTime() + 24 * 3600e3), soreness: { [refDate]: { calves: true } } },
+  );
+  for (const g of proj.groups) {
+    const exp = expectedTomorrow.groups.find((x) => x.group === g.group);
+    assert.equal(g.pct, exp.pct, `${g.group} debe coincidir exactamente con muscleGroups(+24h)`);
+  }
+
+  // En 24 h los dorsales/pecho suben de frescura respecto a hoy
+  const chestNow = proj.current.groups.find((g) => g.group === "chest").pct;
+  const chestProj = proj.groups.find((g) => g.group === "chest");
+  assert.ok(chestProj.pct > chestNow, `pecho mañana (${chestProj.pct}%) debe recuperar frente a hoy (${chestNow}%)`);
+  assert.equal(chestProj.deltaPct, chestProj.pct - chestNow);
+
+  // Marca manual de hoy (07:00) expira a las 09:00 de mañana (26 h > 24 h), y soreness futuro de mañana no entra
+  const calvesProj = proj.groups.find((g) => g.group === "calves");
+  assert.equal(calvesProj.pct, 100);
+  assert.equal(calvesProj.manual, false);
+  assert.equal(proj.groups.find((g) => g.group === "quads").pct, 100);
+  assert.equal(log[refDate].r, "d1"); // sin mutar entrada
+});
+
+test("PR 7: projectMuscleFreshness simula «si hago lo planeado hoy» (rutina y deporte Fitbit) sin mutar ni duplicar", () => {
+  const refDate = "2026-11-20"; // viernes
+  const now = new Date(2026, 10, 20, 8, 0);
+  const log = {};
+  const workouts = [];
+
+  // 1. Simular rutina planeada d1 hoy
+  const simRoutine = projectMuscleFreshness({}, refDate, {
+    now,
+    log,
+    workouts,
+    assumePlannedToday: true,
+    plannedTodayRid: "d1",
+    plannedTomorrowRid: "d2",
+  });
+  assert.deepEqual(log, {});
+  assert.equal(simRoutine.assumedToday?.kind, "routine");
+  assert.equal(simRoutine.assumedToday?.rid, "d1");
+  const chestSim = simRoutine.groups.find((g) => g.group === "chest");
+  assert.ok(chestSim.pct < 85 && chestSim.deltaPct < 0);
+  assert.equal(simRoutine.groups.find((g) => g.group === "quads").pct, 100);
+  const d2Opt = simRoutine.options.find((o) => o.rid === "d2");
+  assert.ok(d2Opt && d2Opt.planned === true && d2Opt.readiness >= 90);
+
+  // Si ya hay entreno hecho hoy, assumePlannedToday no vuelve a simular ni duplicar
+  const alreadyDone = projectMuscleFreshness({}, refDate, {
+    now,
+    log: { [refDate]: { r: "d1", at: now.getTime() } },
+    doneToday: "d1",
+    assumePlannedToday: true,
+    plannedTodayRid: "d2",
+  });
+  assert.equal(alreadyDone.assumedToday, null);
+  assert.equal(alreadyDone.groups.find((g) => g.group === "quads").pct, 100);
+
+  // 2. Simular deporte de impacto planeado en Fitbit hoy (Fútbol) -> activa lowerBodyProtection mañana
+  const simSoccer = projectMuscleFreshness({}, refDate, {
+    now,
+    log: {},
+    workouts: [],
+    assumePlannedToday: true,
+    plannedTodayFitbit: { exerciseType: "SOCCER", label: "Fútbol", kind: "sport", countAs: "d3" },
+    plannedTomorrowRid: "d2",
+  });
+  assert.equal(workouts.length, 0);
+  assert.equal(simSoccer.assumedToday?.kind, "fitbit");
+  assert.ok(simSoccer.lowerBodyProtection);
+  assert.equal(simSoccer.lowerBodyProtection.simulated, true);
+  assert.match(simSoccer.lowerBodyProtection.message, /Si hoy juegas Fútbol/);
+  assert.ok(!simSoccer.options.some((o) => o.rid === "d2" || o.rid === "d3"));
+  assert.ok(simSoccer.options.some((o) => o.rid === "low"));
+});
+
+test("PR 7: protección de rodilla/tobillo tras deporte real hoy, cambio domingo→lunes y opciones suaves", () => {
+  // Domingo 2026-11-22: hoy jugó fútbol real; mañana lunes 2026-11-23 es nueva semana
+  const sunday = "2026-11-22";
+  const now = new Date(2026, 10, 22, 19, 0);
+  const workouts = [
+    { id: "soc-sun", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", min: 60, start: `${sunday}T17:00:00` },
+  ];
+  const projSun = projectMuscleFreshness({}, sunday, {
+    now,
+    workouts,
+    tomorrowDoneCodes: ["d1", "d2", "d3", "d4"], // aunque se pasen códigos de esta semana, lunes resetea
+    plannedTomorrowRid: "d1",
+  });
+  assert.equal(projSun.targetDate, "2026-11-23");
+  assert.ok(projSun.lowerBodyProtection);
+  assert.match(projSun.lowerBodyProtection.message, /Hoy jugaste Fútbol \(60 min\)/);
+  assert.ok(!projSun.options.some((o) => o.rid === "d2" || o.rid === "d3"));
+  assert.equal(projSun.options[0].rid, "d1");
+  assert.equal(projSun.options[0].planned, true);
+  assert.ok(projSun.options.some((o) => o.rid === "low"));
+
+  // Bici hoy NO activa lowerBodyProtection mañana
+  const bikeProj = projectMuscleFreshness({}, sunday, {
+    now,
+    workouts: [{ id: "bike-sun", type: "Bici", kind: "bike", exerciseType: "BIKING", min: 50, start: `${sunday}T10:00:00` }],
+  });
+  assert.equal(bikeProj.lowerBodyProtection, null);
+
+  // Con fatiga alta global (<65 % en rutinas principales) o recuperación baja, «Rescate» (low) sube al primer lugar
+  const heavySetLog = {
+    [sunday]: {
+      d4: {
+        d4a: Array(5).fill({ reps: 8, rir: 0 }),
+        d4b: Array(5).fill({ reps: 1, rir: 0 }),
+        d4c1: Array(4).fill({ reps: 5, rir: 0, tempo: "5-0-X-0" }),
+        d4c2p: Array(4).fill({ reps: 12, rir: 0 }),
+      },
+      d3: {
+        d3c: Array(6).fill({ reps: 5, rir: 0 }),
+        d3e: Array(8).fill({ reps: 12, rir: 0, tempo: "5-0-X-0" }),
+      },
+    },
+  };
+  const fatiguedProj = projectMuscleFreshness(heavySetLog, sunday, {
+    now,
+    log: { [sunday]: { r: "d4", at: now.getTime() } },
+  });
+  assert.equal(fatiguedProj.options[0].rid, "low");
+  assert.equal(fatiguedProj.options[0].isLow, true);
+  assert.equal(projectMuscleFreshness({}, sunday, { now, recovery: 25 }).options[0].rid, "low");
 });

@@ -42,7 +42,7 @@ import { ExercisePickerSheet } from "../components/ExercisePickerSheet.jsx";
 import { touchSession, finishSession, buildWorkoutSummary, nextPendingExercise, groupExercisesBySuperset } from "../lib/workout.js";
 import { useFitbitShortcut, buildFitbitShortcutUrl } from "../components/FitbitShortcutCard.jsx";
 import { TrainRecommendation } from "../components/TrainRecommendation.jsx";
-import { muscleGroups, recommendTraining, hasFreeWorkout } from "../lib/metrics.js";
+import { muscleGroups, recommendTraining, effectiveWeekDone, hasFreeWorkout } from "../lib/metrics.js";
 import {
   getFreeExIds,
   normalizeFreeSupersets,
@@ -111,7 +111,7 @@ export function TrainView({
   const soreness = sorenessProp !== undefined ? sorenessProp : localSoreness;
   const [workouts] = usePersisted("workouts", []);
   const hasFreeToday = hasFreeWorkout(seriesLog, today);
-  const doneToday = log[today]?.r || (hasFreeToday ? "free" : null);
+  const doneToday = log[today]?.r || wp.fromFitbit?.[wp.todayIdx] || (hasFreeToday ? "free" : null);
   // Recomendación del día: frescura muscular + recuperación + metas flexibles de esta semana.
   const plannedRid = wp.arr[wp.todayIdx] || null;
   const weekTargets = wp.targets || DEFAULT_WEEK_TARGETS;
@@ -123,19 +123,12 @@ export function TrainView({
     const r = bevelHistory?.byDate?.[today]?.recovery;
     const recovery = r && r.mode !== "missing" && typeof r.score === "number" ? r.score : null;
     // Solo marca como ya cubiertas las rutinas cuya meta semanal ya llegó a 0 (soporta 2× o 3× de la misma rutina).
-    const priorCounts = countMainCodes(
-      (wp.keys || []).filter((k) => k < today).map((k, idx) => log[k]?.r || wp.fromFitbit?.[idx]).filter(Boolean),
-    );
-    const effectiveWeekDone = [];
-    for (const c of MAIN) {
-      const target = weekTargets[c] || 0;
-      const doneBefore = priorCounts[c] || 0;
-      if (target === 0) effectiveWeekDone.push(c);
-      else if (doneBefore >= target) {
-        for (let n = 0; n < doneBefore - target + 1; n++) effectiveWeekDone.push(c);
-      }
-    }
-    return recommendTraining({ groups, recovery, plannedRid, doneToday, weekDone: effectiveWeekDone, routineVariants, setLog: seriesLog, today, workouts });
+    const priorDoneCodes = (wp.keys || [])
+      .filter((k) => k < today)
+      .map((k, idx) => log[k]?.r || wp.fromFitbit?.[idx])
+      .filter(Boolean);
+    const weekDoneForRec = effectiveWeekDone({ doneCodes: priorDoneCodes, targets: weekTargets });
+    return recommendTraining({ groups, recovery, plannedRid, doneToday, weekDone: weekDoneForRec, routineVariants, setLog: seriesLog, today, workouts });
   }, [seriesLog, log, workouts, customExercises, soreness, bevelHistory, today, plannedRid, doneToday, wp.keys, wp.fromFitbit, weekTargets, routineVariants]);
   const [rid, setRid] = useState(() => initialRid || log[dkey()]?.r || (hasFreeWorkout(seriesLog, dkey()) ? "free" : null) || (rec && rec.rid) || plannedRid || wp.nextRid || "d1");
   const [swapFor, setSwapFor] = useState(null);

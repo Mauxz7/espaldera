@@ -17,6 +17,7 @@ import { WorkoutLinkSheet } from "../components/WorkoutLinkSheet.jsx";
 import { DayAssignSheet, COUNT_AS_OPTIONS, countAsShortLabel } from "../components/DayAssignSheet.jsx";
 import { WorkoutIcon } from "../components/WorkoutIcon.jsx";
 import { BlockCard } from "../components/BlockCard.jsx";
+import { BodyFreshnessCard } from "../components/BodyFreshnessCard.jsx";
 import { IdentityCard } from "../components/IdentityCard.jsx";
 import { ReviewCard } from "../components/ReviewCard.jsx";
 import { HabitsMini } from "../components/Habits.jsx";
@@ -634,7 +635,7 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
   );
 }
 
-export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs, block, setBlock, goTrain, goHealth, wins, setWins, reviews, openReview, routineVariants, bevelHistory, workoutLinks = {}, onChangeWorkoutLink = null, layoutPrefs = DEFAULT_LAYOUT_PREFS, setLayoutPrefs = null }) {
+export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs, block, setBlock, goTrain, goHealth, wins, setWins, reviews, openReview, routineVariants, bevelHistory, workoutLinks = {}, onChangeWorkoutLink = null, customExercises = [], soreness = {}, setSoreness = null, layoutPrefs = DEFAULT_LAYOUT_PREFS, setLayoutPrefs = null }) {
   const today = dkey();
   const [targetsOpen, setTargetsOpen] = useState(false);
   const [assignDayIdx, setAssignDayIdx] = useState(null);
@@ -802,6 +803,25 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
               )}
             </Card>
           </div>
+        );
+
+      case "body":
+        return (
+          <BodyFreshnessCard
+            mode="home"
+            setLog={setLog}
+            log={log}
+            workouts={workouts}
+            customExercises={customExercises}
+            soreness={soreness}
+            setSoreness={setSoreness}
+            bevelHistory={bevelHistory}
+            wp={wp}
+            routineVariants={routineVariants}
+            selectedDate={today}
+            todayKey={today}
+            onPickRoutine={goTrain}
+          />
         );
 
       case "weekRings":
