@@ -7,6 +7,7 @@ import {
   comparePeriods,
   computeStrengthProgression,
   computeCorrelations,
+  computeBodyReadiness,
   buildCoachDigest,
   getDayDetail,
   getLongTermHealth,
@@ -786,4 +787,66 @@ test("PR 3: insights buildCoachDigest contempla weekPlan.pinned y weekPlan.plann
   }, { today: "2026-11-24" });
   assert.equal(digestSport.today.calendar.plannedRid, null);
   assert.equal(digestSport.today.calendar.plannedFitbit.exerciseType, "SOCCER");
+});
+
+test("PR 7: computeBodyReadiness integra hoy y mañana, assumePlannedToday, domingo→lunes y privacidad", () => {
+  const today = "2026-11-29"; // domingo
+  const state = {
+    weekPlan: {
+      "2026-11-23": {
+        office: Array(7).fill(false),
+        night: Array(7).fill(false),
+        targets: { d1: 1, d2: 1, d3: 1, d4: 1 },
+        plan: ["d1", null, "d2", "d3", null, "d4", "d1"],
+      },
+      "2026-11-30": {
+        office: Array(7).fill(false),
+        night: Array(7).fill(false),
+        plan: ["d2", null, null, null, null, null, null],
+      },
+    },
+    log: {
+      "2026-11-23": { r: "d1" },
+      "2026-11-25": { r: "d2" },
+    },
+    workouts: [
+      { id: "soc-today", type: "Fútbol", kind: "sport", exerciseType: "SOCCER", min: 55, start: `${today}T17:00:00` },
+    ],
+    reviews: { "2026-11-23": { good: "SECRETO_REVIEW", adjust: "SECRETO" } },
+    wins: [{ id: "w1", date: today, text: "SECRETO_WIN" }],
+  };
+
+  const res = computeBodyReadiness(state, { today });
+  const serialized = JSON.stringify(res);
+  assert.equal(serialized.includes("SECRETO_REVIEW"), false);
+  assert.equal(serialized.includes("SECRETO_WIN"), false);
+  assert.equal(res.date, today);
+  assert.equal(res.tomorrowDate, "2026-11-30");
+  assert.equal(res.today.groups.length, 11);
+  assert.equal(res.tomorrow.groups.length, 11);
+  assert.ok(res.tomorrow.lowerBodyProtection);
+  assert.ok(!res.tomorrow.options.some((o) => o.rid === "d2" || o.rid === "d3"));
+  assert.equal(res.tomorrow.plannedRid, "d2");
+
+  // Con deporte planeado hoy y assumePlannedToday: true
+  const simState = {
+    weekPlan: {
+      "2026-11-23": {
+        office: Array(7).fill(false),
+        night: Array(7).fill(false),
+        plannedFitbit: { 0: { exerciseType: "SOCCER", label: "Fútbol", kind: "sport", countAs: "d3" } },
+        plan: [null, "d2", null, null, null, null, null],
+      },
+    },
+  };
+  const sim = computeBodyReadiness(simState, { today: "2026-11-23", assumePlannedToday: true });
+  assert.equal(sim.tomorrow.assumedToday?.kind, "fitbit");
+  assert.ok(sim.tomorrow.lowerBodyProtection?.simulated);
+  assert.ok(!sim.tomorrow.options.some((o) => o.rid === "d2" || o.rid === "d3"));
+
+  // buildCoachDigest incluye muscleReadiness.tomorrow compacto
+  const digest = buildCoachDigest(state, { today });
+  assert.ok(digest.today.muscleReadiness.tomorrow);
+  assert.ok(Array.isArray(digest.today.muscleReadiness.tomorrow.options));
+  assert.equal(digest.today.muscleReadiness.tomorrow.lowerBodyProtection, true);
 });

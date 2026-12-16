@@ -9,7 +9,7 @@ Servidor **MCP (Model Context Protocol) de solo lectura** para conectar tus dato
   2. `get_bevel_summary` — Tendencias biométricas, estrés, cargas cardio/muscular y `cardioFocus` (reporta `null` si faltan zonas de pulso).
   3. `compare_periods` — Comparación de dos ventanas (`7d_vs_prev7d`, `14d_vs_prev14d`, `30d_vs_prev30d`, `week_vs_prev`, `month_vs_prev` o rangos personalizados).
   4. `get_strength_progression` — Progresión de fuerza por ejercicio, 1RM estimado, estancamientos y próxima meta.
-  5. `get_muscle_readiness` — Frescura de los 11 grupos musculares y ranking de rutinas `d1`–`d4`.
+  5. `get_muscle_readiness` — Frescura de los 11 grupos musculares hoy, proyección teórica «mañana» (+24 h, con `assumePlannedToday` opcional) y ranking de rutinas `d1`–`d4` / `low`.
   6. `get_habit_correlations` — Rachas, tasas 30 d, `missedYesterday`, balance de dopamina y correlaciones con `n` y `reliable`.
   7. `get_weekly_review` — Resumen semanal determinista, votos por identidad y cumplimiento (**omite notas y logros por defecto**).
   8. `get_long_term_health` — Histórico largo semanal de Google Health + entrenos de Fitbit.

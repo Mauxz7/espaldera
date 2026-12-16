@@ -6,7 +6,7 @@ const BASE = "rgb(255 255 255 / 0.075)";
 const HAIR = "rgb(255 255 255 / 0.035)";
 const SEAM = "rgb(var(--c-bg) / 0.9)";
 
-function Figure({ body, colorFor, label, onPick }) {
+function Figure({ body, colorFor, label, onPick, showLabel = true }) {
   return (
     <figure className="m-0 flex min-w-0 flex-1 flex-col items-center">
       <svg viewBox={body.viewBox} className="h-auto w-full max-w-[170px]" role="img" aria-label={label}>
@@ -30,20 +30,28 @@ function Figure({ body, colorFor, label, onPick }) {
           );
         })}
       </svg>
-      <figcaption className="mt-1 text-[11px] font-medium text-faint">{label}</figcaption>
+      {showLabel ? (
+        <figcaption className="mt-1 text-[11px] font-medium text-faint">{label}</figcaption>
+      ) : (
+        <figcaption className="sr-only">{label}</figcaption>
+      )}
     </figure>
   );
 }
 
 /**
  * @param {{ colorFor: (group: string) => ({ fill: string, opacity?: number, title?: string } | null),
- *           onPick?: (group: string) => void, className?: string }} props
+ *           onPick?: (group: string) => void, side?: "both" | "front" | "back", showLabels?: boolean, className?: string }} props
  */
-export function BodyMap({ colorFor, onPick, className = "" }) {
+export function BodyMap({ colorFor, onPick, side = "both", showLabels = true, className = "" }) {
   return (
     <div className={`flex items-start justify-center gap-1 ${className}`}>
-      <Figure body={BODY_FRONT} colorFor={colorFor} onPick={onPick} label="Frente" />
-      <Figure body={BODY_BACK} colorFor={colorFor} onPick={onPick} label="Espalda" />
+      {side !== "back" && (
+        <Figure body={BODY_FRONT} colorFor={colorFor} onPick={onPick} showLabel={showLabels} label="Frente" />
+      )}
+      {side !== "front" && (
+        <Figure body={BODY_BACK} colorFor={colorFor} onPick={onPick} showLabel={showLabels} label="Espalda" />
+      )}
     </div>
   );
 }

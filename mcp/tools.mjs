@@ -7,6 +7,7 @@ import {
   comparePeriods,
   computeStrengthProgression,
   computeCorrelations,
+  computeBodyReadiness,
   buildCoachDigest,
   getDayDetail,
   getLongTermHealth,
@@ -18,14 +19,11 @@ import {
   seriesOf,
   dailyStress,
   trainingLoads,
-  muscleGroups,
-  recommendTraining,
   cardioFocus,
   MUSCLE_GROUPS,
   STRESS_LEVELS,
-  hasFreeWorkout,
 } from "../src/lib/metrics.js";
-import { validWorkouts, WORKOUT_KINDS, KIND_LABELS, resolveFitbitWeek } from "../src/lib/workouts.js";
+import { validWorkouts, WORKOUT_KINDS, KIND_LABELS } from "../src/lib/workouts.js";
 import {
   normalizeDopamineDefs,
   dopamineDayCount,
@@ -64,7 +62,6 @@ const COMPARE_PRESETS = Object.freeze([
   "month_vs_prev",
 ]);
 const MUSCLE_GROUP_KEYS = Object.freeze(Object.keys(MUSCLE_GROUPS));
-const MAIN_ROUTINES = new Set(["d1", "d2", "d3", "d4"]);
 
 // Equivalente puro de DEFAULT_HABIT_DEFS (sin iconos de lucide-react).
 const DEFAULT_HABIT_DEFS_PURE = Object.freeze([
@@ -177,35 +174,6 @@ function sanitizeCalBusyDay(calBusy, dateKey) {
     examToday: day ? Boolean(day.exam) : false,
     examTomorrow: next ? Boolean(next.exam) : false,
   };
-}
-
-function resolveWeekPlanDay(state, dateKey) {
-  const weekPlan = isPlainObject(state.weekPlan) ? state.weekPlan : null;
-  const d = fromKey(dateKey);
-  const mk = dkey(mondayOf(d));
-  const dow = (d.getDay() + 6) % 7;
-  let plannedRid = null;
-  let pinned = false;
-  let plannedFitbit = null;
-  const stored = weekPlan && isPlainObject(weekPlan[mk]) ? weekPlan[mk] : null;
-  if (stored && Array.isArray(stored.plan)) {
-    plannedRid = stored.plan[dow] || null;
-  }
-  if (stored && isPlainObject(stored.pinned) && Object.prototype.hasOwnProperty.call(stored.pinned, dow)) {
-    pinned = true;
-    plannedRid = stored.pinned[dow] || null;
-  }
-  const rawPf = stored && isPlainObject(stored.plannedFitbit) ? stored.plannedFitbit[dow] : null;
-  if (rawPf && isPlainObject(rawPf) && (rawPf.exerciseType || rawPf.label)) {
-    plannedFitbit = {
-      exerciseType: rawPf.exerciseType || "SPORT",
-      label: rawPf.label || "Deporte",
-      kind: rawPf.kind || "sport",
-      countAs: rawPf.countAs || "none",
-    };
-    plannedRid = null;
-  }
-  return { mondayKey: mk, plannedRid, pinned, plannedFitbit };
 }
 
 function resolveHabitDefs(habitDefs) {
@@ -348,6 +316,7 @@ function buildMetricsSchemaDocument() {
         depleted: "< 50 %",
         fatigued: "50–79 %",
         recovered: ">= 80 %",
+        tomorrowProjection: "Proyección teórica a +24 h sobre el estado actual sin carga extra (o simulando lo planeado hoy con assumePlannedToday: true).",
       },
       correlations: {
         defaultMinGroupN: 5,
@@ -759,7 +728,7 @@ export function createShiftRegistry({ loadState }) {
     {
       name: "get_muscle_readiness",
       description:
-        "Calcula la frescura (0–100 %) y volumen reciente de los 11 grupos musculares junto con el ranking y recomendación de rutinas d1–d4 según recuperación y carga semanal.",
+        "Calcula la frescura (0–100 %) y volumen reciente de los 11 grupos musculares hoy, el ranking de rutinas d1–d4 y la proyección teórica de mañana (+24 h) con «Buenas opciones mañana» (opcionalmente simulando la sesión planeada hoy con assumePlannedToday).",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         type: "object",
@@ -774,6 +743,10 @@ export function createShiftRegistry({ loadState }) {
             maximum: 30,
             description: "Ventana de volumen/reps recientes en días (por defecto 7).",
           },
+          assumePlannedToday: {
+            type: "boolean",
+            description: "Si es true y hoy aún no entrenas, simula la fatiga de hacer la sesión planeada hoy para proyectar mañana.",
+          },
           refresh: {
             type: "boolean",
             description: "Si es true, recarga los datos omitiendo caché.",
@@ -782,102 +755,30 @@ export function createShiftRegistry({ loadState }) {
         additionalProperties: false,
       },
       async handler(rawArgs) {
-        const args = assertAllowedKeys(rawArgs, ["date", "days", "refresh"]);
+        const args = assertAllowedKeys(rawArgs, ["date", "days", "assumePlannedToday", "refresh"]);
         const dateKey = parseOptionalDate(args.date, "date") || dkey();
         const days = parseOptionalInt(args.days, "days", { min: 1, max: 30, fallback: 7 });
+        const assumePlannedToday = parseOptionalBool(args.assumePlannedToday, "assumePlannedToday", false);
         const refresh = parseOptionalBool(args.refresh, "refresh", false);
 
         const state = await readNormalizedState(refresh);
-        const cleanWorkouts = extractCleanWorkouts(state);
-        const bevel = computeBevelHistory({
-          sleep: state.sleep || {},
-          workouts: cleanWorkouts,
-          vitals: state.vitals || {},
-          healthPrefs: state.healthPrefs || null,
-          setLog: state.setLog || {},
-          sets: state.sets || {},
-          loads: state.loads || {},
-          log: state.log || {},
-          block: state.block || null,
-          today: dateKey,
-          maxDays: 90,
-        });
-
-        const rec = bevel.byDate[dateKey]?.recovery || null;
-        const recoveryScore = rec && isNum(rec.score) ? rec.score : null;
-        const wp = resolveWeekPlanDay(state, dateKey);
-        const mkDate = fromKey(wp.mondayKey);
-        const weekKeys = Array.from({ length: 7 }, (_, i) => dkey(addDays(mkDate, i)));
-        const weekEntry = isPlainObject(state.weekPlan) ? state.weekPlan[wp.mondayKey] : null;
-        const targets = weekEntry?.targets || state.weekPlan?.defaultTargets || null;
-        const planned = Array.isArray(weekEntry?.plan) ? weekEntry.plan : null;
-        const fit = resolveFitbitWeek(cleanWorkouts, weekKeys, {
-          workoutLinks: isPlainObject(state.workoutLinks) ? state.workoutLinks : {},
-          targets,
-          planned,
-          log: isPlainObject(state.log) ? state.log : {},
-        });
-
-        const weekDone = [];
-        const span = Math.max(0, dayDiff(dateKey, wp.mondayKey));
-        for (let i = 0; i <= span; i++) {
-          const dk = shiftDate(wp.mondayKey, i);
-          const rid = (state.log?.[dk]?.r && MAIN_ROUTINES.has(state.log[dk].r))
-            ? state.log[dk].r
-            : (fit[i]?.sessionSlot && MAIN_ROUTINES.has(fit[i].sessionSlot) ? fit[i].sessionSlot : null);
-          if (rid) weekDone.push(rid);
-        }
-        const doneToday = state.log?.[dateKey]?.r
-          || fit[span]?.sessionSlot
-          || (hasFreeWorkout(state.setLog, dateKey) ? "free" : null);
-
-        const mg = muscleGroups(state.setLog || {}, dateKey, {
-          log: state.log || null,
-          workouts: cleanWorkouts,
-          customExercises: state.customExercises || null,
-          soreness: state.soreness || null,
-          days,
-        });
-
-        const recTrain = recommendTraining({
-          groups: mg.groups,
-          recovery: recoveryScore,
-          plannedRid: wp.plannedRid,
-          doneToday,
-          weekDone,
-          routineVariants: state.routineVariants || {},
-          setLog: state.setLog || null,
-          today: dateKey,
-          workouts: cleanWorkouts,
-        });
-
-        const routineMetaById = Object.fromEntries(ROUTINES.map((r) => [r.id, r]));
-        const ranking = recTrain.ranking.map((entry) => ({
-          ...entry,
-          short: routineMetaById[entry.rid]?.short || entry.rid,
-          name: routineMetaById[entry.rid]?.name || entry.rid,
-        }));
+        const res = computeBodyReadiness(state, { today: dateKey, days, assumePlannedToday });
 
         return {
-          date: dateKey,
-          windowDays: days,
-          recoveryScore,
-          plannedRid: wp.plannedRid,
-          ...(wp.pinned ? { pinned: true } : {}),
-          ...(wp.plannedFitbit && !doneToday ? { plannedFitbit: wp.plannedFitbit } : {}),
-          doneToday,
-          weekDone,
-          counts: mg.counts,
-          groups: mg.groups,
-          recommendation: {
-            rid: recTrain.rid,
-            kind: recTrain.kind,
-            readiness: recTrain.readiness,
-            reason: recTrain.reason,
-            fresh: recTrain.fresh,
-            tired: recTrain.tired,
-          },
-          ranking,
+          date: res.date,
+          windowDays: res.windowDays,
+          recoveryScore: res.recoveryScore,
+          plannedRid: res.today.plannedRid,
+          ...(res.today.pinned ? { pinned: true } : {}),
+          ...(res.today.plannedFitbit ? { plannedFitbit: res.today.plannedFitbit } : {}),
+          doneToday: res.today.doneToday,
+          weekDone: res.today.weekDone,
+          counts: res.today.counts,
+          groups: res.today.groups,
+          recommendation: res.today.recommendation,
+          lowerBodyProtection: res.today.lowerBodyProtection,
+          ranking: res.today.ranking,
+          tomorrow: res.tomorrow,
         };
       },
     },
