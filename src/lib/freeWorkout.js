@@ -6,6 +6,7 @@ import { EXERCISE_LIBRARY, SUBS, PATTERNS } from "../data/subs.js";
 import { MUSCLE_GROUPS, PATTERN_MUSCLES, hasFreeWorkout } from "./metrics.js";
 import { exerciseAliasIds } from "./routines.js";
 import { seriesVolume, exerciseRecord, isTimedSpec, sessionDuration } from "./workout.js";
+import { isWarmupSet } from "./setLog.js";
 
 export const FREE_MUSCLE_ORDER = Object.freeze([
   "chest",
@@ -185,6 +186,10 @@ function buildCatalogIndex(customExercises = []) {
       ...(ex.plateLb != null ? { plateLb: ex.plateLb } : {}),
       ...(ex.unilateralId ? { unilateralId: ex.unilateralId } : {}),
       ...(ex.rest != null ? { rest: ex.rest } : {}),
+      ...(ex.tempo ? { tempo: ex.tempo } : {}),
+      ...(typeof ex.rir === "number" ? { rir: ex.rir } : {}),
+      ...(ex.why ? { why: ex.why } : {}),
+      ...(ex.aliasId ? { aliasId: ex.aliasId } : {}),
       ...(Array.isArray(ex.tips) ? { tips: ex.tips } : {}),
     });
   }
@@ -438,6 +443,7 @@ function normalizeFreeSeriesList(series) {
     out.push({
       reps: num,
       load: typeof s.load === "string" ? s.load.trim() : String(s.load || "").trim(),
+      ...(s.warmup === true ? { warmup: true } : {}),
     });
   }
   return out;
@@ -489,7 +495,7 @@ export function getLastFreeExerciseLog(setLog, exId, beforeDate, aliasIds = []) 
       if (!r || typeof r !== "object") continue;
       for (const id of ids) {
         if (!Array.isArray(r[id])) continue;
-        const series = r[id].filter((s) => s && s.reps != null && s.reps !== "");
+        const series = r[id].filter((s) => s && !isWarmupSet(s) && s.reps != null && s.reps !== "");
         if (!series.length) continue;
         let lastLoad = "";
         for (let i = series.length - 1; i >= 0; i--) {
@@ -541,7 +547,7 @@ export function buildFreeWorkoutSummary({ exIds = [], customExercises = [], setL
 
   for (const id of ids) {
     const ex = resolveFreeExercise(id, customExercises);
-    const series = (Array.isArray(freeDay[id]) ? freeDay[id] : []).filter((s) => s && s.reps != null && s.reps > 0);
+    const series = (Array.isArray(freeDay[id]) ? freeDay[id] : []).filter((s) => s && !isWarmupSet(s) && s.reps != null && s.reps > 0);
     if (!series.length) continue;
 
     exercisesDone += 1;

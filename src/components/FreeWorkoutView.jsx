@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Dumbbell, Flag, History, Link2, Plus, Timer, Trash2, Unlink2, Watch, Zap } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, Dumbbell, Flag, HelpCircle, History, Link2, Plus, StickyNote, Timer, Trash2, Unlink2, Watch, Zap } from "lucide-react";
 import { fmtShort } from "../lib/dates.js";
 import { parseTargetReps } from "../lib/setLog.js";
 import { MUSCLE_GROUPS, hasFreeWorkout } from "../lib/metrics.js";
 import { buildFreeWorkoutSummary, getLastFreeExerciseLog, resolveFreeExercise } from "../lib/freeWorkout.js";
+import { getExerciseNote } from "../lib/routines.js";
 import { unlockTimerAudio } from "../lib/timerSound.js";
 import { Card, Chip, StatusDot, btnCls } from "./ui.jsx";
 
@@ -12,6 +13,7 @@ function buildInitialRows(savedSeries, lastLoad = "") {
     return savedSeries.map((s) => ({
       reps: s && s.reps != null ? String(s.reps) : "",
       load: s && s.load ? String(s.load) : "",
+      ...(s && s.warmup === true ? { warmup: true } : {}),
     }));
   }
   return [{ reps: "", load: lastLoad || "" }];
@@ -28,12 +30,67 @@ function FreeExerciseCard({
   onUnlink = null,
   savedSeries,
   last,
+  note = "",
+  onSaveNote = null,
   onSyncSeries,
   onMove,
   onRemove,
   onStartRest,
 }) {
   const [rows, setRows] = useState(() => buildInitialRows(savedSeries, last?.load || ""));
+  const [tipsOpen, setTipsOpen] = useState(false);
+  const [noteDraft, setNoteDraft] = useState(note || "");
+  const [noteSavedFlash, setNoteSavedFlash] = useState(false);
+  const noteId = useId();
+  const noteTimerRef = useRef(null);
+  const noteFlashRef = useRef(null);
+  const noteDirtyRef = useRef(false);
+  const latestNoteDraftRef = useRef(noteDraft);
+  const latestNotePropRef = useRef(note || "");
+  const onSaveNoteRef = useRef(onSaveNote);
+  onSaveNoteRef.current = onSaveNote;
+
+  useEffect(() => {
+    const incoming = note || "";
+    latestNotePropRef.current = incoming;
+    if (!noteDirtyRef.current) {
+      setNoteDraft(incoming);
+      latestNoteDraftRef.current = incoming;
+    }
+  }, [note]);
+
+  const flushNote = (valToSave = latestNoteDraftRef.current) => {
+    if (noteTimerRef.current) {
+      clearTimeout(noteTimerRef.current);
+      noteTimerRef.current = null;
+    }
+    if (!onSaveNoteRef.current) return;
+    if (!noteDirtyRef.current && valToSave === latestNotePropRef.current) return;
+    noteDirtyRef.current = false;
+    onSaveNoteRef.current(valToSave);
+    setNoteSavedFlash(true);
+    if (noteFlashRef.current) clearTimeout(noteFlashRef.current);
+    noteFlashRef.current = setTimeout(() => setNoteSavedFlash(false), 1400);
+  };
+
+  useEffect(() => () => {
+    if (noteTimerRef.current) clearTimeout(noteTimerRef.current);
+    if (noteFlashRef.current) clearTimeout(noteFlashRef.current);
+    if (noteDirtyRef.current && onSaveNoteRef.current) {
+      noteDirtyRef.current = false;
+      onSaveNoteRef.current(latestNoteDraftRef.current);
+    }
+  }, []);
+
+  const handleNoteChange = (nextVal) => {
+    setNoteDraft(nextVal);
+    latestNoteDraftRef.current = nextVal;
+    noteDirtyRef.current = true;
+    if (noteTimerRef.current) clearTimeout(noteTimerRef.current);
+    noteTimerRef.current = setTimeout(() => {
+      flushNote(nextVal);
+    }, 350);
+  };
 
   // Sincroniza cambios externos (p. ej. al llegar por Sync de otro dispositivo) sin pisar borradores locales vacíos.
   useEffect(() => {
@@ -43,10 +100,18 @@ function FreeExerciseCard({
         const n = Number(r.reps);
         return r.reps !== "" && Number.isFinite(n) && n > 0;
       })
-      .map((r) => ({ reps: Number(r.reps), load: String(r.load || "").trim() }));
+      .map((r) => ({
+        reps: Number(r.reps),
+        load: String(r.load || "").trim(),
+        ...(r.warmup === true ? { warmup: true } : {}),
+      }));
     if (JSON.stringify(saved) !== JSON.stringify(localValid)) {
       if (saved.length > 0) {
-        setRows(saved.map((s) => ({ reps: String(s.reps), load: s.load || "" })));
+        setRows(saved.map((s) => ({
+          reps: String(s.reps),
+          load: s.load || "",
+          ...(s.warmup === true ? { warmup: true } : {}),
+        })));
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -252,6 +317,50 @@ function FreeExerciseCard({
           <span className="text-faint">Última vez: sin registro previo</span>
         )}
       </div>
+
+      {onSaveNote && (
+        <div className="mt-2.5 border-t border-line pt-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor={noteId} className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
+              <StickyNote size={13} className="text-accent" aria-hidden="true" />
+              <span>Notas</span>
+              {noteSavedFlash && <span className="text-[11px] font-semibold text-good">· Guardado</span>}
+            </label>
+            {(ex.tips || []).length > 0 && (
+              <button
+                type="button"
+                onClick={() => setTipsOpen((o) => !o)}
+                aria-expanded={tipsOpen}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-muted transition hover:bg-white/[0.07] hover:text-fg"
+              >
+                <HelpCircle size={14} aria-hidden="true" />
+                <span>Ver tips</span>
+                <ChevronDown size={15} className={`transition-transform ${tipsOpen ? "rotate-180" : ""}`} />
+              </button>
+            )}
+          </div>
+          <textarea
+            id={noteId}
+            rows={2}
+            maxLength={500}
+            value={noteDraft}
+            onChange={(e) => handleNoteChange(e.target.value)}
+            onBlur={() => flushNote()}
+            placeholder="Tus notas: asiento, agarre, rodilla, sensaciones…"
+            className="note-input mt-1.5 w-full rounded-xl border border-line bg-white/[0.04] px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
+          />
+          {tipsOpen && (
+            <ul className="mt-2 space-y-1.5 border-t border-line pt-2 text-sm text-muted">
+              {(ex.tips || []).map((t, ti) => (
+                <li key={ti} className="flex gap-2">
+                  <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-accent" />
+                  <span>{t}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </Card>
   );
 }
@@ -265,6 +374,8 @@ export function FreeWorkoutView({
   supersets = [],
   customExercises = [],
   seriesLog = {},
+  exerciseNotes = {},
+  onSaveNote = null,
   fitbitShortcut,
   fitbitUrl,
   openWarmup,
@@ -431,6 +542,8 @@ export function FreeWorkoutView({
                           supersetBadge={info.badge}
                           savedSeries={item.savedSeries}
                           last={item.last}
+                          note={getExerciseNote(exerciseNotes, item.ex, item.ex.aliasIds)}
+                          onSaveNote={onSaveNote ? (text) => onSaveNote(item.ex, text) : null}
                           onSyncSeries={(rows) => onSyncSeries(item.ex.id, rows)}
                           onMove={(dir) => onMoveExercise(item.ex.id, dir)}
                           onRemove={() => onRemoveExercise(item.ex.id)}
@@ -462,6 +575,8 @@ export function FreeWorkoutView({
                   onUnlink={info && onToggleSuperset ? () => onToggleSuperset(info.pair[0], info.pair[1]) : null}
                   savedSeries={item.savedSeries}
                   last={item.last}
+                  note={getExerciseNote(exerciseNotes, item.ex, item.ex.aliasIds)}
+                  onSaveNote={onSaveNote ? (text) => onSaveNote(item.ex, text) : null}
                   onSyncSeries={(rows) => onSyncSeries(item.ex.id, rows)}
                   onMove={(dir) => onMoveExercise(item.ex.id, dir)}
                   onRemove={() => onRemoveExercise(item.ex.id)}

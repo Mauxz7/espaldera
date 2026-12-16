@@ -25,6 +25,7 @@ import {
 import { SLEEP_GOAL_MIN, POOR_SLEEP_MIN, bedMinutes, isRested } from "./sleep.js";
 import { suggestProgression } from "./progression.js";
 import { parseLoad, isTimedSpec, seriesVolume, exerciseRecord } from "./workout.js";
+import { isWarmupSet } from "./setLog.js";
 import { validWorkouts, WORKOUT_KINDS, KIND_LABELS, isExtraActivity, isTrainingWorkout, resolveFitbitWeek } from "./workouts.js";
 import { resolveFreeExercise } from "./freeWorkout.js";
 import { deriveWeek } from "./health.js";
@@ -73,6 +74,7 @@ const ALLOWED_STATE_KEYS = Object.freeze([
   "freeSessions",
   "soreness",
   "workoutLinks",
+  // `exerciseNotes` y `routineExtras`: `exerciseNotes` se excluye por privacidad (como diario privado) y `routineExtras` no afecta analíticas.
 ]);
 
 const ALLOWED_KEY_SET = new Set(ALLOWED_STATE_KEYS);
@@ -442,11 +444,25 @@ function emptyByKind() {
   return Object.fromEntries(WORKOUT_KINDS.map((k) => [k, { count: 0, min: 0 }]));
 }
 
+function hasWorkingSetOnDay(setLogDay) {
+  if (!setLogDay || typeof setLogDay !== "object") return false;
+  for (const exMap of Object.values(setLogDay)) {
+    if (!exMap || typeof exMap !== "object") continue;
+    for (const series of Object.values(exMap)) {
+      if (!Array.isArray(series)) continue;
+      if (series.some((s) => s && !isWarmupSet(s) && s.reps !== "" && s.reps != null && Number.isFinite(Number(s.reps)) && Number(s.reps) > 0)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function hasDayDataRecord(state, dateKey, workoutsByDate) {
   if (hasAnyKeys(state.vitals?.[dateKey])) return true;
   if (state.sleep?.[dateKey] && isNum(state.sleep[dateKey].min) && state.sleep[dateKey].min > 0) return true;
   if (state.log?.[dateKey]) return true;
-  if (hasAnyKeys(state.setLog?.[dateKey])) return true;
+  if (hasWorkingSetOnDay(state.setLog?.[dateKey])) return true;
   if (hasAnyKeys(state.sets?.[dateKey])) return true;
   if ((workoutsByDate[dateKey] || []).length > 0) return true;
   return false;
@@ -1039,7 +1055,7 @@ function collectExerciseSessions(st, fromKeyStr, toKeyStr) {
         if (!Array.isArray(rawSeries)) continue;
         const fallbackLoad = loads?.[date]?.[rid]?.[exId] || "";
         const valid = rawSeries
-          .filter((s) => s && s.reps !== "" && s.reps != null && Number.isFinite(Number(s.reps)) && Number(s.reps) > 0)
+          .filter((s) => s && !isWarmupSet(s) && s.reps !== "" && s.reps != null && Number.isFinite(Number(s.reps)) && Number(s.reps) > 0)
           .map((s) => ({
             reps: Number(s.reps),
             load: s.load != null && String(s.load).trim() ? String(s.load).trim() : String(fallbackLoad || "").trim(),

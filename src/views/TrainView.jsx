@@ -1,14 +1,38 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Check, Zap, BatteryLow, Trophy, Watch, Play, Flag, Dumbbell, Link2 } from "lucide-react";
+import { Check, Zap, BatteryLow, Trophy, Watch, Play, Flag, Dumbbell, Link2, Plus } from "lucide-react";
 import { dkey, pruneDays } from "../lib/dates.js";
 import { usePersisted } from "../lib/storage.js";
 import { MAIN, DEFAULT_WEEK_TARGETS, countMainCodes } from "../lib/planner.js";
-import { getLastExerciseLog, resolveDefaultSet, recordSet, removeSet, updateExerciseLoad } from "../lib/setLog.js";
+import {
+  getLastExerciseLog,
+  resolveDefaultSet,
+  recordSet,
+  recordWarmupSet,
+  removeSet,
+  removeWarmupSet,
+  updateExerciseLoad,
+  splitSeries,
+} from "../lib/setLog.js";
 import { DEFAULT_RUN_LEVEL, getDisplayRunLevel, undoRunSession, hasInactivityDecay, applyInactivityDecay, recordRunSession, didActualRun } from "../lib/runProgress.js";
 import { MAX_RUN_LEVEL, getRunLevel } from "../data/runPlan.js";
 import { ROUTINES, BLOCK_WEEKS, effSets, routineById, variantsFor } from "../data/program.js";
 import { altFor } from "../data/subs.js";
-import { resolveVariantId, setRoutineVariant, toggleSkipExercise, computeRoutineProgress, exerciseAliasIds } from "../lib/routines.js";
+import {
+  resolveVariantId,
+  setRoutineVariant,
+  toggleSkipExercise,
+  computeRoutineProgress,
+  exerciseAliasIds,
+  getRoutineExtrasForDay,
+  effectiveExerciseSets,
+  addExercisesToRoutineDay,
+  removeExerciseFromRoutineDay,
+  addExtraSetToExercise,
+  removeExtraSetFromExercise,
+  resolveRoutineExercises,
+  getExerciseNote,
+  setExerciseNote,
+} from "../lib/routines.js";
 import { ProgressBar, Card, StatusDot, btnCls } from "../components/ui.jsx";
 import { SwapModal, ExerciseCard, withAlt } from "../components/ExerciseCard.jsx";
 import { WorkoutMode } from "../components/WorkoutMode.jsx";
@@ -50,6 +74,10 @@ export function TrainView({
   setRoutineVariants,
   skips,
   setSkips,
+  routineExtras: routineExtrasProp,
+  setRoutineExtras: setRoutineExtrasProp,
+  exerciseNotes: exerciseNotesProp,
+  setExerciseNotes: setExerciseNotesProp,
   customExercises: customExercisesProp,
   setCustomExercises: setCustomExercisesProp,
   freeSessions: freeSessionsProp,
@@ -73,6 +101,12 @@ export function TrainView({
   const [localFreeSessions, setLocalFreeSessions] = usePersisted("freeSessions", {});
   const freeSessions = freeSessionsProp !== undefined ? freeSessionsProp : localFreeSessions;
   const setFreeSessions = setFreeSessionsProp || setLocalFreeSessions;
+  const [localRoutineExtras, setLocalRoutineExtras] = usePersisted("routineExtras", {});
+  const routineExtras = routineExtrasProp !== undefined ? routineExtrasProp : localRoutineExtras;
+  const setRoutineExtras = setRoutineExtrasProp || setLocalRoutineExtras;
+  const [localExerciseNotes, setLocalExerciseNotes] = usePersisted("exerciseNotes", {});
+  const exerciseNotes = exerciseNotesProp !== undefined ? exerciseNotesProp : localExerciseNotes;
+  const setExerciseNotes = setExerciseNotesProp || setLocalExerciseNotes;
   const [localSoreness] = usePersisted("soreness", {});
   const soreness = sorenessProp !== undefined ? sorenessProp : localSoreness;
   const [workouts] = usePersisted("workouts", []);
@@ -121,6 +155,15 @@ export function TrainView({
     ? { id: "free", short: "Libre", name: "Entreno libre", exercises: [], low: false }
     : routineById(rid, activeRunLevel, activeVariantId);
   const week = block.week || 1;
+  const effectiveExercises = useMemo(
+    () => (isFree ? [] : resolveRoutineExercises(routine.exercises, { routineExtras, date: today, rid, customExercises })),
+    [isFree, routine.exercises, routineExtras, today, rid, customExercises],
+  );
+  const dayExtras = useMemo(
+    () => (isFree ? { added: [], extraSets: {} } : getRoutineExtrasForDay(routineExtras, today, rid)),
+    [isFree, routineExtras, today, rid],
+  );
+  const dayExtraSets = dayExtras.extraSets;
   const daySets = (sets[today] || {})[rid] || {};
   const daySwaps = (swaps[today] || {})[rid] || {};
   const dayLoads = (loads[today] || {})[rid] || {};
@@ -205,15 +248,16 @@ export function TrainView({
     day[rid] = r;
     return pruneDays({ ...all, [today]: day }, 21);
   });
-  const swapEx = swapFor ? routine.exercises.find((e) => e.id === swapFor) : null;
+  const swapEx = swapFor ? effectiveExercises.find((e) => e.id === swapFor) : null;
 
-  const { activeExercises, done, total, progress } = computeRoutineProgress(routine.exercises, {
+  const { activeExercises, done, total, progress } = computeRoutineProgress(effectiveExercises, {
     daySetLog,
     daySets,
     daySkips,
+    dayExtraSets,
     week,
   });
-  const skippedCount = routine.exercises.length - activeExercises.length;
+  const skippedCount = effectiveExercises.length - activeExercises.length;
   const logged = log[today];
   const todaySession = session && session.date === today && session.rid === rid ? session : null;
   const touch = () => setSession((s) => touchSession(s, { date: today, routineId: rid, now: Date.now() }));
@@ -226,16 +270,26 @@ export function TrainView({
   };
 
   // Cada ejercicio con lo que necesitan la tarjeta, el modo entreno y el resumen.
-  const items = routine.exercises.map((ex) => {
-    const n = effSets(ex, week);
-    const series = daySetLog[ex.id] || [];
+  const items = effectiveExercises.map((ex) => {
+    const extraSetsCount = dayExtraSets[ex.id] || 0;
+    const n = effectiveExerciseSets(ex, week, dayExtraSets);
+    const { working: series, warmups } = splitSeries(daySetLog[ex.id]);
     const boxes = daySets[ex.id] || [];
     const alt = altFor(ex.id, daySwaps[ex.id]);
     const view = withAlt(ex, alt);
     const lookupId = alt?.id || ex.id;
     const aliases = aliasesFor(ex, alt);
+    const noteTarget = alt || ex;
     return {
-      ex, alt, n, series,
+      ex,
+      alt,
+      n,
+      extraSets: extraSetsCount,
+      series,
+      warmups,
+      note: getExerciseNote(exerciseNotes, noteTarget, aliases),
+      noteTarget,
+      noteAliases: aliases,
       skipped: !!daySkips[ex.id],
       view,
       done: Array.from({ length: n }, (_, i) => !!series[i] || !!boxes[i]),
@@ -246,6 +300,16 @@ export function TrainView({
   });
   const activeItems = items.filter((it) => !it.skipped);
   const groupedItems = groupExercisesBySuperset(items);
+
+  const routineExistingExIds = useMemo(() => {
+    const ids = new Set();
+    for (const ex of effectiveExercises) {
+      if (!ex || !ex.id) continue;
+      ids.add(ex.id);
+      for (const a of exerciseAliasIds(ex)) ids.add(a);
+    }
+    return [...ids];
+  }, [effectiveExercises]);
 
   const openMode = (startExId = null) => {
     if (!activeItems.length) return;
@@ -323,8 +387,149 @@ export function TrainView({
     setFreeSessions((prev) => toggleFreeSuperset(prev, { date: today, exIdA, exIdB, fallbackExIds: freeExIds, maxDays: 90 }));
   };
 
+  // Acciones de edición diaria de rutinas (añadir/quitar ejercicio, series extra, calentamiento y notas)
+  const handleAddRoutineExercises = (ids) => {
+    if (isFree || !Array.isArray(ids) || !ids.length) return;
+    setRoutineExtras((prev) => addExercisesToRoutineDay(prev, {
+      date: today,
+      rid,
+      exIds: ids,
+      excludeIds: routineExistingExIds,
+      maxDays: 90,
+    }));
+  };
+
+  const handleRemoveAddedExercise = (exId) => {
+    setRoutineExtras((prev) => removeExerciseFromRoutineDay(prev, { date: today, rid, exId, maxDays: 90 }));
+    setSeriesLog((all) => {
+      if (!all?.[today]?.[rid]?.[exId]) return all;
+      const day = { ...(all[today] || {}) };
+      const r = { ...(day[rid] || {}) };
+      delete r[exId];
+      if (Object.keys(r).length === 0) delete day[rid];
+      else day[rid] = r;
+      const next = { ...all };
+      if (Object.keys(day).length === 0) delete next[today];
+      else next[today] = day;
+      return pruneDays(next, 90);
+    });
+    setSets((all) => {
+      if (!all?.[today]?.[rid]?.[exId]) return all;
+      const day = { ...(all[today] || {}) };
+      const r = { ...(day[rid] || {}) };
+      delete r[exId];
+      if (Object.keys(r).length === 0) delete day[rid];
+      else day[rid] = r;
+      const next = { ...all };
+      if (Object.keys(day).length === 0) delete next[today];
+      else next[today] = day;
+      return pruneDays(next, 21);
+    });
+    setLoads((all) => {
+      if (!all?.[today]?.[rid]?.[exId]) return all;
+      const day = { ...(all[today] || {}) };
+      const r = { ...(day[rid] || {}) };
+      delete r[exId];
+      if (Object.keys(r).length === 0) delete day[rid];
+      else day[rid] = r;
+      const next = { ...all };
+      if (Object.keys(day).length === 0) delete next[today];
+      else next[today] = day;
+      return pruneDays(next, 21);
+    });
+    setSwaps((all) => {
+      if (!all?.[today]?.[rid]?.[exId]) return all;
+      const day = { ...(all[today] || {}) };
+      const r = { ...(day[rid] || {}) };
+      delete r[exId];
+      if (Object.keys(r).length === 0) delete day[rid];
+      else day[rid] = r;
+      const next = { ...all };
+      if (Object.keys(day).length === 0) delete next[today];
+      else next[today] = day;
+      return pruneDays(next, 21);
+    });
+    if (setSkips) {
+      setSkips((all) => {
+        if (!all?.[today]?.[rid]?.[exId]) return all;
+        const day = { ...(all[today] || {}) };
+        const r = { ...(day[rid] || {}) };
+        delete r[exId];
+        if (Object.keys(r).length === 0) delete day[rid];
+        else day[rid] = r;
+        const next = { ...all };
+        if (Object.keys(day).length === 0) delete next[today];
+        else next[today] = day;
+        return pruneDays(next, 21);
+      });
+    }
+  };
+
+  const handleAddExtraSet = (exId) => {
+    setRoutineExtras((prev) => addExtraSetToExercise(prev, { date: today, rid, exId, maxDays: 90 }));
+  };
+
+  const handleRemoveExtraSet = (ex, currentN) => {
+    const extraCount = dayExtraSets[ex.id] || 0;
+    if (extraCount <= 0) return;
+    const removedIdx = Math.max(0, currentN - 1);
+    setRoutineExtras((prev) => removeExtraSetFromExercise(prev, { date: today, rid, exId: ex.id, maxDays: 90 }));
+    setSeriesLog((all) => removeSet({
+      setLog: all,
+      date: today,
+      routineId: rid,
+      exerciseId: ex.id,
+      setIndex: removedIdx,
+      warmup: false,
+      maxDays: 90,
+    }));
+    setSets((all) => {
+      if (!all?.[today]?.[rid]?.[ex.id]) return all;
+      const day = { ...(all[today] || {}) };
+      const r = { ...(day[rid] || {}) };
+      const trimmed = (r[ex.id] || []).slice(0, removedIdx);
+      if (trimmed.length === 0 || !trimmed.some(Boolean)) delete r[ex.id];
+      else r[ex.id] = trimmed;
+      if (Object.keys(r).length === 0) delete day[rid];
+      else day[rid] = r;
+      const next = { ...all };
+      if (Object.keys(day).length === 0) delete next[today];
+      else next[today] = day;
+      return pruneDays(next, 21);
+    });
+  };
+
+  const saveWarmup = (ex, wuIdx, reps, load) => {
+    touch();
+    setSeriesLog((all) => recordWarmupSet({
+      setLog: all,
+      date: today,
+      routineId: rid,
+      exerciseId: ex.id,
+      warmupIndex: wuIdx,
+      reps,
+      load,
+      maxDays: 90,
+    }));
+  };
+
+  const removeWarmup = (ex, wuIdx) => {
+    setSeriesLog((all) => removeWarmupSet({
+      setLog: all,
+      date: today,
+      routineId: rid,
+      exerciseId: ex.id,
+      warmupIndex: wuIdx,
+      maxDays: 90,
+    }));
+  };
+
+  const handleSaveNote = (noteTarget, aliases, text) => {
+    setExerciseNotes((prev) => setExerciseNote(prev, noteTarget, text, aliases));
+  };
+
   const toggle = (ex, i, n) => {
-    const exSeries = daySetLog[ex.id] || [];
+    const { working: exSeries } = splitSeries(daySetLog[ex.id]);
     const was = !!exSeries[i] || !!(daySets[ex.id] || [])[i];
 
     if (was) {
@@ -390,7 +595,7 @@ export function TrainView({
   };
 
   const saveSet = (ex, i, reps, load, n) => {
-    const exSeries = daySetLog[ex.id] || [];
+    const { working: exSeries } = splitSeries(daySetLog[ex.id]);
     const was = !!exSeries[i] || !!(daySets[ex.id] || [])[i];
 
     touch();
@@ -421,6 +626,60 @@ export function TrainView({
     });
     if (!was && ex.emom) startTimer(60);
     else if (!was && ex.rest) startTimer(ex.rest);
+  };
+
+  const convertWorkingToWarmup = (ex, workIdx, reps, load, n) => {
+    touch();
+    setSeriesLog((all) => {
+      const removed = removeSet({
+        setLog: all,
+        date: today,
+        routineId: rid,
+        exerciseId: ex.id,
+        setIndex: workIdx,
+        warmup: false,
+        maxDays: 90,
+      });
+      return recordWarmupSet({
+        setLog: removed,
+        date: today,
+        routineId: rid,
+        exerciseId: ex.id,
+        warmupIndex: null,
+        reps,
+        load,
+        maxDays: 90,
+      });
+    });
+    setSets((all) => {
+      if (!all?.[today]?.[rid]?.[ex.id]) return all;
+      const day = { ...(all[today] || {}) };
+      const r = { ...(day[rid] || {}) };
+      const arr = Array.from({ length: n }, (_, k) => !!(r[ex.id] || [])[k]);
+      if (workIdx >= 0 && workIdx < arr.length) arr[workIdx] = false;
+      r[ex.id] = arr;
+      day[rid] = r;
+      return pruneDays({ ...all, [today]: day }, 21);
+    });
+  };
+
+  const convertWarmupToWorking = (ex, wuIdx, reps, load, n) => {
+    const { working } = splitSeries(daySetLog[ex.id]);
+    const boxes = daySets[ex.id] || [];
+    let targetIdx = Array.from({ length: n }, (_, k) => !working[k] && !boxes[k]).findIndex(Boolean);
+    if (targetIdx < 0) targetIdx = Math.max(0, n - 1);
+
+    if (wuIdx != null) {
+      setSeriesLog((all) => removeWarmupSet({
+        setLog: all,
+        date: today,
+        routineId: rid,
+        exerciseId: ex.id,
+        warmupIndex: wuIdx,
+        maxDays: 90,
+      }));
+    }
+    saveSet(ex, targetIdx, reps, load, n);
   };
 
   const bw = BLOCK_WEEKS[week - 1];
@@ -493,6 +752,8 @@ export function TrainView({
             supersets={freeSupersets}
             customExercises={customExercises}
             seriesLog={seriesLog}
+            exerciseNotes={exerciseNotes}
+            onSaveNote={(exObj, text) => handleSaveNote(exObj, exObj?.aliasIds || exerciseAliasIds(exObj), text)}
             fitbitShortcut={fitbitShortcut}
             fitbitUrl={buildFitbitShortcutUrl(fitbitShortcut.name)}
             openWarmup={openWarmup}
@@ -524,6 +785,9 @@ export function TrainView({
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               <button onClick={() => openMode()} disabled={!activeItems.length} className={btnCls("primary", "w-full sm:w-auto")}>
                 <Play size={17} fill="currentColor" />Modo entreno
+              </button>
+              <button type="button" onClick={() => setPickerOpen(true)} className={btnCls("ghost", "flex-1 basis-[10.5rem] whitespace-nowrap px-3.5 text-sm sm:flex-none")}>
+                <Plus size={16} className="text-accent" />Añadir ejercicio
               </button>
               {!fitbitShortcut.hidden && (
                 <a
@@ -575,7 +839,7 @@ export function TrainView({
             </div>
           )}
           {done > 0 && (
-            <button onClick={finish} className="mt-2.5 mr-2 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-1.5 text-xs font-medium text-fg/90 transition hover:bg-white/[0.12] hover:text-accent">
+            <button onClick={finish} className="mt-2.5 mr-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-1.5 text-xs font-medium text-fg/90 transition hover:bg-white/[0.12] hover:text-accent">
               <Flag size={14} />Terminar y ver resumen
             </button>
           )}
@@ -585,7 +849,7 @@ export function TrainView({
               <button onClick={() => { if (logged.r === "d3") setRunLevel((prev) => undoRunSession(prev, today)); setLog((l) => { const n = { ...l }; delete n[today]; return n; }); }} className="rounded-xl px-2.5 py-1.5 text-xs text-muted hover:bg-white/[0.08] hover:text-fg">Quitar registro</button>
             </div>
           ) : (
-            <button onClick={registerSession} className="mt-2.5 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-good/15 px-3 py-1.5 text-xs font-semibold text-good transition hover:bg-good/25">
+            <button onClick={registerSession} className="mt-2.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-good/15 px-3 py-1.5 text-xs font-semibold text-good transition hover:bg-good/25">
               <Check size={14} />Ya la hice: registrar sesión de hoy
             </button>
           )}
@@ -610,17 +874,28 @@ export function TrainView({
                         </span>
                       </div>
                       <div className="grid gap-3 lg:grid-cols-2">
-                        {group.items.map(({ ex, alt, done: doneArr, series: exSeries, currentLoad, last, skipped }) => (
+                        {group.items.map(({ ex, alt, n, extraSets: exExtra, done: doneArr, series: exSeries, warmups, note, noteTarget, noteAliases, currentLoad, last, skipped }) => (
                           <ExerciseCard
                             key={ex.id + week}
                             ex={ex}
                             alt={alt}
                             week={week}
+                            extraSets={exExtra}
                             done={doneArr}
                             skipped={skipped}
                             series={exSeries}
+                            warmups={warmups}
+                            note={note}
                             onToggle={(i, count) => toggle(ex, i, count)}
                             onSaveSet={(i, reps, load, count) => saveSet(ex, i, reps, load, count)}
+                            onSaveWarmup={(wuIdx, reps, load) => saveWarmup(ex, wuIdx, reps, load)}
+                            onRemoveWarmup={(wuIdx) => removeWarmup(ex, wuIdx)}
+                            onConvertSetToWarmup={(workIdx, reps, load, count) => convertWorkingToWarmup(ex, workIdx, reps, load, count)}
+                            onConvertWarmupToWorking={(wuIdx, reps, load, count) => convertWarmupToWorking(ex, wuIdx, reps, load, count)}
+                            onAddExtraSet={() => handleAddExtraSet(ex.id)}
+                            onRemoveExtraSet={() => handleRemoveExtraSet(ex, n)}
+                            onRemoveAdded={ex.addedToday ? () => handleRemoveAddedExercise(ex.id) : undefined}
+                            onSaveNote={(text) => handleSaveNote(noteTarget, noteAliases, text)}
                             onSwap={() => setSwapFor(ex.id)}
                             onDirectSwap={(altId) => setSwap(ex.id, altId)}
                             onRevert={() => setSwap(ex.id, null)}
@@ -636,18 +911,29 @@ export function TrainView({
                     </section>
                   );
                 }
-                const { ex, alt, done: doneArr, series: exSeries, currentLoad, last, skipped } = group.item;
+                const { ex, alt, n, extraSets: exExtra, done: doneArr, series: exSeries, warmups, note, noteTarget, noteAliases, currentLoad, last, skipped } = group.item;
                 return (
                   <ExerciseCard
                     key={ex.id + week}
                     ex={ex}
                     alt={alt}
                     week={week}
+                    extraSets={exExtra}
                     done={doneArr}
                     skipped={skipped}
                     series={exSeries}
+                    warmups={warmups}
+                    note={note}
                     onToggle={(i, count) => toggle(ex, i, count)}
                     onSaveSet={(i, reps, load, count) => saveSet(ex, i, reps, load, count)}
+                    onSaveWarmup={(wuIdx, reps, load) => saveWarmup(ex, wuIdx, reps, load)}
+                    onRemoveWarmup={(wuIdx) => removeWarmup(ex, wuIdx)}
+                    onConvertSetToWarmup={(workIdx, reps, load, count) => convertWorkingToWarmup(ex, workIdx, reps, load, count)}
+                    onConvertWarmupToWorking={(wuIdx, reps, load, count) => convertWarmupToWorking(ex, wuIdx, reps, load, count)}
+                    onAddExtraSet={() => handleAddExtraSet(ex.id)}
+                    onRemoveExtraSet={() => handleRemoveExtraSet(ex, n)}
+                    onRemoveAdded={ex.addedToday ? () => handleRemoveAddedExercise(ex.id) : undefined}
+                    onSaveNote={(text) => handleSaveNote(noteTarget, noteAliases, text)}
                     onSwap={() => setSwapFor(ex.id)}
                     onDirectSwap={(altId) => setSwap(ex.id, altId)}
                     onRevert={() => setSwap(ex.id, null)}
@@ -660,6 +946,15 @@ export function TrainView({
                   />
                 );
               })}
+            </div>
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                onClick={() => setPickerOpen(true)}
+                className={btnCls("ghost", "w-full sm:w-auto")}
+              >
+                <Plus size={17} className="text-accent" />Añadir ejercicio a hoy
+              </button>
             </div>
           </>
         )}
@@ -676,6 +971,13 @@ export function TrainView({
             onClearTimer={setTimer ? () => setTimer(null) : undefined}
             onSaveSet={(it, i, reps, load) => saveSet(it.ex, i, reps, load, it.n)}
             onRemoveSet={(it, i) => toggle(it.ex, i, it.n)}
+            onSaveWarmup={(it, wuIdx, reps, load) => saveWarmup(it.ex, wuIdx, reps, load)}
+            onRemoveWarmup={(it, wuIdx) => removeWarmup(it.ex, wuIdx)}
+            onConvertSetToWarmup={(it, workIdx, reps, load) => convertWorkingToWarmup(it.ex, workIdx, reps, load, it.n)}
+            onConvertWarmupToWorking={(it, wuIdx, reps, load) => convertWarmupToWorking(it.ex, wuIdx, reps, load, it.n)}
+            onAddExtraSet={(it) => handleAddExtraSet(it.ex.id)}
+            onRemoveExtraSet={(it) => handleRemoveExtraSet(it.ex, it.n)}
+            onSaveNote={(it, text) => handleSaveNote(it.noteTarget, it.noteAliases, text)}
             onSwap={(exId) => setSwapFor(exId)}
             onDirectSwap={(exId, altId) => setSwap(exId, altId)}
             onSkip={(exId) => toggleSkip(exId)}
@@ -711,9 +1013,10 @@ export function TrainView({
         )}
         {pickerOpen && (
           <ExercisePickerSheet
+            eyebrow={isFree ? "Entreno libre" : `${routine.short} · solo hoy`}
             customExercises={customExercises}
-            existingExIds={freeExIds}
-            onAddExercises={handleAddFreeExercises}
+            existingExIds={isFree ? freeExIds : routineExistingExIds}
+            onAddExercises={isFree ? handleAddFreeExercises : handleAddRoutineExercises}
             onCreateExercise={handleCreateCustomExercise}
             onClose={() => setPickerOpen(false)}
           />
@@ -722,6 +1025,7 @@ export function TrainView({
           <SwapModal
             ex={swapEx}
             week={week}
+            totalSets={effectiveExerciseSets(swapEx, week, dayExtraSets)}
             current={daySwaps[swapEx.id]}
             skipped={!!daySkips[swapEx.id]}
             onPick={(altId) => { setSwap(swapEx.id, altId); setSwapFor(null); }}

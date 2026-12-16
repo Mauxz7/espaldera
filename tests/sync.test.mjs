@@ -227,3 +227,34 @@ test("SYNC_KEYS incluye layoutPrefs y se sincroniza con retrocompatibilidad", as
   await b.sync();
   assert.deepEqual(await b.read("layoutPrefs"), layoutSample);
 });
+
+test("SYNC_KEYS incluye routineExtras y exerciseNotes y se sincronizan con retrocompatibilidad", async () => {
+  const { SYNC_KEYS } = await import("../src/lib/storage.js");
+  assert.ok(SYNC_KEYS.includes("routineExtras"));
+  assert.ok(SYNC_KEYS.includes("exerciseNotes"));
+
+  const oldDev = await device("er0");
+  await oldDev.sync();
+  assert.equal(await oldDev.read("routineExtras"), undefined);
+  assert.equal(await oldDev.read("exerciseNotes"), undefined);
+
+  const a = await device("er1");
+  const b = await device("er2");
+  const extrasSample = {
+    "2026-12-16": {
+      d1: {
+        added: ["lib_db_hammer"],
+        extraSets: { d1mc1: 1 },
+      },
+    },
+  };
+  const notesSample = {
+    lib_mc_lat_pulldown: "Asiento en posición 3, agarre ancho.",
+  };
+  await a.write("routineExtras", extrasSample, 12000);
+  await a.write("exerciseNotes", notesSample, 12000);
+  await a.sync();
+  await b.sync();
+  assert.deepEqual(await b.read("routineExtras"), extrasSample);
+  assert.deepEqual(await b.read("exerciseNotes"), notesSample);
+});

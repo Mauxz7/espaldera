@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from "react";
-import { X, Check, ChevronLeft, ChevronRight, ArrowLeftRight, History, TrendingUp, Info, ChevronDown, Minus, Plus, Timer, Flag, Trash2, SkipForward, Volume2, VolumeX, BellRing, Link2 } from "lucide-react";
+import { useState, useEffect, useRef, useId } from "react";
+import { X, Check, ChevronLeft, ChevronRight, ArrowLeftRight, History, TrendingUp, HelpCircle, ChevronDown, Minus, Plus, Timer, Flag, Trash2, SkipForward, Volume2, VolumeX, BellRing, Link2, Flame, StickyNote } from "lucide-react";
 import { fmtShort } from "../lib/dates.js";
 import { effRir } from "../data/program.js";
 import { EXERCISE_LIBRARY } from "../data/subs.js";
+import { parseTargetReps, suggestWarmupLoad } from "../lib/setLog.js";
 import { nextPendingSet, nextPendingExercise, suggestSet, formatClock, supersetGroupKey, nextSupersetStep } from "../lib/workout.js";
 import {
   unlockTimerAudio,
@@ -14,15 +15,41 @@ import {
 } from "../lib/timerSound.js";
 import { btnCls } from "./ui.jsx";
 
-// Editor de la serie actual: reps con − / + y carga. Se reinicia (por `key`) al cambiar de serie o de ejercicio.
-function SetEditor({ item, setIndex, isDone, onSave, onRemove }) {
-  const { view, n, series, currentLoad, last, lastLog } = item;
-  const sug = suggestSet({ series, setIndex, exReps: view.reps, currentLoad, lastLog, last, sets: n, meta: view });
+// Editor de la serie actual: reps con − / + y carga, y modo calentamiento opcional.
+// Se reinicia (por `key`) al cambiar de serie o de ejercicio.
+function SetEditor({
+  item,
+  mode = "work",
+  setIndex = 0,
+  warmupIndex = 0,
+  isNewWarmup = false,
+  isDone = false,
+  canToggleWarmup = false,
+  onSave,
+  onRemove,
+  onCancel,
+}) {
+  const { view, n, series, warmups = [], currentLoad, last, lastLog } = item;
+  const isWarmupMode = mode === "warmup";
+  const sug = !isWarmupMode
+    ? suggestSet({ series, setIndex, exReps: view.reps, currentLoad, lastLog, last, sets: n, meta: view })
+    : (() => {
+        const existing = !isNewWarmup ? warmups[warmupIndex] : null;
+        if (existing) return { reps: existing.reps, load: existing.load || "" };
+        const lastWarm = warmups.length ? warmups[warmups.length - 1] : null;
+        const baseLoad = currentLoad || (last && last.v) || "";
+        return {
+          reps: lastWarm?.reps != null ? lastWarm.reps : parseTargetReps(view.reps),
+          load: lastWarm?.load || suggestWarmupLoad(baseLoad, view) || "",
+        };
+      })();
+
   const [reps, setReps] = useState(sug.reps != null ? String(sug.reps) : "");
   const [load, setLoad] = useState(sug.load || "");
+  const [asWarmup, setAsWarmup] = useState(isWarmupMode);
   const loadPlaceholder = view.loadUnit === "lb" ? "ej. 90 lb o P9" : "ej. 40 kg";
   const step = (d) => setReps((r) => String(Math.max(0, Number(String(r).match(/\d+/)?.[0] || 0) + d)));
-  const save = () => onSave(reps !== "" && !isNaN(Number(reps)) ? Number(reps) : reps, load);
+  const save = () => onSave(reps !== "" && !isNaN(Number(reps)) ? Number(reps) : reps, load, asWarmup);
 
   return (
     <div className="space-y-3">
@@ -42,10 +69,51 @@ function SetEditor({ item, setIndex, isDone, onSave, onRemove }) {
             className="h-12 w-full rounded-2xl border border-line bg-white/[0.06] px-3 font-mono text-lg font-bold text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none" />
         </label>
       </div>
-      <button type="button" onClick={save} className={btnCls("primary", "h-16 w-full text-lg font-bold")}>
-        <Check size={24} strokeWidth={3} />{isDone ? `Guardar serie ${setIndex + 1}` : "Serie hecha"}
+      {canToggleWarmup && (
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-pressed={asWarmup}
+            onClick={() => setAsWarmup((v) => !v)}
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl px-3.5 text-xs font-semibold transition ${
+              asWarmup
+                ? "bg-cool/20 text-cool ring-1 ring-inset ring-cool/45"
+                : "bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg"
+            }`}
+          >
+            <Flame size={15} aria-hidden="true" />
+            {asWarmup ? "Serie de calentamiento (sin volumen)" : "Marcar como calentamiento"}
+          </button>
+          {isNewWarmup && onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="inline-flex min-h-[44px] items-center rounded-2xl bg-white/[0.07] px-3.5 text-xs font-semibold text-muted hover:text-fg"
+            >
+              Cancelar
+            </button>
+          )}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={save}
+        className={asWarmup
+          ? "inline-flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-cool px-5 text-lg font-bold text-accentInk transition hover:brightness-105 active:scale-[0.98]"
+          : btnCls("primary", "h-16 w-full text-lg font-bold")}
+      >
+        {asWarmup ? (
+          <><Flame size={22} />{isWarmupMode && !isNewWarmup ? `Guardar calentamiento C${warmupIndex + 1}` : "Guardar calentamiento"}</>
+        ) : (
+          <><Check size={24} strokeWidth={3} />{isDone && !isWarmupMode ? `Guardar serie ${setIndex + 1}` : "Serie hecha"}</>
+        )}
       </button>
-      {isDone && (
+      {isWarmupMode && !isNewWarmup && onRemove && (
+        <button type="button" onClick={onRemove} className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-sm font-medium text-muted hover:bg-warn/15 hover:text-warn">
+          <Trash2 size={16} />Quitar calentamiento C{warmupIndex + 1}
+        </button>
+      )}
+      {!isWarmupMode && isDone && onRemove && (
         <button type="button" onClick={onRemove} className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-sm font-medium text-muted hover:bg-warn/15 hover:text-warn">
           <Trash2 size={16} />Quitar serie {setIndex + 1}
         </button>
@@ -56,27 +124,106 @@ function SetEditor({ item, setIndex, isDone, onSave, onRemove }) {
 
 /**
  * Modo entreno a pantalla completa: un ejercicio a la vez.
- * items: [{ ex, view, alt, n, done, series, currentLoad, last, lastLog }] (calculados en TrainView).
+ * items: [{ ex, view, alt, n, extraSets, done, series, warmups, note, noteTarget, noteAliases, currentLoad, last, lastLog }] (calculados en TrainView).
  */
-export function WorkoutMode({ routine, week, items, startIndex = 0, session, timer, startTimer, onClearTimer, onSaveSet, onRemoveSet, onSwap, onDirectSwap, onSkip, onClose, onFinish }) {
+export function WorkoutMode({
+  routine,
+  week,
+  items,
+  startIndex = 0,
+  session,
+  timer,
+  startTimer,
+  onClearTimer,
+  onSaveSet,
+  onRemoveSet,
+  onSaveWarmup,
+  onRemoveWarmup,
+  onConvertSetToWarmup,
+  onConvertWarmupToWorking,
+  onAddExtraSet,
+  onRemoveExtraSet,
+  onSaveNote,
+  onSwap,
+  onDirectSwap,
+  onSkip,
+  onClose,
+  onFinish,
+}) {
   const [idx, setIdx] = useState(() => Math.min(Math.max(0, startIndex), Math.max(0, items.length - 1)));
-  const [picked, setPicked] = useState(null); // serie elegida a mano; null = la primera pendiente
+  // picked: null = primera pendiente | { kind: "work", index } | { kind: "warmup", index, isNew }
+  const [picked, setPicked] = useState(null);
   const [localRest, setLocalRest] = useState(null); // respaldo si no se pasa timer global
   const [restDoneBanner, setRestDoneBanner] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(() => isTimerSoundEnabled());
   const [testingSound, setTestingSound] = useState(false);
   const [tips, setTips] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const noteInputId = useId();
   const stripRef = useRef(null);
   const prevGlobalTimerIdRef = useRef(timer ? (timer.id ?? timer.endAt) : null);
   const dismissedGlobalRestRef = useRef(false);
   const testTimeoutRef = useRef(null);
+
+  const curItem = items[idx] || null;
+  const curNoteProp = curItem?.note || "";
+  const curNoteIdentity = curItem ? `${curItem.ex.id}:${curItem.view.id}` : "";
+  const [noteDraft, setNoteDraft] = useState(curNoteProp);
+  const [noteSavedFlash, setNoteSavedFlash] = useState(false);
+  const noteTimerRef = useRef(null);
+  const noteFlashRef = useRef(null);
+  const noteDirtyRef = useRef(false);
+  const latestNoteDraftRef = useRef(noteDraft);
+  const latestNotePropRef = useRef(curNoteProp);
+  const latestNoteCtxRef = useRef({ item: curItem, onSaveNote });
+  latestNoteCtxRef.current = { item: curItem, onSaveNote };
 
   useEffect(() => subscribeTimerSound(setSoundEnabled), []);
 
   useEffect(() => () => {
     if (testTimeoutRef.current) clearTimeout(testTimeoutRef.current);
   }, []);
+
+  const flushNote = (valToSave = latestNoteDraftRef.current, ctx = latestNoteCtxRef.current) => {
+    if (noteTimerRef.current) {
+      clearTimeout(noteTimerRef.current);
+      noteTimerRef.current = null;
+    }
+    if (!ctx.onSaveNote || !ctx.item) return;
+    if (!noteDirtyRef.current && valToSave === latestNotePropRef.current) return;
+    noteDirtyRef.current = false;
+    ctx.onSaveNote(ctx.item, valToSave);
+    setNoteSavedFlash(true);
+    if (noteFlashRef.current) clearTimeout(noteFlashRef.current);
+    noteFlashRef.current = setTimeout(() => setNoteSavedFlash(false), 1400);
+  };
+
+  useEffect(() => {
+    latestNotePropRef.current = curNoteProp;
+    if (!noteDirtyRef.current) {
+      setNoteDraft(curNoteProp);
+      latestNoteDraftRef.current = curNoteProp;
+    }
+  }, [curNoteProp, curNoteIdentity]);
+
+  useEffect(() => () => {
+    if (noteTimerRef.current) clearTimeout(noteTimerRef.current);
+    if (noteFlashRef.current) clearTimeout(noteFlashRef.current);
+    if (noteDirtyRef.current && latestNoteCtxRef.current.onSaveNote && latestNoteCtxRef.current.item) {
+      noteDirtyRef.current = false;
+      latestNoteCtxRef.current.onSaveNote(latestNoteCtxRef.current.item, latestNoteDraftRef.current);
+    }
+  }, []);
+
+  // Limpia selección si se quitó una serie extra o un calentamiento seleccionado
+  useEffect(() => {
+    if (!curItem || !picked) return;
+    if (picked.kind === "work" && picked.index >= curItem.n) {
+      setPicked(null);
+    } else if (picked.kind === "warmup" && !picked.isNew && picked.index >= (curItem.warmups || []).length) {
+      setPicked(null);
+    }
+  }, [curItem, picked]);
 
   // Detecta cuando el temporizador global termina para mostrar «¡Listo!» dentro de Modo entreno.
   useEffect(() => {
@@ -135,10 +282,11 @@ export function WorkoutMode({ routine, week, items, startIndex = 0, session, tim
 
   const item = items[idx];
   if (!item) return null;
-  const { ex, view, alt, n, done, series, last } = item;
+  const { ex, view, alt, n, extraSets = 0, done, series, warmups = [], last } = item;
   const pending = nextPendingSet(done);
-  const setIndex = picked != null ? picked : pending;
-  const exerciseDone = setIndex < 0;
+  const isWarmupPicked = picked?.kind === "warmup";
+  const setIndex = !isWarmupPicked ? (picked?.kind === "work" ? picked.index : pending) : pending;
+  const exerciseDone = !isWarmupPicked && setIndex < 0;
   const allDone = items.map((it) => it.done);
   const nextIdx = nextPendingExercise(allDone, idx + 1);
   const usesGlobalTimer = timer !== undefined || typeof startTimer === "function";
@@ -147,10 +295,17 @@ export function WorkoutMode({ routine, week, items, startIndex = 0, session, tim
     : localRest;
   const restLeft = activeRest ? (activeRest.paused ? activeRest.left : Math.max(0, activeRest.endAt - now)) : 0;
   const showRestCard = Boolean(activeRest) || restDoneBanner;
-  const goTo = (i) => { setIdx(i); setPicked(null); setTips(false); setRestDoneBanner(false); };
+  const goTo = (i) => {
+    flushNote();
+    noteDirtyRef.current = false;
+    setIdx(i);
+    setPicked(null);
+    setTips(false);
+    setRestDoneBanner(false);
+  };
   const elapsedMs = session && session.startAt ? Math.max(0, (session.endAt || now) - session.startAt) : null;
   const restSec = ex.emom ? 60 : ex.rest || 0;
-  const target = suggestSet({ series, setIndex: exerciseDone ? n - 1 : setIndex, exReps: view.reps, currentLoad: item.currentLoad, lastLog: item.lastLog, last, sets: n, meta: view });
+  const target = suggestSet({ series, setIndex: exerciseDone || setIndex < 0 ? n - 1 : setIndex, exReps: view.reps, currentLoad: item.currentLoad, lastLog: item.lastLog, last, sets: n, meta: view });
 
   const ssKey = supersetGroupKey(ex.block);
   let supersetMembers = null;
@@ -212,10 +367,28 @@ export function WorkoutMode({ routine, week, items, startIndex = 0, session, tim
     }
   };
 
-  const save = (reps, load) => {
+  const save = (reps, load, asWarmup) => {
     unlockTimerAudio();
-    const wasDone = !!done[setIndex];
     setRestDoneBanner(false);
+
+    if (isWarmupPicked) {
+      const wuIdx = picked.isNew ? null : picked.index;
+      if (!asWarmup && onConvertWarmupToWorking) {
+        onConvertWarmupToWorking(item, wuIdx, reps, load);
+      } else if (onSaveWarmup) {
+        onSaveWarmup(item, wuIdx, reps, load);
+      }
+      setPicked(null);
+      return;
+    }
+
+    if (asWarmup && onConvertSetToWarmup) {
+      onConvertSetToWarmup(item, setIndex, reps, load);
+      setPicked(null);
+      return;
+    }
+
+    const wasDone = !!done[setIndex];
     onSaveSet(item, setIndex, reps, load);
     setPicked(null);
     if (!wasDone && restSec && !usesGlobalTimer) {
@@ -229,11 +402,33 @@ export function WorkoutMode({ routine, week, items, startIndex = 0, session, tim
       });
       const step = nextSupersetStep(projected, idx, setIndex);
       if (step && step.index !== idx) {
+        flushNote();
+        noteDirtyRef.current = false;
         setIdx(step.index);
         setPicked(null);
         setTips(false);
       }
     }
+  };
+
+  const handleNoteChange = (nextVal) => {
+    setNoteDraft(nextVal);
+    latestNoteDraftRef.current = nextVal;
+    noteDirtyRef.current = true;
+    if (noteTimerRef.current) clearTimeout(noteTimerRef.current);
+    noteTimerRef.current = setTimeout(() => {
+      flushNote(nextVal);
+    }, 350);
+  };
+
+  const handleClose = () => {
+    flushNote();
+    onClose();
+  };
+
+  const handleFinish = () => {
+    flushNote();
+    onFinish();
   };
 
   return (
@@ -244,7 +439,7 @@ export function WorkoutMode({ routine, week, items, startIndex = 0, session, tim
       <div className="mx-auto flex w-full max-w-xl min-h-0 flex-1 flex-col">
         {/* Encabezado */}
         <div className="flex items-center gap-2">
-          <button type="button" onClick={onClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/[0.08] text-muted hover:bg-white/[0.12] hover:text-fg" aria-label="Cerrar modo entreno"><X size={22} /></button>
+          <button type="button" onClick={handleClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/[0.08] text-muted hover:bg-white/[0.12] hover:text-fg" aria-label="Cerrar modo entreno"><X size={22} /></button>
           <div className="min-w-0 flex-1 text-center">
             <div className="truncate text-[13px] font-medium text-muted">{routine.short} · {routine.name}</div>
             <div className="font-mono text-lg font-bold tabular-nums">{elapsedMs != null ? formatClock(elapsedMs) : "—"}</div>
@@ -263,7 +458,7 @@ export function WorkoutMode({ routine, week, items, startIndex = 0, session, tim
           >
             {soundEnabled ? <Volume2 size={19} /> : <VolumeX size={19} />}
           </button>
-          <button type="button" onClick={onFinish} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-2xl bg-good/15 px-3.5 text-sm font-semibold text-good hover:bg-good/25"><Flag size={16} />Terminar</button>
+          <button type="button" onClick={handleFinish} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-2xl bg-good/15 px-3.5 text-sm font-semibold text-good hover:bg-good/25"><Flag size={16} />Terminar</button>
         </div>
 
         {/* Tira de ejercicios */}
@@ -306,8 +501,12 @@ export function WorkoutMode({ routine, week, items, startIndex = 0, session, tim
           <h2 className="mt-0.5 text-[28px] font-bold leading-tight tracking-tight sm:text-[32px]">{view.name}</h2>
           {alt && <div className="mt-1 text-xs text-cool">Sustituye a: {ex.name}</div>}
 
-          <div className={`mt-3 text-xl font-bold tracking-tight ${exerciseDone ? "text-good" : "text-fg"}`}>
-            {exerciseDone ? "Ejercicio completo" : `Serie ${setIndex + 1} de ${n}`}
+          <div className={`mt-3 text-xl font-bold tracking-tight ${isWarmupPicked ? "text-cool" : exerciseDone ? "text-good" : "text-fg"}`}>
+            {isWarmupPicked
+              ? (picked.isNew ? "Nueva serie de calentamiento" : `Calentamiento C${picked.index + 1}`)
+              : exerciseDone
+                ? "Ejercicio completo"
+                : `Serie ${setIndex + 1} de ${n}`}
           </div>
 
           <dl className="card mt-3 grid grid-cols-3 gap-2 p-3.5 text-center">
@@ -353,18 +552,65 @@ export function WorkoutMode({ routine, week, items, startIndex = 0, session, tim
             </div>
           )}
 
-          {/* Series de este ejercicio */}
+          {/* Series de calentamiento y trabajo de este ejercicio */}
           <div className="mt-3 flex flex-wrap gap-2">
+            {warmups.map((w, wi) => {
+              const sel = isWarmupPicked && !picked.isNew && picked.index === wi;
+              return (
+                <button
+                  key={`wu-${wi}`}
+                  type="button"
+                  onClick={() => setPicked({ kind: "warmup", index: wi, isNew: false })}
+                  aria-pressed={sel}
+                  aria-label={`Calentamiento ${wi + 1}`}
+                  className={`flex h-12 min-w-12 items-center justify-center gap-1 rounded-2xl border border-cool/30 bg-cool/15 px-3 font-mono text-sm font-bold text-cool transition ${sel ? "ring-2 ring-fg ring-offset-2 ring-offset-bg" : ""}`}
+                >
+                  <Flame size={14} aria-hidden="true" />
+                  <span>C{wi + 1}</span>
+                  {w.reps != null && w.reps !== "" && <span>· {w.reps}</span>}
+                  {w.load && <span className="text-[11px] opacity-85">· {w.load}</span>}
+                </button>
+              );
+            })}
             {Array.from({ length: n }).map((_, i) => {
               const s = series[i];
-              const sel = i === setIndex;
+              const sel = !isWarmupPicked && i === setIndex;
               return (
-                <button key={i} type="button" onClick={() => setPicked(i)} aria-pressed={sel} aria-label={`Serie ${i + 1}${done[i] ? ", hecha" : ""}`}
+                <button key={i} type="button" onClick={() => setPicked({ kind: "work", index: i })} aria-pressed={sel} aria-label={`Serie ${i + 1}${done[i] ? ", hecha" : ""}`}
                   className={`flex h-12 min-w-12 items-center justify-center gap-1 rounded-2xl px-3 font-mono text-sm font-bold transition ${done[i] ? "bg-accent text-accentInk" : "bg-white/[0.07] text-muted"} ${sel ? "ring-2 ring-fg ring-offset-2 ring-offset-bg" : ""}`}>
                   {done[i] ? <><Check size={15} strokeWidth={3} />{s && s.reps != null ? s.reps : ""}{s && s.load ? <span className="text-[11px] opacity-80">·{s.load}</span> : null}</> : i + 1}
                 </button>
               );
             })}
+            {onAddExtraSet && (
+              <button
+                type="button"
+                onClick={() => onAddExtraSet(item)}
+                className="inline-flex h-12 items-center gap-1 rounded-2xl bg-white/[0.07] px-3 text-xs font-semibold text-fg hover:bg-white/[0.12] hover:text-accent"
+              >
+                <Plus size={14} />Serie
+              </button>
+            )}
+            {onRemoveExtraSet && extraSets > 0 && (
+              <button
+                type="button"
+                onClick={() => onRemoveExtraSet(item)}
+                aria-label="Quitar serie extra"
+                className="inline-flex h-12 items-center gap-1 rounded-2xl bg-white/[0.07] px-3 text-xs font-semibold text-muted hover:bg-warn/15 hover:text-warn"
+              >
+                <Minus size={14} />Serie
+              </button>
+            )}
+            {onSaveWarmup && (
+              <button
+                type="button"
+                onClick={() => setPicked({ kind: "warmup", index: warmups.length, isNew: true })}
+                aria-pressed={Boolean(isWarmupPicked && picked.isNew)}
+                className="inline-flex h-12 items-center gap-1 rounded-2xl bg-cool/15 px-3 text-xs font-semibold text-cool hover:bg-cool/25"
+              >
+                <Plus size={14} />Calentamiento
+              </button>
+            )}
           </div>
 
           {showRestCard && (
@@ -429,20 +675,55 @@ export function WorkoutMode({ routine, week, items, startIndex = 0, session, tim
             {onSkip && (
               <button type="button" onClick={() => onSkip(ex.id)} className={btnCls("ghost", "px-3 text-sm text-muted hover:text-warn")}><SkipForward size={16} />Saltar</button>
             )}
-            <button type="button" onClick={() => setTips((t) => !t)} aria-expanded={tips} className={btnCls("ghost", "px-3 text-sm")}><Info size={16} />Tips<ChevronDown size={16} className={`transition-transform ${tips ? "rotate-180" : ""}`} /></button>
+            <button type="button" onClick={() => setTips((t) => !t)} aria-expanded={tips} className={btnCls("ghost", "px-3 text-sm")}><HelpCircle size={16} />Ver tips<ChevronDown size={16} className={`transition-transform ${tips ? "rotate-180" : ""}`} /></button>
           </div>
           {tips && <ul className="mt-2 space-y-1.5 text-sm text-muted">{(view.tips || []).map((t, i) => <li key={i} className="flex gap-2"><span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-accent" />{t}</li>)}</ul>}
+
+          {onSaveNote && (
+            <div className="mt-3 rounded-2xl border border-line bg-white/[0.04] p-3">
+              <label htmlFor={noteInputId} className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
+                <StickyNote size={13} className="text-accent" aria-hidden="true" />
+                <span>Notas</span>
+                {noteSavedFlash && <span className="text-[11px] font-semibold text-good">· Guardado</span>}
+              </label>
+              <textarea
+                id={noteInputId}
+                rows={2}
+                maxLength={500}
+                value={noteDraft}
+                onChange={(e) => handleNoteChange(e.target.value)}
+                onBlur={() => flushNote()}
+                placeholder="Tus notas: asiento, agarre, rodilla, sensaciones…"
+                className="note-input mt-1.5 w-full rounded-xl border border-line bg-bg/40 px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
+              />
+            </div>
+          )}
         </div>
 
         {/* Acciones al alcance del pulgar */}
         <div className="shrink-0 border-t border-line pb-[max(16px,env(safe-area-inset-bottom))] pt-3">
           {exerciseDone ? (
-            <button type="button" onClick={() => (nextIdx >= 0 ? goTo(nextIdx) : onFinish())} className={btnCls("primary", "h-16 w-full text-lg font-bold")}>
+            <button type="button" onClick={() => (nextIdx >= 0 ? goTo(nextIdx) : handleFinish())} className={btnCls("primary", "h-16 w-full text-lg font-bold")}>
               {nextIdx >= 0 ? <>Siguiente ejercicio<ChevronRight size={24} /></> : <><Flag size={20} />Ver resumen</>}
             </button>
           ) : (
-            <SetEditor key={`${ex.id}:${view.name}:${setIndex}:${done[setIndex] ? 1 : 0}`} item={item} setIndex={setIndex} isDone={!!done[setIndex]}
-              onSave={save} onRemove={() => { onRemoveSet(item, setIndex); setPicked(null); }} />
+            <SetEditor
+              key={`${ex.id}:${view.name}:${isWarmupPicked ? `wu-${picked.index}-${picked.isNew ? "n" : "e"}` : `w-${setIndex}-${done[setIndex] ? 1 : 0}`}`}
+              item={item}
+              mode={isWarmupPicked ? "warmup" : "work"}
+              setIndex={setIndex}
+              warmupIndex={isWarmupPicked ? picked.index : 0}
+              isNewWarmup={Boolean(isWarmupPicked && picked.isNew)}
+              isDone={!isWarmupPicked && !!done[setIndex]}
+              canToggleWarmup={Boolean(onSaveWarmup && (isWarmupPicked ? (picked.isNew || onConvertWarmupToWorking) : onConvertSetToWarmup))}
+              onSave={save}
+              onRemove={
+                isWarmupPicked
+                  ? (!picked.isNew && onRemoveWarmup ? () => { onRemoveWarmup(item, picked.index); setPicked(null); } : undefined)
+                  : () => { onRemoveSet(item, setIndex); setPicked(null); }
+              }
+              onCancel={isWarmupPicked ? () => setPicked(null) : undefined}
+            />
           )}
           <div className="mt-2 grid grid-cols-2 gap-2">
             <button type="button" onClick={() => goTo(idx - 1)} disabled={idx === 0} className={btnCls("ghost", "w-full px-3 text-sm")}><ChevronLeft size={18} />Anterior</button>

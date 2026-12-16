@@ -11,6 +11,7 @@ import { Chip, btnCls } from "./ui.jsx";
  * o crear un ejercicio nuevo guardado en `customExercises`.
  */
 export function ExercisePickerSheet({
+  eyebrow = "Entreno libre",
   customExercises = [],
   existingExIds = [],
   onAddExercises,
@@ -148,7 +149,7 @@ export function ExercisePickerSheet({
 
   return (
     <SheetDialog
-      eyebrow="Entreno libre"
+      eyebrow={eyebrow}
       icon={Dumbbell}
       title={mode === "pick" ? "Añadir ejercicio" : "Crear ejercicio"}
       headerExtra={mode === "pick" ? (

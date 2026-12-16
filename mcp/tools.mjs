@@ -369,6 +369,7 @@ function buildMetricsSchemaDocument() {
     privacyDefaults: {
       readOnly: true,
       notesAndWinsExcludedByDefault: true,
+      exerciseNotesExcluded: true,
       calendarTitlesExcluded: true,
     },
     muscleGroups: MUSCLE_GROUPS,

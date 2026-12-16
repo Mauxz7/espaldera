@@ -73,13 +73,90 @@ export function parseTargetReps(reps) {
 }
 
 /**
- * Busca la serie anterior completada en una sesión de un ejercicio.
+ * Devuelve true si la serie está marcada explícitamente como calentamiento.
+ * Series viejas sin la propiedad `warmup` se consideran series de trabajo.
+ */
+export const isWarmupSet = (s) => Boolean(s && typeof s === "object" && s.warmup === true);
+
+/**
+ * Filtra las series de trabajo válidas (no nulas y sin `warmup: true`).
+ */
+export function workingSeries(series) {
+  return (Array.isArray(series) ? series : []).filter((s) => s && !isWarmupSet(s));
+}
+
+/**
+ * Separa un array de series en `{ working, warmups }`, conservando huecos posicionales `null`
+ * en `working` (recortando `null` finales) sin importar en qué orden vengan las series `warmup: true`.
+ */
+export function splitSeries(rawSeries) {
+  const working = [];
+  const warmups = [];
+  for (const s of Array.isArray(rawSeries) ? rawSeries : []) {
+    if (isWarmupSet(s)) {
+      warmups.push({ ...s, warmup: true });
+    } else {
+      working.push(s ?? null);
+    }
+  }
+  while (working.length > 0 && working[working.length - 1] == null) {
+    working.pop();
+  }
+  return { working, warmups };
+}
+
+/**
+ * Recompone `{ working, warmups }` en un único array para guardar en `setLog`.
+ */
+export function joinSeries(working = [], warmups = []) {
+  const w = Array.isArray(working) ? working.slice() : [];
+  while (w.length > 0 && w[w.length - 1] == null) {
+    w.pop();
+  }
+  const wu = (Array.isArray(warmups) ? warmups : [])
+    .filter((s) => s && typeof s === "object")
+    .map((s) => ({ ...s, warmup: true }));
+  return [...w, ...wu];
+}
+
+/**
+ * Sugiere una carga liviana (~50 %) para una serie de calentamiento a partir de la carga de trabajo.
+ */
+export function suggestWarmupLoad(load, { loadUnit = "kg", stepLb = 10, plateLb = 10 } = {}) {
+  if (load == null || load === "") return "";
+  const str = String(load).trim();
+  if (!str) return "";
+  const plates = parsePlateCount(str);
+  if (plates != null) {
+    const halfPlates = Math.max(1, Math.floor(plates * 0.5));
+    if (/^p\s*\d/i.test(str)) return `P${halfPlates}`;
+    return `${halfPlates} ${halfPlates === 1 ? "placa" : "placas"}`;
+  }
+  const kg = parseLoad(str, { defaultUnit: loadUnit, plateLb });
+  if (kg == null) return "";
+  const isLb = loadUnit === "lb" || /\b(lb|libra)/i.test(str);
+  if (isLb) {
+    const step = Number(stepLb) > 0 ? Number(stepLb) : 10;
+    const rawLb = (kg / LB_TO_KG) * 0.5;
+    const halfLb = Math.max(step, Math.round(rawLb / step) * step);
+    return `${halfLb} lb`;
+  }
+  const rawKg = kg * 0.5;
+  const halfKg = rawKg >= 10
+    ? Math.max(2.5, Math.round(rawKg / 2.5) * 2.5)
+    : Math.max(2, Math.round(rawKg));
+  return `${halfKg} kg`;
+}
+
+/**
+ * Busca la serie de trabajo anterior completada en una sesión de un ejercicio.
  */
 export function getPreviousSet(series, setIndex) {
   if (!Array.isArray(series) || setIndex <= 0) return null;
-  for (let i = setIndex - 1; i >= 0; i--) {
-    if (series[i] && (series[i].reps != null || series[i].load != null)) {
-      return series[i];
+  for (let i = Math.min(setIndex - 1, series.length - 1); i >= 0; i--) {
+    const s = series[i];
+    if (s && !isWarmupSet(s) && (s.reps != null || s.load != null)) {
+      return s;
     }
   }
   return null;
@@ -111,7 +188,7 @@ export function getLastExerciseLog(setLog, exerciseId, beforeDate = null, routin
       if (!r || typeof r !== "object") continue;
       for (const id of ids) {
         if (!Array.isArray(r[id])) continue;
-        const series = r[id].filter(Boolean);
+        const series = r[id].filter((s) => s && !isWarmupSet(s));
         if (series.length > 0) {
           let lastLoad = "";
           for (let i = series.length - 1; i >= 0; i--) {
@@ -157,49 +234,70 @@ export function resolveDefaultSet({ series, setIndex, exReps, currentLoad, lastL
 }
 
 /**
- * Registra o actualiza una serie en setLog de forma inmutable, recortando a maxDays (90 por defecto).
+ * Registra o actualiza una serie (de trabajo o de calentamiento) en setLog de forma inmutable,
+ * recortando a maxDays (90 por defecto).
  */
-export function recordSet({ setLog = {}, date, routineId, exerciseId, setIndex, reps, load, maxDays = 90 }) {
+export function recordSet({ setLog = {}, date, routineId, exerciseId, setIndex = null, reps, load, warmup = false, maxDays = 90 }) {
   const day = { ...(setLog[date] || {}) };
   const r = { ...(day[routineId] || {}) };
-  const curSeries = [...(r[exerciseId] || [])];
+  const { working, warmups } = splitSeries(r[exerciseId]);
+  const parsedReps = reps !== "" && !isNaN(Number(reps)) ? Number(reps) : reps;
+  const trimmedLoad = typeof load === "string" ? load.trim() : (load || "");
 
-  while (curSeries.length < setIndex) {
-    curSeries.push(null);
+  if (warmup === true) {
+    const nextWarmups = warmups.slice();
+    const entry = { reps: parsedReps, load: trimmedLoad, warmup: true };
+    if (setIndex == null || setIndex < 0 || setIndex >= nextWarmups.length) {
+      nextWarmups.push(entry);
+    } else {
+      nextWarmups[setIndex] = entry;
+    }
+    r[exerciseId] = joinSeries(working, nextWarmups);
+  } else {
+    const nextWorking = working.slice();
+    const idx = Math.max(0, Number(setIndex) || 0);
+    while (nextWorking.length < idx) {
+      nextWorking.push(null);
+    }
+    nextWorking[idx] = { reps: parsedReps, load: trimmedLoad };
+    r[exerciseId] = joinSeries(nextWorking, warmups);
   }
-  curSeries[setIndex] = {
-    reps: reps !== "" && !isNaN(Number(reps)) ? Number(reps) : reps,
-    load: typeof load === "string" ? load.trim() : (load || ""),
-  };
 
-  r[exerciseId] = curSeries;
   day[routineId] = r;
   const next = { ...setLog, [date]: day };
   return pruneDays(next, maxDays);
 }
 
 /**
- * Elimina o desmarca una serie de setLog de forma inmutable.
+ * Registra o actualiza una serie de calentamiento (`warmup: true`) en setLog.
  */
-export function removeSet({ setLog = {}, date, routineId, exerciseId, setIndex, maxDays = 90 }) {
+export function recordWarmupSet({ setLog = {}, date, routineId, exerciseId, warmupIndex = null, reps, load, maxDays = 90 }) {
+  return recordSet({ setLog, date, routineId, exerciseId, setIndex: warmupIndex, reps, load, warmup: true, maxDays });
+}
+
+/**
+ * Elimina o desmarca una serie (de trabajo o de calentamiento) de setLog de forma inmutable.
+ */
+export function removeSet({ setLog = {}, date, routineId, exerciseId, setIndex, warmup = false, maxDays = 90 }) {
   if (!setLog[date]?.[routineId]?.[exerciseId]) return setLog;
 
   const day = { ...(setLog[date] || {}) };
   const r = { ...(day[routineId] || {}) };
-  const curSeries = [...(r[exerciseId] || [])];
+  const { working, warmups } = splitSeries(r[exerciseId]);
 
-  if (setIndex < curSeries.length) {
-    curSeries[setIndex] = null;
+  if (warmup === true) {
+    if (setIndex >= 0 && setIndex < warmups.length) {
+      warmups.splice(setIndex, 1);
+    }
+  } else if (setIndex >= 0 && setIndex < working.length) {
+    working[setIndex] = null;
   }
 
-  while (curSeries.length > 0 && curSeries[curSeries.length - 1] == null) {
-    curSeries.pop();
-  }
-
-  if (curSeries.length === 0 || curSeries.every((s) => s == null)) {
+  const joined = joinSeries(working, warmups);
+  if (joined.length === 0) {
     delete r[exerciseId];
   } else {
-    r[exerciseId] = curSeries;
+    r[exerciseId] = joined;
   }
 
   if (Object.keys(r).length === 0) {
@@ -219,13 +317,24 @@ export function removeSet({ setLog = {}, date, routineId, exerciseId, setIndex, 
 }
 
 /**
- * Actualiza la carga de todas las series existentes de un ejercicio en una fecha en setLog.
+ * Elimina una serie de calentamiento por su índice dentro de las series de calentamiento.
+ */
+export function removeWarmupSet({ setLog = {}, date, routineId, exerciseId, warmupIndex, maxDays = 90 }) {
+  return removeSet({ setLog, date, routineId, exerciseId, setIndex: warmupIndex, warmup: true, maxDays });
+}
+
+/**
+ * Actualiza la carga de las series de trabajo existentes de un ejercicio en una fecha en setLog,
+ * preservando intactas las cargas de calentamiento.
  */
 export function updateExerciseLoad({ setLog = {}, date, routineId, exerciseId, load, maxDays = 90 }) {
   if (!setLog[date]?.[routineId]?.[exerciseId]) return setLog;
   const day = { ...(setLog[date] || {}) };
   const r = { ...(day[routineId] || {}) };
-  const curSeries = (r[exerciseId] || []).map((s) => (s ? { ...s, load: typeof load === "string" ? load.trim() : (load || "") } : null));
+  const trimmed = typeof load === "string" ? load.trim() : (load || "");
+  const curSeries = (r[exerciseId] || []).map((s) => (
+    s && !isWarmupSet(s) ? { ...s, load: trimmed } : s
+  ));
 
   r[exerciseId] = curSeries;
   day[routineId] = r;
