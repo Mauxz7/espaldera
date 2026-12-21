@@ -7,6 +7,7 @@ export const LAYOUT_SECTIONS = {
     { id: "rings", label: "Anillos del día", description: "Recuperación, sueño y strain de hoy" },
     { id: "today", label: "Entreno de hoy", description: "Sesión recomendada o descanso del día" },
     { id: "body", label: "Cuerpo hoy", description: "Mapa muscular de hoy, proyección mañana y opciones para entrenar" },
+    { id: "nutrition", label: "Nutrición de hoy", description: "Proteína y calorías de hoy contra tu meta" },
     { id: "weekRings", label: "Esta semana", description: "Anillos de sesiones, hábitos y minutos" },
     { id: "weekPlan", label: "Mi semana", description: "Calendario de sesiones, oficina y Fitbit" },
     { id: "habits", label: "Hábitos de hoy", description: "Checklist diario obligatorio y bonus" },

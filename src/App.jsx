@@ -10,7 +10,9 @@ import {
 } from "./lib/fitbitSync.js";
 import { triggerWeeklyEmail, isWeeklyEmailInFlight } from "./lib/weeklyEmail.js";
 import { dkey, addDays } from "./lib/dates.js";
-import { DEFAULT_HABIT_DEFS } from "./data/habits.js";
+import { DEFAULT_HABIT_DEFS, CREATINE_ID, isHabitDoneOrMini } from "./data/habits.js";
+import { toggleHabitForDate } from "./lib/habits.js";
+import { addMealEntry, createCustomFood, createMealEntry, nutritionTargets, removeMealEntry } from "./lib/nutrition.js";
 import { useWeekPlan } from "./lib/planner.js";
 import { DEFAULT_HEALTH_PREFS, computeBevelHistory } from "./lib/bevel.js";
 import { DEFAULT_LAYOUT_PREFS } from "./lib/layoutPrefs.js";
@@ -19,6 +21,7 @@ import { unlockTimerAudio, REST_TIMER_STORAGE_KEY, sanitizeRestoredTimer } from 
 import { SyncBadge } from "./components/ui.jsx";
 import { RestTimer } from "./components/RestTimer.jsx";
 import { WarmupSheet } from "./components/WarmupSheet.jsx";
+import { MealLogSheet } from "./components/MealLogSheet.jsx";
 import { TrainView } from "./views/TrainView.jsx";
 import { HomeView } from "./views/HomeView.jsx";
 import { ReviewView } from "./views/ReviewView.jsx";
@@ -46,8 +49,11 @@ export default function App() {
     } catch (e) { return "home"; }
   });
   const [trainRid, setTrainRid] = useState(null);
+  const [healthSubTab, setHealthSubTab] = useState("daily");
+  const [mealSheetOpen, setMealSheetOpen] = useState(false);
   const goTrain = useCallback((rid) => { setTrainRid(rid || null); setTab("train"); window.scrollTo(0, 0); }, []);
-  const goHealth = useCallback(() => { setTab("fitbit"); window.scrollTo(0, 0); }, []);
+  const goHealth = useCallback(() => { setHealthSubTab("daily"); setTab("fitbit"); window.scrollTo(0, 0); }, []);
+  const goNutrition = useCallback(() => { setHealthSubTab("nutrition"); setTab("fitbit"); window.scrollTo(0, 0); }, []);
   const openReview = useCallback(() => { setTab("review"); window.scrollTo(0, 0); }, []);
   const goHome = useCallback(() => { setTab("home"); window.scrollTo(0, 0); }, []);
   const goSettings = useCallback(() => { setTab("settings"); window.scrollTo(0, 0); }, []);
@@ -76,7 +82,35 @@ export default function App() {
   const [vitals] = usePersisted("vitals", {}); // de Fitbit; solo lectura
   const [healthPrefs, setHealthPrefs] = usePersisted("healthPrefs", DEFAULT_HEALTH_PREFS);
   const [layoutPrefs, setLayoutPrefs] = usePersisted("layoutPrefs", DEFAULT_LAYOUT_PREFS);
+  const [meals, setMeals] = usePersisted("meals", {});
+  const [customFoods, setCustomFoods] = usePersisted("customFoods", []);
+  const [nutritionPrefs, setNutritionPrefs] = usePersisted("nutritionPrefs", {});
   const today = dkey();
+  const nutritionTargetsToday = useMemo(
+    () => nutritionTargets({ health, prefs: nutritionPrefs }),
+    [health, nutritionPrefs],
+  );
+  const creatineDef = useMemo(() => {
+    const defs = Array.isArray(habitDefs) && habitDefs.length ? habitDefs : DEFAULT_HABIT_DEFS;
+    return defs.find((d) => d && d.id === CREATINE_ID) || { id: CREATINE_ID, kind: "check", target: 1 };
+  }, [habitDefs]);
+  const creatineDoneToday = isHabitDoneOrMini(creatineDef, (habits && habits[today]) || {});
+  const handleLogFood = useCallback((food, n = 1) => {
+    if (!food) return;
+    setMeals((prev) => addMealEntry(prev, dkey(), createMealEntry(food, n)));
+  }, [setMeals]);
+  const handleRemoveMeal = useCallback((entryId) => {
+    setMeals((prev) => removeMealEntry(prev, dkey(), entryId));
+  }, [setMeals]);
+  const handleCreateFood = useCallback((draft) => {
+    const res = createCustomFood(customFoods, draft);
+    if (res.error) return res;
+    setCustomFoods(res.list);
+    return res.food;
+  }, [customFoods, setCustomFoods]);
+  const handleToggleCreatine = useCallback(() => {
+    setHabits((all) => toggleHabitForDate(all, dkey(), creatineDef));
+  }, [setHabits, creatineDef]);
   const bevelHistory = useMemo(
     () => computeBevelHistory({ sleep, workouts, vitals, setLog: seriesLog, sets, loads, log, block, healthPrefs, today }),
     [sleep, workouts, vitals, seriesLog, sets, loads, log, block, healthPrefs, today],
@@ -449,11 +483,11 @@ export default function App() {
           <SyncBadge />
         </header>
         <div className="mx-auto max-w-6xl">
-          {tab === "home" && <HomeView wp={wp} log={log} setLog={seriesLog} habits={habits} setHabits={setHabits} habitDefs={habitDefs} block={block} setBlock={setBlock} goTrain={goTrain} goHealth={goHealth} wins={wins} setWins={setWins} reviews={reviews} openReview={openReview} routineVariants={routineVariants} bevelHistory={bevelHistory} workoutLinks={workoutLinks} onChangeWorkoutLink={wp.setWorkoutLink} customExercises={customExercises} soreness={soreness} setSoreness={setSoreness} layoutPrefs={layoutPrefs} setLayoutPrefs={setLayoutPrefs} />}
+          {tab === "home" && <HomeView wp={wp} log={log} setLog={seriesLog} habits={habits} setHabits={setHabits} habitDefs={habitDefs} block={block} setBlock={setBlock} goTrain={goTrain} goHealth={goHealth} goNutrition={goNutrition} wins={wins} setWins={setWins} reviews={reviews} openReview={openReview} routineVariants={routineVariants} bevelHistory={bevelHistory} workoutLinks={workoutLinks} onChangeWorkoutLink={wp.setWorkoutLink} customExercises={customExercises} soreness={soreness} setSoreness={setSoreness} layoutPrefs={layoutPrefs} setLayoutPrefs={setLayoutPrefs} meals={meals} health={health} nutritionPrefs={nutritionPrefs} onOpenMealSheet={() => setMealSheetOpen(true)} />}
           {tab === "review" && <ReviewView wp={wp} log={log} setLog={seriesLog} habits={habits} habitDefs={habitDefs} wins={wins} setWins={setWins} reviews={reviews} setReviews={setReviews} onBack={goHome} weeklyEmail={weeklyEmail} onSendWeeklyEmail={sendWeeklyEmailNow} onDismissWeeklyEmailMessage={dismissWeeklyEmailMessage} hasSyncConfig={Boolean(Sync.cfg())} onOpenSettings={goSettings} workoutLinks={workoutLinks} />}
           {tab === "train" && <TrainView key={trainRid || "auto"} initialRid={trainRid} sets={sets} setSets={setSets} seriesLog={seriesLog} setSeriesLog={setSeriesLog} log={log} setLog={setLog} block={block} swaps={swaps} setSwaps={setSwaps} loads={loads} setLoads={setLoads} lastLoads={lastLoads} setLastLoads={setLastLoads} routineVariants={routineVariants} setRoutineVariants={setRoutineVariants} skips={skips} setSkips={setSkips} routineExtras={routineExtras} setRoutineExtras={setRoutineExtras} exerciseNotes={exerciseNotes} setExerciseNotes={setExerciseNotes} customExercises={customExercises} setCustomExercises={setCustomExercises} freeSessions={freeSessions} setFreeSessions={setFreeSessions} soreness={soreness} timer={timer} setTimer={setTimer} startTimer={startTimer} openWarmup={() => setWarmup(true)} wp={wp} bevelHistory={bevelHistory} />}
-          {tab === "fitbit" && <DashboardView health={health} setHealth={setHealth} log={log} bevelHistory={bevelHistory} vitals={vitals} sleep={sleep} workouts={workouts} setLog={seriesLog} customExercises={customExercises} soreness={soreness} setSoreness={setSoreness} workoutLinks={workoutLinks} wp={wp} routineVariants={routineVariants} goTrain={goTrain} fitbitSync={fitbitSync} onSyncFitbit={() => syncFitbitNow({ manual: true })} onDismissFitbitMessage={dismissFitbitMessage} hasSyncConfig={Boolean(Sync.cfg())} onOpenSettings={goSettings} habits={habits} habitDefs={habitDefs} wins={wins} reviews={reviews} onOpenReview={openReview} layoutPrefs={layoutPrefs} setLayoutPrefs={setLayoutPrefs} />}
-          {tab === "settings" && <SettingsView habitDefs={habitDefs} setHabitDefs={setHabitDefs} reminderCard={<ReminderCard rem={rem} />} healthPrefs={healthPrefs} setHealthPrefs={setHealthPrefs} weeklyEmail={weeklyEmail} onSendWeeklyEmail={sendWeeklyEmailNow} onDismissWeeklyEmailMessage={dismissWeeklyEmailMessage} />}
+          {tab === "fitbit" && <DashboardView health={health} setHealth={setHealth} log={log} bevelHistory={bevelHistory} vitals={vitals} sleep={sleep} workouts={workouts} setLog={seriesLog} customExercises={customExercises} soreness={soreness} setSoreness={setSoreness} workoutLinks={workoutLinks} wp={wp} routineVariants={routineVariants} goTrain={goTrain} fitbitSync={fitbitSync} onSyncFitbit={() => syncFitbitNow({ manual: true })} onDismissFitbitMessage={dismissFitbitMessage} hasSyncConfig={Boolean(Sync.cfg())} onOpenSettings={goSettings} habits={habits} setHabits={setHabits} habitDefs={habitDefs} wins={wins} reviews={reviews} onOpenReview={openReview} layoutPrefs={layoutPrefs} setLayoutPrefs={setLayoutPrefs} meals={meals} nutritionPrefs={nutritionPrefs} subTab={healthSubTab} onChangeSubTab={setHealthSubTab} onOpenMealSheet={() => setMealSheetOpen(true)} onLogFood={handleLogFood} onRemoveMeal={handleRemoveMeal} onToggleCreatine={handleToggleCreatine} />}
+          {tab === "settings" && <SettingsView habitDefs={habitDefs} setHabitDefs={setHabitDefs} reminderCard={<ReminderCard rem={rem} />} healthPrefs={healthPrefs} setHealthPrefs={setHealthPrefs} health={health} nutritionPrefs={nutritionPrefs} setNutritionPrefs={setNutritionPrefs} weeklyEmail={weeklyEmail} onSendWeeklyEmail={sendWeeklyEmailNow} onDismissWeeklyEmailMessage={dismissWeeklyEmailMessage} />}
           {tab === "habits" && <HabitsView habits={habits} setHabits={setHabits} habitDefs={habitDefs} tomorrow={wp.info(dkey(addDays(new Date(), 1)))} tonight={wp.info(dkey())} routineVariants={routineVariants} />}
         </div>
       </main>
@@ -483,6 +517,19 @@ export default function App() {
 
       <RestTimer timer={timer} setTimer={setTimer} />
       {warmup && <WarmupSheet onClose={() => setWarmup(false)} />}
+      {mealSheetOpen && (
+        <MealLogSheet
+          meals={meals}
+          customFoods={customFoods}
+          todayKey={today}
+          targets={nutritionTargetsToday}
+          creatineDone={creatineDoneToday}
+          onLogFood={handleLogFood}
+          onCreateFood={handleCreateFood}
+          onToggleCreatine={handleToggleCreatine}
+          onClose={() => setMealSheetOpen(false)}
+        />
+      )}
     </div>
   );
 }

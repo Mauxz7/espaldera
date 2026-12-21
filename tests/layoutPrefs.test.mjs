@@ -15,10 +15,10 @@ import {
   isCustomLayout,
 } from "../src/lib/layoutPrefs.js";
 
-test("LAYOUT_SECTIONS define exactamente los 9 bloques de home y 5 de health en orden por defecto", () => {
+test("LAYOUT_SECTIONS define exactamente los 10 bloques de home y 5 de health en orden por defecto", () => {
   assert.deepEqual(
     LAYOUT_SECTIONS.home.map((w) => w.id),
-    ["rings", "today", "body", "weekRings", "weekPlan", "habits", "identity", "review", "block"],
+    ["rings", "today", "body", "nutrition", "weekRings", "weekPlan", "habits", "identity", "review", "block"],
   );
   assert.deepEqual(
     LAYOUT_SECTIONS.health.map((w) => w.id),
@@ -37,7 +37,7 @@ test("LAYOUT_SECTIONS define exactamente los 9 bloques de home y 5 de health en 
 test("DEFAULT_LAYOUT_PREFS y defaultSectionLayout devuelven copias frescas", () => {
   assert.deepEqual(DEFAULT_LAYOUT_PREFS, {
     home: {
-      order: ["rings", "today", "body", "weekRings", "weekPlan", "habits", "identity", "review", "block"],
+      order: ["rings", "today", "body", "nutrition", "weekRings", "weekPlan", "habits", "identity", "review", "block"],
       hidden: [],
     },
     health: {
@@ -66,17 +66,17 @@ test("normalizeSectionLayout y normalizeLayoutPrefs limpian entradas vacías, co
 
   // Conserva orden válido único, elimina desconocidos y añade los faltantes oficiales al final
   assert.deepEqual(normalizedHome, {
-    order: ["weekPlan", "rings", "block", "today", "body", "weekRings", "habits", "identity", "review"],
+    order: ["weekPlan", "rings", "block", "today", "body", "nutrition", "weekRings", "habits", "identity", "review"],
     hidden: ["block"],
   });
 
   // Si todos los widgets estuvieran ocultos, desoculta el primero de order
   const allHiddenHome = normalizeSectionLayout("home", {
-    order: ["weekPlan", "rings", "today", "body", "weekRings", "habits", "identity", "review", "block"],
-    hidden: ["rings", "today", "body", "weekRings", "weekPlan", "habits", "identity", "review", "block"],
+    order: ["weekPlan", "rings", "today", "body", "nutrition", "weekRings", "habits", "identity", "review", "block"],
+    hidden: ["rings", "today", "body", "nutrition", "weekRings", "weekPlan", "habits", "identity", "review", "block"],
   });
   assert.equal(allHiddenHome.hidden.includes("weekPlan"), false);
-  assert.equal(allHiddenHome.hidden.length, 8);
+  assert.equal(allHiddenHome.hidden.length, 9);
 
   const allHiddenHealth = normalizeSectionLayout("health", {
     order: ["workouts", "rings", "monitor", "fitness", "biomarkers"],
@@ -100,7 +100,7 @@ test("retrocompatibilidad: si LAYOUT_SECTIONS suma un widget nuevo, se añade al
     };
     const norm = normalizeSectionLayout("home", saved);
     assert.deepEqual(norm, {
-      order: ["weekPlan", "rings", "today", "body", "weekRings", "habits", "identity", "review", "block", "testFutureWidget"],
+      order: ["weekPlan", "rings", "today", "body", "weekRings", "habits", "identity", "review", "block", "nutrition", "testFutureWidget"],
       hidden: ["block"],
     });
   } finally {
@@ -117,9 +117,9 @@ test("moveWidget mueve bloques arriba/abajo respetando bordes y sin mutar la ent
   // En el borde inferior no cambia
   assert.deepEqual(moveWidget(start, "home", "block", 1), DEFAULT_LAYOUT_PREFS);
 
-  // Subir weekPlan de índice 4 a 3
+  // Subir weekPlan de índice 5 a 4
   const step1 = moveWidget(start, "home", "weekPlan", -1);
-  assert.deepEqual(step1.home.order, ["rings", "today", "body", "weekPlan", "weekRings", "habits", "identity", "review", "block"]);
+  assert.deepEqual(step1.home.order, ["rings", "today", "body", "nutrition", "weekPlan", "weekRings", "habits", "identity", "review", "block"]);
 
   // Bajar rings en health 2 posiciones
   const step2 = moveWidget(step1, "health", "rings", 2);
@@ -132,10 +132,10 @@ test("moveWidget mueve bloques arriba/abajo respetando bordes y sin mutar la ent
 });
 
 test("reorderWidget recoloca elementos de arriba→abajo y abajo→arriba (drag-and-drop)", () => {
-  // Abajo → arriba: weekPlan (4) al lugar de rings (0)
+  // Abajo → arriba: weekPlan (5) al lugar de rings (0)
   const up = reorderWidget(DEFAULT_LAYOUT_PREFS, "home", "weekPlan", "rings");
   assert.deepEqual(up.home.order, [
-    "weekPlan", "rings", "today", "body", "weekRings", "habits", "identity", "review", "block",
+    "weekPlan", "rings", "today", "body", "nutrition", "weekRings", "habits", "identity", "review", "block",
   ]);
 
   // Arriba → abajo: rings (0) al lugar de workouts (4) en health
@@ -168,7 +168,7 @@ test("toggleWidgetVisibility oculta, muestra y nunca permite ocultar el último 
 
   // Lo mismo para home: dejar solo "weekPlan" visible
   let homePrefs = DEFAULT_LAYOUT_PREFS;
-  for (const id of ["rings", "today", "body", "weekRings", "habits", "identity", "review", "block"]) {
+  for (const id of ["rings", "today", "body", "nutrition", "weekRings", "habits", "identity", "review", "block"]) {
     homePrefs = toggleWidgetVisibility(homePrefs, "home", id);
   }
   assert.deepEqual(getVisibleOrder("home", homePrefs), ["weekPlan"]);
@@ -206,7 +206,7 @@ test("getVisibleOrder respeta el orden personalizado y omite bloques ocultos en 
   prefs = toggleWidgetVisibility(prefs, "home", "identity");
 
   assert.deepEqual(getVisibleOrder("home", prefs), [
-    "weekPlan", "rings", "today", "body", "weekRings", "habits", "review",
+    "weekPlan", "rings", "today", "body", "nutrition", "weekRings", "habits", "review",
   ]);
 
   prefs = reorderWidget(prefs, "health", "workouts", "rings");
@@ -236,7 +236,7 @@ test("PR 7: widget body («Cuerpo hoy») visible por defecto, retrocompatible co
   };
   const migrated = normalizeLayoutPrefs(legacySaved);
   assert.deepEqual(migrated.home.order, [
-    "weekPlan", "rings", "today", "weekRings", "habits", "identity", "review", "block", "body",
+    "weekPlan", "rings", "today", "weekRings", "habits", "identity", "review", "block", "body", "nutrition",
   ]);
   assert.deepEqual(migrated.home.hidden, ["block", "review"]);
   assert.equal(getVisibleOrder("home", migrated).includes("body"), true);
@@ -245,7 +245,7 @@ test("PR 7: widget body («Cuerpo hoy») visible por defecto, retrocompatible co
   let custom = moveWidget(DEFAULT_LAYOUT_PREFS, "home", "body", -2);
   assert.equal(custom.home.order[0], "body");
   custom = reorderWidget(custom, "home", "body", "weekPlan");
-  assert.equal(custom.home.order.indexOf("body"), 4);
+  assert.equal(custom.home.order.indexOf("body"), 5);
   custom = toggleWidgetVisibility(custom, "home", "body");
   assert.equal(custom.home.hidden.includes("body"), true);
   assert.equal(getVisibleOrder("home", custom).includes("body"), false);
@@ -253,4 +253,26 @@ test("PR 7: widget body («Cuerpo hoy») visible por defecto, retrocompatible co
   assert.equal(getVisibleOrder("home", custom).includes("body"), true);
   const restored = resetSectionLayout(custom, "home");
   assert.deepEqual(restored.home, DEFAULT_LAYOUT_PREFS.home);
+});
+
+test("PR 4: widget nutrition («Nutrición de hoy») visible por defecto y retrocompatible con layoutPrefs de 9 bloques", () => {
+  const defaultVisible = getVisibleOrder("home", DEFAULT_LAYOUT_PREFS);
+  assert.equal(defaultVisible.includes("nutrition"), true);
+  assert.equal(defaultVisible.indexOf("nutrition"), 3);
+
+  const legacySaved = {
+    home: {
+      order: ["rings", "today", "body", "weekRings", "weekPlan", "habits", "identity", "review", "block"],
+      hidden: ["block"],
+    },
+    health: {
+      order: ["rings", "monitor", "fitness", "biomarkers", "workouts"],
+      hidden: [],
+    },
+  };
+  const migrated = normalizeLayoutPrefs(legacySaved);
+  assert.deepEqual(migrated.home.order, [
+    "rings", "today", "body", "weekRings", "weekPlan", "habits", "identity", "review", "block", "nutrition",
+  ]);
+  assert.equal(getVisibleOrder("home", migrated).includes("nutrition"), true);
 });

@@ -258,3 +258,36 @@ test("SYNC_KEYS incluye routineExtras y exerciseNotes y se sincronizan con retro
   assert.deepEqual(await b.read("routineExtras"), extrasSample);
   assert.deepEqual(await b.read("exerciseNotes"), notesSample);
 });
+
+test("SYNC_KEYS incluye meals, customFoods y nutritionPrefs y se sincronizan con retrocompatibilidad", async () => {
+  const { SYNC_KEYS } = await import("../src/lib/storage.js");
+  assert.ok(SYNC_KEYS.includes("meals"));
+  assert.ok(SYNC_KEYS.includes("customFoods"));
+  assert.ok(SYNC_KEYS.includes("nutritionPrefs"));
+
+  const oldDev = await device("nu0");
+  await oldDev.sync();
+  assert.equal(await oldDev.read("meals"), undefined);
+  assert.equal(await oldDev.read("customFoods"), undefined);
+  assert.equal(await oldDev.read("nutritionPrefs"), undefined);
+
+  const a = await device("nu1");
+  const b = await device("nu2");
+  const mealsSample = {
+    "2026-12-21": [
+      { id: "m_1", food: "pollo", name: "Pollo / pechuga", n: 1.5, kcal: 300, protein: 56, at: 13000 },
+    ],
+  };
+  const customFoodsSample = [
+    { id: "cf_1", name: "Bowl casero", group: "plato", portion: "1 tazón", kcal: 540, protein: 32, emoji: "🍴", custom: true },
+  ];
+  const nutritionPrefsSample = { proteinG: 155, kcal: 2400 };
+  await a.write("meals", mealsSample, 13000);
+  await a.write("customFoods", customFoodsSample, 13000);
+  await a.write("nutritionPrefs", nutritionPrefsSample, 13000);
+  await a.sync();
+  await b.sync();
+  assert.deepEqual(await b.read("meals"), mealsSample);
+  assert.deepEqual(await b.read("customFoods"), customFoodsSample);
+  assert.deepEqual(await b.read("nutritionPrefs"), nutritionPrefsSample);
+});
