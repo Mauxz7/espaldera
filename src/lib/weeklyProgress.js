@@ -2,7 +2,7 @@
 // Lógica pura: recibe el setLog y devuelve números listos para pintar.
 import { ROUTINES } from "../data/program.js";
 import { EXERCISE_LIBRARY, SUBS } from "../data/subs.js";
-import { mondayOf, addDays, dkey, fromKey } from "./dates.js";
+import { mondayOf, addDays, dkey, fromKey, fmtShort } from "./dates.js";
 import { parseLoad, splitSeries } from "./setLog.js";
 import { exerciseMuscles } from "./metrics.js";
 import { exerciseAliasIds } from "./routines.js";
@@ -173,4 +173,86 @@ export function weeklyStrengthProgress(setLog, { today = null, weeks = 6, custom
   });
 
   return { weeks: series, current, previous, groups, lifts };
+}
+
+export const LIFT_COLORS = Object.freeze({
+  ps1: "var(--accent)",
+  ps3: "var(--str)",
+  pl1: "var(--run)",
+  pl3: "var(--bike)",
+  lg1: "var(--hrv)",
+  lg3: "var(--other)",
+});
+
+/**
+ * Normaliza cada serie de 1RM estimado a su primer valor conocido (100 %) para comparar
+ * todos los levantamientos en la misma escala, conservando el valor real en kg (`${id}_kg`).
+ */
+export function normalizeE1rmSeries(progress) {
+  const weeks = Array.isArray(progress?.weeks) ? progress.weeks : [];
+  const rawLifts = Array.isArray(progress?.lifts) ? progress.lifts : [];
+
+  const meta = rawLifts.map((lift) => {
+    const pts = Array.isArray(lift?.points) ? lift.points : [];
+    const known = pts.filter((p) => typeof p === "number" && Number.isFinite(p) && p > 0);
+    const first = known.length ? known[0] : null;
+    const last = known.length ? known[known.length - 1] : null;
+    const pctChange = first != null && last != null && known.length >= 2
+      ? Math.round(((last - first) / first) * 100)
+      : null;
+    return {
+      id: lift.id,
+      label: lift.label,
+      color: LIFT_COLORS[lift.id] || "var(--str)",
+      points: pts,
+      first,
+      last,
+      changeKg: lift.change ?? null,
+      pctChange,
+      hasData: known.length > 0,
+    };
+  });
+
+  const activeLifts = meta.filter((l) => l.hasData);
+  let minPct = Infinity;
+  let maxPct = -Infinity;
+
+  const rows = weeks.map((w, i) => {
+    const row = {
+      mk: w.mk,
+      label: `S${i + 1}`,
+      weekShort: w.mk ? fmtShort(w.mk) : `S${i + 1}`,
+    };
+    for (const l of activeLifts) {
+      const rawKg = l.points[i];
+      if (typeof rawKg === "number" && Number.isFinite(rawKg) && rawKg > 0 && l.first > 0) {
+        const norm = Math.round((rawKg / l.first) * 1000) / 10;
+        row[l.id] = norm;
+        row[`${l.id}_kg`] = rawKg;
+        if (norm < minPct) minPct = norm;
+        if (norm > maxPct) maxPct = norm;
+      } else {
+        row[l.id] = null;
+        row[`${l.id}_kg`] = null;
+      }
+    }
+    return row;
+  });
+
+  const withChange = activeLifts.filter((l) => l.pctChange != null);
+  const bestLift = withChange.length
+    ? [...withChange].sort((a, b) => b.pctChange - a.pctChange)[0]
+    : null;
+
+  const yDomain = Number.isFinite(minPct) && Number.isFinite(maxPct)
+    ? [Math.min(96, Math.floor(minPct - 4)), Math.max(104, Math.ceil(maxPct + 4))]
+    : [90, 110];
+
+  return {
+    rows,
+    activeLifts,
+    bestLift,
+    yDomain,
+    weekCount: weeks.length,
+  };
 }

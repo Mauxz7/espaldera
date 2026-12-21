@@ -17,11 +17,13 @@ import { useWeekPlan } from "./lib/planner.js";
 import { DEFAULT_HEALTH_PREFS, computeBevelHistory } from "./lib/bevel.js";
 import { DEFAULT_LAYOUT_PREFS } from "./lib/layoutPrefs.js";
 import { useCalendarSync } from "./lib/calendar.js";
+import { validWorkouts } from "./lib/workouts.js";
 import { unlockTimerAudio, REST_TIMER_STORAGE_KEY, sanitizeRestoredTimer } from "./lib/timerSound.js";
 import { SyncBadge } from "./components/ui.jsx";
 import { RestTimer } from "./components/RestTimer.jsx";
 import { WarmupSheet } from "./components/WarmupSheet.jsx";
 import { MealLogSheet } from "./components/MealLogSheet.jsx";
+import { SessionAnalysisSheet } from "./components/SessionAnalysisSheet.jsx";
 import { TrainView } from "./views/TrainView.jsx";
 import { HomeView } from "./views/HomeView.jsx";
 import { ReviewView } from "./views/ReviewView.jsx";
@@ -49,9 +51,11 @@ export default function App() {
     } catch (e) { return "home"; }
   });
   const [trainRid, setTrainRid] = useState(null);
+  const [trainSubTab, setTrainSubTab] = useState("routine");
   const [healthSubTab, setHealthSubTab] = useState("daily");
   const [mealSheetOpen, setMealSheetOpen] = useState(false);
-  const goTrain = useCallback((rid) => { setTrainRid(rid || null); setTab("train"); window.scrollTo(0, 0); }, []);
+  const [sessionModal, setSessionModal] = useState(null);
+  const goTrain = useCallback((rid) => { setTrainRid(rid || null); setTrainSubTab("routine"); setTab("train"); window.scrollTo(0, 0); }, []);
   const goHealth = useCallback(() => { setHealthSubTab("daily"); setTab("fitbit"); window.scrollTo(0, 0); }, []);
   const goNutrition = useCallback(() => { setHealthSubTab("nutrition"); setTab("fitbit"); window.scrollTo(0, 0); }, []);
   const openReview = useCallback(() => { setTab("review"); window.scrollTo(0, 0); }, []);
@@ -80,12 +84,34 @@ export default function App() {
   const [sleep] = usePersisted("sleep", {}); // de Fitbit; solo lectura
   const [workouts] = usePersisted("workouts", []); // de Fitbit; solo lectura
   const [vitals] = usePersisted("vitals", {}); // de Fitbit; solo lectura
+  const [weekPlan] = usePersisted("weekPlan", {}); // solo lectura en App (CalendarTab)
+  const [calBusy] = usePersisted("calBusy", null); // de Google Calendar; solo lectura
+  const [runSymptoms, setRunSymptoms] = usePersisted("runSymptoms", {});
   const [healthPrefs, setHealthPrefs] = usePersisted("healthPrefs", DEFAULT_HEALTH_PREFS);
   const [layoutPrefs, setLayoutPrefs] = usePersisted("layoutPrefs", DEFAULT_LAYOUT_PREFS);
   const [meals, setMeals] = usePersisted("meals", {});
   const [customFoods, setCustomFoods] = usePersisted("customFoods", []);
   const [nutritionPrefs, setNutritionPrefs] = usePersisted("nutritionPrefs", {});
   const today = dkey();
+  const openSessionAnalysis = useCallback((workoutOrQuery, opts = {}) => {
+    if (!workoutOrQuery) return;
+    const normalizedList = validWorkouts(workouts);
+    let match = null;
+    if (workoutOrQuery.id) {
+      match = normalizedList.find((w) => w.id === workoutOrQuery.id) || null;
+    }
+    if (!match && workoutOrQuery.date) {
+      const candidates = normalizedList.filter(
+        (w) => w.date === workoutOrQuery.date && (!workoutOrQuery.kind || w.kind === workoutOrQuery.kind),
+      );
+      if (candidates.length > 0) {
+        match = candidates.sort((a, b) => (b.min || 0) - (a.min || 0) || (b.zones && !a.zones ? 1 : 0))[0];
+      }
+    }
+    const target = match || (workoutOrQuery.start ? workoutOrQuery : null);
+    if (!target) return;
+    setSessionModal({ workout: target, onOpenLink: opts.onOpenLink || null });
+  }, [workouts]);
   const nutritionTargetsToday = useMemo(
     () => nutritionTargets({ health, prefs: nutritionPrefs }),
     [health, nutritionPrefs],
@@ -464,7 +490,7 @@ export default function App() {
             <button
               key={t.id}
               type="button"
-              onClick={() => { if (t.id === "train") setTrainRid(null); setTab(t.id); }}
+              onClick={() => { if (t.id === "train") { setTrainRid(null); setTrainSubTab("routine"); } setTab(t.id); }}
               aria-label={t.label}
               aria-current={on ? "page" : undefined}
               className={`nav-item relative grid h-11 w-11 place-items-center rounded-full transition-colors ${on ? "bg-fg text-accentInk" : "text-muted hover:bg-surface hover:text-fg"}`}
@@ -483,11 +509,11 @@ export default function App() {
           <SyncBadge />
         </header>
         <div className="mx-auto max-w-[1400px]">
-          {tab === "home" && <HomeView wp={wp} log={log} setLog={seriesLog} habits={habits} setHabits={setHabits} habitDefs={habitDefs} block={block} setBlock={setBlock} goTrain={goTrain} goHealth={goHealth} goNutrition={goNutrition} wins={wins} setWins={setWins} reviews={reviews} openReview={openReview} routineVariants={routineVariants} bevelHistory={bevelHistory} vitals={vitals} workoutLinks={workoutLinks} onChangeWorkoutLink={wp.setWorkoutLink} customExercises={customExercises} soreness={soreness} setSoreness={setSoreness} layoutPrefs={layoutPrefs} setLayoutPrefs={setLayoutPrefs} meals={meals} health={health} nutritionPrefs={nutritionPrefs} onOpenMealSheet={() => setMealSheetOpen(true)} />}
+          {tab === "home" && <HomeView wp={wp} log={log} setLog={seriesLog} habits={habits} setHabits={setHabits} habitDefs={habitDefs} block={block} setBlock={setBlock} goTrain={goTrain} goHealth={goHealth} goNutrition={goNutrition} wins={wins} setWins={setWins} reviews={reviews} openReview={openReview} routineVariants={routineVariants} bevelHistory={bevelHistory} vitals={vitals} workoutLinks={workoutLinks} onChangeWorkoutLink={wp.setWorkoutLink} customExercises={customExercises} soreness={soreness} setSoreness={setSoreness} layoutPrefs={layoutPrefs} setLayoutPrefs={setLayoutPrefs} meals={meals} health={health} nutritionPrefs={nutritionPrefs} onOpenMealSheet={() => setMealSheetOpen(true)} onInspectWorkout={openSessionAnalysis} />}
           {tab === "review" && <ReviewView wp={wp} log={log} setLog={seriesLog} habits={habits} habitDefs={habitDefs} wins={wins} setWins={setWins} reviews={reviews} setReviews={setReviews} onBack={goHome} weeklyEmail={weeklyEmail} onSendWeeklyEmail={sendWeeklyEmailNow} onDismissWeeklyEmailMessage={dismissWeeklyEmailMessage} hasSyncConfig={Boolean(Sync.cfg())} onOpenSettings={goSettings} workoutLinks={workoutLinks} />}
-          {tab === "train" && <TrainView key={trainRid || "auto"} initialRid={trainRid} sets={sets} setSets={setSets} seriesLog={seriesLog} setSeriesLog={setSeriesLog} log={log} setLog={setLog} block={block} swaps={swaps} setSwaps={setSwaps} loads={loads} setLoads={setLoads} lastLoads={lastLoads} setLastLoads={setLastLoads} routineVariants={routineVariants} setRoutineVariants={setRoutineVariants} skips={skips} setSkips={setSkips} routineExtras={routineExtras} setRoutineExtras={setRoutineExtras} exerciseNotes={exerciseNotes} setExerciseNotes={setExerciseNotes} customExercises={customExercises} setCustomExercises={setCustomExercises} freeSessions={freeSessions} setFreeSessions={setFreeSessions} soreness={soreness} timer={timer} setTimer={setTimer} startTimer={startTimer} openWarmup={() => setWarmup(true)} wp={wp} bevelHistory={bevelHistory} />}
-          {tab === "fitbit" && <DashboardView health={health} setHealth={setHealth} log={log} bevelHistory={bevelHistory} vitals={vitals} sleep={sleep} workouts={workouts} setLog={seriesLog} customExercises={customExercises} soreness={soreness} setSoreness={setSoreness} workoutLinks={workoutLinks} wp={wp} routineVariants={routineVariants} goTrain={goTrain} fitbitSync={fitbitSync} onSyncFitbit={() => syncFitbitNow({ manual: true })} onDismissFitbitMessage={dismissFitbitMessage} hasSyncConfig={Boolean(Sync.cfg())} onOpenSettings={goSettings} habits={habits} setHabits={setHabits} habitDefs={habitDefs} wins={wins} reviews={reviews} onOpenReview={openReview} layoutPrefs={layoutPrefs} setLayoutPrefs={setLayoutPrefs} meals={meals} nutritionPrefs={nutritionPrefs} subTab={healthSubTab} onChangeSubTab={setHealthSubTab} onOpenMealSheet={() => setMealSheetOpen(true)} onLogFood={handleLogFood} onRemoveMeal={handleRemoveMeal} onToggleCreatine={handleToggleCreatine} />}
-          {tab === "settings" && <SettingsView habitDefs={habitDefs} setHabitDefs={setHabitDefs} reminderCard={<ReminderCard rem={rem} />} healthPrefs={healthPrefs} setHealthPrefs={setHealthPrefs} health={health} nutritionPrefs={nutritionPrefs} setNutritionPrefs={setNutritionPrefs} weeklyEmail={weeklyEmail} onSendWeeklyEmail={sendWeeklyEmailNow} onDismissWeeklyEmailMessage={dismissWeeklyEmailMessage} />}
+          {tab === "train" && <TrainView key={trainRid || "auto"} initialRid={trainRid} subTab={trainSubTab} onChangeSubTab={setTrainSubTab} weekPlan={weekPlan} calBusy={calBusy} workoutLinks={workoutLinks} runSymptoms={runSymptoms} setRunSymptoms={setRunSymptoms} onInspectWorkout={openSessionAnalysis} sets={sets} setSets={setSets} seriesLog={seriesLog} setSeriesLog={setSeriesLog} log={log} setLog={setLog} block={block} swaps={swaps} setSwaps={setSwaps} loads={loads} setLoads={setLoads} lastLoads={lastLoads} setLastLoads={setLastLoads} routineVariants={routineVariants} setRoutineVariants={setRoutineVariants} skips={skips} setSkips={setSkips} routineExtras={routineExtras} setRoutineExtras={setRoutineExtras} exerciseNotes={exerciseNotes} setExerciseNotes={setExerciseNotes} customExercises={customExercises} setCustomExercises={setCustomExercises} freeSessions={freeSessions} setFreeSessions={setFreeSessions} soreness={soreness} timer={timer} setTimer={setTimer} startTimer={startTimer} openWarmup={() => setWarmup(true)} wp={wp} bevelHistory={bevelHistory} />}
+          {tab === "fitbit" && <DashboardView health={health} setHealth={setHealth} log={log} bevelHistory={bevelHistory} vitals={vitals} sleep={sleep} workouts={workouts} setLog={seriesLog} customExercises={customExercises} soreness={soreness} setSoreness={setSoreness} workoutLinks={workoutLinks} wp={wp} routineVariants={routineVariants} goTrain={goTrain} fitbitSync={fitbitSync} onSyncFitbit={() => syncFitbitNow({ manual: true })} onDismissFitbitMessage={dismissFitbitMessage} hasSyncConfig={Boolean(Sync.cfg())} onOpenSettings={goSettings} habits={habits} setHabits={setHabits} habitDefs={habitDefs} wins={wins} reviews={reviews} onOpenReview={openReview} layoutPrefs={layoutPrefs} setLayoutPrefs={setLayoutPrefs} meals={meals} nutritionPrefs={nutritionPrefs} subTab={healthSubTab} onChangeSubTab={setHealthSubTab} onOpenMealSheet={() => setMealSheetOpen(true)} onLogFood={handleLogFood} onRemoveMeal={handleRemoveMeal} onToggleCreatine={handleToggleCreatine} onInspectWorkout={openSessionAnalysis} />}
+          {tab === "settings" && <SettingsView habitDefs={habitDefs} setHabitDefs={setHabitDefs} reminderCard={<ReminderCard rem={rem} />} healthPrefs={healthPrefs} setHealthPrefs={setHealthPrefs} health={health} nutritionPrefs={nutritionPrefs} setNutritionPrefs={setNutritionPrefs} weeklyEmail={weeklyEmail} onSendWeeklyEmail={sendWeeklyEmailNow} onDismissWeeklyEmailMessage={dismissWeeklyEmailMessage} workouts={workouts} sleep={sleep} vitals={vitals} calBusy={calBusy} />}
           {tab === "habits" && <HabitsView habits={habits} setHabits={setHabits} habitDefs={habitDefs} tomorrow={wp.info(dkey(addDays(new Date(), 1)))} tonight={wp.info(dkey())} routineVariants={routineVariants} />}
         </div>
       </main>
@@ -501,7 +527,7 @@ export default function App() {
               <button
                 key={t.id}
                 type="button"
-                onClick={() => { if (t.id === "train") setTrainRid(null); setTab(t.id); }}
+                onClick={() => { if (t.id === "train") { setTrainRid(null); setTrainSubTab("routine"); } setTab(t.id); }}
                 aria-current={on ? "page" : undefined}
                 className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 py-0.5 text-[10.5px] transition-colors ${on ? "font-semibold text-fg" : "font-medium text-muted"}`}
               >
@@ -528,6 +554,18 @@ export default function App() {
           onCreateFood={handleCreateFood}
           onToggleCreatine={handleToggleCreatine}
           onClose={() => setMealSheetOpen(false)}
+        />
+      )}
+      {sessionModal?.workout && (
+        <SessionAnalysisSheet
+          workout={sessionModal.workout}
+          workouts={workouts}
+          runSymptoms={runSymptoms}
+          log={log}
+          bevelHistory={bevelHistory}
+          today={today}
+          onOpenLink={sessionModal.onOpenLink}
+          onClose={() => setSessionModal(null)}
         />
       )}
     </div>

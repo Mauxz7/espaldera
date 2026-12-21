@@ -12,6 +12,7 @@ export function SheetDialog({
   subtitle,
   headerExtra,
   footer = null,
+  wide = false,
   onClose,
   children,
 }) {
@@ -54,7 +55,7 @@ export function SheetDialog({
   }, []);
 
   return (
-    <dialog ref={dialogRef} aria-labelledby={titleId} className="sheet-dialog sheet">
+    <dialog ref={dialogRef} aria-labelledby={titleId} className={`sheet-dialog sheet ${wide ? "sheet-wide" : ""}`}>
       <div className="flex min-h-0 flex-1 flex-col p-4 pb-[max(20px,env(safe-area-inset-bottom))] sm:p-5">
         <div className="mb-3 flex shrink-0 items-start justify-between gap-2">
           <div className="min-w-0">

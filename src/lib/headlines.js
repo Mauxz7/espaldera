@@ -364,3 +364,7 @@ export function fitnessHeadline({
     emptyNote: "Registra entrenos o sincroniza Fitbit para ver tu forma y fatiga.",
   };
 }
+
+export { calendarHeadline } from "./calendarMonth.js";
+export { yearHeadline } from "./yearStats.js";
+export { sourcesHeadline } from "./sourcesStatus.js";

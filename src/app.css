@@ -329,6 +329,16 @@ dialog.sheet-dialog::backdrop { background: rgb(0 0 0 / 0.72); overflow: hidden;
 dialog.sheet-dialog { margin: auto auto 0 !important; }
 @media (min-width: 768px) {
   dialog.sheet-dialog { margin: auto !important; border-radius: var(--radius-card); }
+  dialog.sheet-dialog.sheet-wide { max-width: 44rem; }
+}
+
+/* Mapa de calor anual (Tu año): scroll horizontal contenido dentro de la tarjeta */
+.heat-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 11px);
+  gap: 3px;
+  width: max-content;
 }
 
 [role="tab"] { position: relative; }
