@@ -45,6 +45,36 @@ export function day3Exercises(level = 1) {
   ];
 }
 
+/**
+ * Run del programa 2027 (plan 10K por tiempo): `rx` viene de lib/runCoach.runPrescription.
+ * La larga va sola; la base suma la fuerza de tobillo. Mismos ids (d3a–d3f) para conservar historial y sustituciones.
+ */
+export function day3Exercises2027(rx) {
+  const isLong = rx.kind === "long";
+  const runName = rx.runBlock
+    ? `Trote ${rx.totalMin} min: ${rx.blocks} × (${rx.runBlock} min trote + 1 min caminando)`
+    : `Trote continuo ${rx.totalMin} min`;
+  const list = [
+    { id: "d3a", block: "A", pattern: "run", muscles: { calves: 0.4, glutes: 0.4 }, name: "Activación de tobillo y cadera", eq: ["ladder", "bw"], sets: 1, reps: "8 / lado", rir: 4, tempo: "Controlado", rest: 0,
+      tips: ["Círculos de tobillo, 8 elevaciones de talón lentas, 8 balanceos de pierna y 8 puentes de glúteo.", "Antes de salir: 500 ml de agua con electrolitos."] },
+    { id: "d3b", block: "B", pattern: "run", muscles: { calves: 0.3, quads: 0.3, glutes: 0.2 }, name: "Caminata rápida de entrada", eq: ["run"], sets: 1, fixedSets: true, reps: `${rx.warmupMin} min`, rir: 4, tempo: "Ritmo ágil", rest: 0,
+      tips: ["Sube el pulso poco a poco: arrancar trotando en frío es lo que más lo dispara."] },
+    { id: "d3c", block: "C", pattern: "run", muscles: { calves: 0.8, quads: 0.6, hamstrings: 0.4, glutes: 0.4 }, name: runName, eq: ["run"],
+      sets: rx.blocks, fixedSets: true, reps: rx.runBlock ? `${rx.runBlock} min de trote` : `${rx.totalMin} min`, rir: 3, tempo: "Conversacional", rest: rx.walkMin * 60,
+      tips: [
+        "Sin pulso en vivo, guíate por el habla: frases completas sin jadear (≈ 140 ppm). Si solo te salen palabras sueltas, camina.",
+        rx.runBlock ? "La caminata de 1 min no es opcional: deja que el pulso baje antes de que se dispare." : "Si el pulso se sube, camina 1 min cuando lo necesites: no cuenta en contra.",
+        "Mareo, falta de aire fuerte o el pulso que no baja al caminar: termina caminando y márcalo en la tarjeta del plan.",
+        isLong ? "Larga: lleva bebida con electrolitos y toma sorbos cada 15–20 min." : "Pasos cortos y silenciosos, cayendo debajo de la cadera.",
+      ] },
+    { id: "d3d", block: "D", pattern: "run", muscles: { calves: 0.2, quads: 0.2 }, name: "Caminata de vuelta a la calma", eq: ["run"], sets: 1, fixedSets: true, reps: `${rx.cooldownMin} min`, rir: 4, tempo: "Suave", rest: 0,
+      tips: ["Camina hasta respirar por la nariz con calma; no te sientes de golpe.", "Después: otra bebida con electrolitos."] },
+  ];
+  if (isLong) return list;
+  const base = day3Exercises(1);
+  return [...list, base.find((e) => e.id === "d3e"), base.find((e) => e.id === "d3f")];
+}
+
 const MARCY_META = {
   loadUnit: "lb",
   maxLoadKg: 68.04,
@@ -481,7 +511,7 @@ export const ROUTINES = [
     ],
   },
   {
-    id: "d3", short: "Run", name: "Running & Tobillos", minutes: 38, weekday: 1,
+    id: "d3", short: "Run", name: "Run · Plan 10K", minutes: 45, weekday: 1,
     focus: "Trote por intervalos a ritmo conversacional, con preparación y fuerza de tobillo para proteger rodillas y tobillos.",
     exercises: day3Exercises(1),
   },
@@ -546,6 +576,22 @@ export const variantsFor = (id) => {
 
 export const routineById = (id, runLevel, variantId) => {
   const base = ROUTINES.find((r) => r.id === id) || ROUTINES[0];
+  if (base.id === "d3" && runLevel && typeof runLevel === "object" && runLevel.kind) {
+    const rx = runLevel;
+    const isLong = rx.kind === "long";
+    return {
+      ...base,
+      name: isLong ? "Run largo · Plan 10K" : "Run base · Plan 10K",
+      minutes: rx.totalMin + rx.warmupMin + rx.cooldownMin + (isLong ? 2 : 8),
+      focus: isLong
+        ? "La carrera larga de la semana, por tiempo y a ritmo de conversación. Al sincronizar, tu FC decide el siguiente paso."
+        : "Carrera corta y cómoda más fuerza de tobillo. Al sincronizar, tu FC decide el siguiente paso.",
+      runRx: rx,
+      exercises: day3Exercises2027(rx),
+      variantId: null,
+      variantLabel: null,
+    };
+  }
   if (base.id === "d3") {
     const lvl = getRunLevel(runLevel ?? 1);
     return { ...base, runPlan: lvl, exercises: day3Exercises(lvl.level), variantId: null, variantLabel: null };

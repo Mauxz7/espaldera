@@ -19,7 +19,7 @@ const SESSION_CHOICES = [
   { id: "d5", tag: TAG.d5, label: "Tracción (d5)", sub: "Espalda y bíceps" },
   { id: "d2", tag: TAG.d2, label: "Pierna & Core (d2)", sub: "Sentadilla, RDL y pistol" },
   { id: "d4", tag: TAG.d4, label: "Torso (d4)", sub: "Espaldera, correas y mancuernas" },
-  { id: "d3", tag: TAG.d3, label: "Running & Tobillos (d3)", sub: "Trote y tobillos" },
+  { id: "d3", tag: TAG.d3, label: "Run · Plan 10K (d3)", sub: "Carrera larga o base" },
   { id: null, tag: null, label: "Descanso", sub: "Día libre para recuperar" },
 ];
 
