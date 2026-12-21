@@ -18,28 +18,33 @@ import {
 
 export { FIT_SESSION_MIN, FIT_EFFORT_MIN, WORKOUT_LINK_VALUES, pruneWorkoutLinks };
 
-export const MAIN = ["d1", "d2", "d3", "d4"];
+export const MAIN = ["d1", "d2", "d3", "d4", "d5"];
 
-export const TAG = { d1: "TOR", d2: "PIE", d3: "RUN", d4: "FUL", low: "RES" };
+export const TAG = { d1: "EMP", d2: "PIE", d3: "RUN", d4: "TOR", d5: "TRA", low: "RES" };
 
 export const DEFAULT_OFFICE = [true, false, true, true, true, false, false]; // Lun…Dom: true = voy a la oficina
 
-export const DEFAULT_WEEK_TARGETS = { d1: 1, d2: 1, d3: 1, d4: 1 };
+// Programa 2027: Empuje (d1) · Tracción (d5) · Pierna (d2) · Torso (d4) + 2 carreras (d3).
+export const DEFAULT_WEEK_TARGETS = { d1: 1, d2: 1, d3: 2, d4: 1, d5: 1 };
+
+// Día preferido de cada sesión (0 = lunes): Lun Empuje · Mar Run largo · Mié Tracción · Jue Pierna · Vie Torso · Sáb Run base.
+// Solo desempata: oficina, exámenes, recuperación y la regla de no correr tras pierna mandan.
+export const PREFERRED_DAYS = { d1: [0], d3: [1, 5], d5: [2], d2: [3], d4: [4] };
 
 export const WEEK_TARGET_PRESETS = [
-  { id: "classic", label: "Clásica", detail: "1-1-1-1", targets: { d1: 1, d2: 1, d3: 1, d4: 1 } },
-  { id: "full_run", label: "2 Full + 2 Run", detail: "2× Full · 2× Run", targets: { d1: 0, d2: 0, d3: 2, d4: 2 } },
-  { id: "run_torso_full", label: "2 Run + Torso + Full", detail: "2× Run · Torso · Full", targets: { d1: 1, d2: 0, d3: 2, d4: 1 } },
+  { id: "p27", label: "Programa 2027", detail: "Emp · Tra · Pie · Tor + 2 Run", targets: { d1: 1, d2: 1, d3: 2, d4: 1, d5: 1 } },
+  { id: "upper_lower", label: "Torso × 2 + Pierna + 2 Run", detail: "Emp · Tra · Pie + 2 Run", targets: { d1: 1, d2: 1, d3: 2, d4: 0, d5: 1 } },
+  { id: "easy", label: "Semana ligera", detail: "Emp · Tra · Pie · 1 Run", targets: { d1: 1, d2: 1, d3: 1, d4: 0, d5: 1 } },
 ];
 
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_KEY_RE = /^[0-6]$/;
-const STRENGTH_CODES = new Set(["d1", "d2", "d4"]);
+const STRENGTH_CODES = new Set(["d1", "d2", "d4", "d5"]);
 const hasOwn = (obj, k) => Boolean(obj && Object.prototype.hasOwnProperty.call(obj, k));
 const isValidDayIdx = (i) => Number.isInteger(i) && i >= 0 && i <= 6;
 
 // Prioridad de carga para favorecer sesiones exigentes cuando la recuperación es alta.
-const SESSION_PRIORITY = { d2: 4, d4: 3, d3: 2, d1: 1 };
+const SESSION_PRIORITY = { d2: 4, d4: 3, d3: 2, d1: 1, d5: 1 };
 
 export function normalizePinned(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
@@ -366,7 +371,7 @@ export function sumTargets(targets) {
 }
 
 export function countMainCodes(items) {
-  const counts = { d1: 0, d2: 0, d3: 0, d4: 0 };
+  const counts = { d1: 0, d2: 0, d3: 0, d4: 0, d5: 0 };
   const list = Array.isArray(items) ? items : Object.values(items || {});
   for (const r of list) {
     if (r && Object.prototype.hasOwnProperty.call(counts, r)) counts[r] += 1;
@@ -384,8 +389,12 @@ export function computeRemainingTargets(targets, doneItems) {
   return rem;
 }
 
+// Metas guardadas antes del programa 2027 no tienen la clave d5 (Tracción): esas ya no son la meta por defecto.
+const isPre2027Targets = (t) => Boolean(t && typeof t === "object" && !Object.prototype.hasOwnProperty.call(t, "d5"));
+
 export function resolveDefaultTargets(weekPlan, mk = null) {
   if (weekPlan && typeof weekPlan === "object" && weekPlan.defaultTargets) {
+    if (isPre2027Targets(weekPlan.defaultTargets)) return { ...DEFAULT_WEEK_TARGETS };
     return normalizeWeekTargets(weekPlan.defaultTargets);
   }
   if (weekPlan && typeof weekPlan === "object") {
@@ -393,7 +402,7 @@ export function resolveDefaultTargets(weekPlan, mk = null) {
       .filter((k) => DATE_KEY_RE.test(k) && (!mk || k <= mk) && weekPlan[k] && weekPlan[k].defaultTargets)
       .sort()
       .pop();
-    if (lastDefKey) return normalizeWeekTargets(weekPlan[lastDefKey].defaultTargets);
+    if (lastDefKey && !isPre2027Targets(weekPlan[lastDefKey].defaultTargets)) return normalizeWeekTargets(weekPlan[lastDefKey].defaultTargets);
   }
   return { ...DEFAULT_WEEK_TARGETS };
 }
@@ -479,6 +488,10 @@ export function scorePlan(arr, office, night, effort, exam, tail, bevelOpts = nu
     if (prev && V(i - 1) && !eve) s += office[i] ? 6 : 3; // de noche y otra vez al amanecer: poca recuperación (en casa puedes empezar más tarde)
     if (office[i] && !eve) s += 6 + Math.max(0, routineById(r).minutes - 35) * 0.4; // mañana corta: mejor descansar o sesión breve
     if (i === 6) s += 3; // el domingo se prefiere libre
+    // Su día habitual del programa (lunes a sábado, elegido a propósito): bonifica y no cuenta como «días seguidos».
+    // Las reglas duras siguen mandando: correr tras pierna, deporte de impacto o repetir la misma sesión.
+    const onPreferredDay = Boolean(PREFERRED_DAYS[r] && PREFERRED_DAYS[r].includes(i));
+    if (onPreferredDay) s -= 10;
     if (exam && exam[i]) s += r === "d2" || r === "d4" ? 8 : 4; // examen o entrega hoy o mañana (Google Calendar): mejor descanso o algo liviano
     if ((E(i - 1) || prevPf) && !prev) {
       s += 2; // el día anterior hubo deporte fuerte o planeado en Fitbit: cuenta como días seguidos
@@ -493,16 +506,14 @@ export function scorePlan(arr, office, night, effort, exam, tail, bevelOpts = nu
       }
     }
     if (prev) {
-      s += 2; // días seguidos
+      if (!onPreferredDay) s += 2; // días seguidos
       if (r === "d3" && prev === "d2") s += 1000; // nunca correr el día después de pierna
-      if (r === "d3" && prev === "d4") s += 12; // full body también carga piernas
       if (r === "d2" && prev === "d3") s += 8; // pierna con las piernas del trote
-      if ((r === "d4" && prev === "d2") || (r === "d2" && prev === "d4")) s += 6;
       if (r === prev && MAIN.includes(r)) {
         // Evitar repetir la misma rutina en días consecutivos (especialmente fuerza repetida; también preferir separar running).
         s += STRENGTH_CODES.has(r) ? 45 : 24;
       }
-      if (P(i - 2)) s += 8; // tres días seguidos
+      if (P(i - 2) && !onPreferredDay) s += 8; // tres días seguidos
     }
   }
   if (bevelOpts && typeof bevelOpts.todayIdx === "number" && bevelOpts.todayIdx >= 0 && bevelOpts.todayIdx < 7) {

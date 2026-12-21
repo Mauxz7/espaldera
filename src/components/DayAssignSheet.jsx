@@ -15,18 +15,20 @@ import { btnCls } from "./ui.jsx";
 const DAYS_SHORT_LOWER = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
 
 const SESSION_CHOICES = [
-  { id: "d1", tag: TAG.d1, label: "Torso (d1)", sub: "Fuerza / Calistenia" },
-  { id: "d2", tag: TAG.d2, label: "Pierna & Core (d2)", sub: "Estabilidad y fuerza" },
+  { id: "d1", tag: TAG.d1, label: "Empuje (d1)", sub: "Pecho, hombro y tríceps" },
+  { id: "d5", tag: TAG.d5, label: "Tracción (d5)", sub: "Espalda y bíceps" },
+  { id: "d2", tag: TAG.d2, label: "Pierna & Core (d2)", sub: "Sentadilla, RDL y pistol" },
+  { id: "d4", tag: TAG.d4, label: "Torso (d4)", sub: "Espaldera, correas y mancuernas" },
   { id: "d3", tag: TAG.d3, label: "Running & Tobillos (d3)", sub: "Trote y tobillos" },
-  { id: "d4", tag: TAG.d4, label: "Full Body (d4)", sub: "Kettlebell / Barra" },
   { id: null, tag: null, label: "Descanso", sub: "Día libre para recuperar" },
 ];
 
 export const COUNT_AS_OPTIONS = [
   { value: "d3", label: "Cardio / Running (d3)", shortLabel: "Cardio" },
-  { value: "d1", label: "Torso (d1)", shortLabel: "Torso" },
+  { value: "d1", label: "Empuje (d1)", shortLabel: "Empuje" },
+  { value: "d5", label: "Tracción (d5)", shortLabel: "Tracción" },
   { value: "d2", label: "Pierna & Core (d2)", shortLabel: "Pierna" },
-  { value: "d4", label: "Full Body (d4)", shortLabel: "Full Body" },
+  { value: "d4", label: "Torso (d4)", shortLabel: "Torso" },
   { value: "none", label: "Solo actividad extra", shortLabel: "Actividad extra" },
 ];
 

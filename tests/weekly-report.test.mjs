@@ -80,7 +80,7 @@ test("buildShiftWeeklyReport: audita sesiones día por día explicando cuáles c
 
   assert.equal(rep.isCurrent, false);
   assert.equal(rep.sessions.value, 3); // Lun (Shift d1) + Mié (Fitbit run) + Jue (Libre)
-  assert.equal(rep.sessions.goal, 4);
+  assert.equal(rep.sessions.goal, 6);
   assert.equal(rep.minutes.value, 92); // 45 + 32 + 15 (la caminata del martes es actividad extra)
   assert.equal(rep.workoutsCount, 3);
   assert.equal(rep.extraCount, 1);
@@ -137,8 +137,8 @@ test("buildShiftWeeklyReport soporta las 8 categorías y distingue senderismo de
   assert.deepEqual(rep.workoutsByKind.cardio, { count: 1, min: 30 });
   assert.deepEqual(rep.workoutsByKind.mobility, { count: 1, min: 25 });
   assert.deepEqual(rep.workoutsByKind.walk, { count: 1, min: 50 });
-  // Fútbol cubre d3 automáticamente; con workoutLinks 'none', deja de contar
-  assert.equal(rep.sessions.value, 1);
+  // Fútbol y HIIT cubren las 2 carreras (d3) automáticamente; con workoutLinks 'none', el fútbol deja de contar
+  assert.equal(rep.sessions.value, 2);
   const byDate = Object.fromEntries(rep.sessionAudit.map((d) => [d.date, d]));
   assert.equal(byDate["2026-11-23"].workouts[0].linkedTo, "d3");
 

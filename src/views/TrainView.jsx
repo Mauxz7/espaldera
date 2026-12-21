@@ -42,6 +42,7 @@ import { ExercisePickerSheet } from "../components/ExercisePickerSheet.jsx";
 import { touchSession, finishSession, buildWorkoutSummary, nextPendingExercise, groupExercisesBySuperset } from "../lib/workout.js";
 import { useFitbitShortcut, buildFitbitShortcutUrl } from "../components/FitbitShortcutCard.jsx";
 import { TrainRecommendation } from "../components/TrainRecommendation.jsx";
+import { WeeklyProgressCard } from "../components/WeeklyProgressCard.jsx";
 import { muscleGroups, recommendTraining, effectiveWeekDone, hasFreeWorkout } from "../lib/metrics.js";
 import {
   getFreeExIds,
@@ -110,6 +111,13 @@ export function TrainView({
   const [localSoreness] = usePersisted("soreness", {});
   const soreness = sorenessProp !== undefined ? sorenessProp : localSoreness;
   const [workouts] = usePersisted("workouts", []);
+  const [healthWeeks] = usePersisted("health", []);
+  // Peso corporal más reciente (resumen semanal de Fitbit) para el 1RM de dominadas y fondos con lastre.
+  const bodyKg = useMemo(() => {
+    const list = Array.isArray(healthWeeks) ? healthWeeks : [];
+    const last = [...list].reverse().find((w) => w && typeof w.weightKg === "number" && w.weightKg > 0);
+    return last ? last.weightKg : null;
+  }, [healthWeeks]);
   const hasFreeToday = hasFreeWorkout(seriesLog, today);
   const doneToday = log[today]?.r || wp.fromFitbit?.[wp.todayIdx] || (hasFreeToday ? "free" : null);
   // Recomendación del día: frescura muscular + recuperación + metas flexibles de esta semana.
@@ -949,6 +957,7 @@ export function TrainView({
                 <Plus size={17} className="text-accent" />Añadir ejercicio a hoy
               </button>
             </div>
+            <WeeklyProgressCard setLog={seriesLog} customExercises={customExercises} bodyKg={bodyKg} today={today} />
           </>
         )}
         {mode && !isFree && activeItems.length > 0 && (

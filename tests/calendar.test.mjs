@@ -51,9 +51,10 @@ test("buildCalPlan: solo días con sesión, hora de mañana o de noche y duraci�
   assert.ok(items[0].min > 0 && items[0].desc.includes("•"));
   assert.equal(planFile(items), planFile(items)); // estable: no cambia si el plan no cambia
 
+  // Una variante anterior al programa 2027 guardada ya no se elige: cae en la rutina del programa.
   const custom = buildCalPlan([{ date: "2026-11-21", rid: "d4", office: false, evening: false }], { d4: "express" });
-  assert.equal(custom[0].min, 30);
-  assert.match(custom[0].title, /Metabólico Express/);
+  assert.equal(custom[0].min, 40);
+  assert.match(custom[0].title, /Torso · Espaldera y correas/);
 });
 
 test("fechas y horas de Costa Rica", () => {

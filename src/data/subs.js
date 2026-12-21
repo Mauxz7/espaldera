@@ -157,7 +157,7 @@ export const SUBS = {
   d1a1: [
     { id: "chin", kind: "eq", name: "Dominadas supinas", eq: ["ladder"], reps: "5–7", tempo: "3-1-1-0", rir: 2, why: "Mismo dorsal con más bíceps; suelen salir 1–2 reps más." },
     { id: "neg", kind: "eq", name: "Dominadas negativas lentas", eq: ["ladder"], reps: "4–5", tempo: "5-0-X-0", rir: 2, why: "Si hoy no salen completas: solo la bajada de 5 s." },
-    { id: "dbrow", kind: "imp", muscles: { lats: 1, upperBack: 0.8, biceps: 0.5, core: 0.3 }, name: "Remo unilateral con mancuerna", eq: ["db"], reps: "10–12 / lado", tempo: "3-1-1-1", rir: 1, why: "Tracción con carga externa; más reps porque 10 kg pesan menos que tu cuerpo." },
+    { id: "dbrow", kind: "imp", muscles: { lats: 1, upperBack: 0.8, biceps: 0.5, core: 0.3 }, name: "Remo unilateral con mancuerna", eq: ["db"], reps: "10–12 / lado", tempo: "3-1-1-1", rir: 1, why: "Tracción con carga externa; más reps porque 7 kg pesan menos que tu cuerpo." },
     subFromLib("lib_mc_lat_pulldown"),
   ],
   d1a2: [
@@ -170,7 +170,7 @@ export const SUBS = {
   d1b1: [
     { id: "trxrow", kind: "imp", name: "Remo invertido en correas", eq: ["trx"], reps: "10–14", tempo: "2-0-1-2", rir: 2, why: "Espalda media y dorsal sin cargar la zona lumbar." },
     { id: "pendlay", kind: "eq", name: "Remo Pendlay con barra", eq: ["bar"], reps: "6–8", tempo: "1-0-X-1", rir: 2, why: "Desde el piso cada rep: más potencia y espalda media." },
-    { id: "dbrow2", kind: "imp", name: "Remo inclinado con 2 mancuernas", eq: ["db"], reps: "12–15", tempo: "2-0-1-2", rir: 1, why: "Mismo ángulo; compensa los 10 kg con más reps y la pausa." },
+    { id: "dbrow2", kind: "imp", name: "Remo inclinado con 2 mancuernas", eq: ["db"], reps: "12–15", tempo: "2-0-1-2", rir: 1, why: "Mismo ángulo; compensa los 7 kg con más reps y la pausa." },
     { id: "kbrow", kind: "imp", name: "Remo inclinado con 2 KB", eq: ["kb"], reps: "12–15", tempo: "2-0-1-2", rir: 1, why: "Agarre neutro, más amable para codos." },
     subFromLib("lib_mc_low_row"),
   ],
@@ -233,7 +233,7 @@ export const SUBS = {
   d2a: [
     { id: "front", kind: "eq", name: "Sentadilla frontal con barra", eq: ["bar"], reps: "5–8", tempo: "3-1-1-0", rir: 2, why: "Más cuádriceps y torso erguido; menos carga en la espalda baja." },
     { id: "boxmb", kind: "eq", name: "Sentadilla a caja con balón al pecho", eq: ["mb"], reps: "10–12", tempo: "3-1-1-0", rir: 2, why: "Profundidad fija: la mejor opción si la rodilla está sensible." },
-    { id: "gobletdb", kind: "imp", name: "Sentadilla goblet con mancuerna", eq: ["db"], reps: "12–15", tempo: "3-2-1-0", rir: 2, why: "Mismo patrón con 10 kg; la pausa de 2 s compensa la carga." },
+    { id: "gobletdb", kind: "imp", name: "Sentadilla goblet con mancuerna", eq: ["db"], reps: "12–15", tempo: "3-2-1-0", rir: 2, why: "Mismo patrón con 7 kg; la pausa de 2 s compensa la carga." },
   ],
   d2b: [
     { id: "bulgariso", kind: "eq", name: "Sentadilla búlgara con pausa isométrica", eq: ["ladder", "bw"], reps: "6–8 / pierna", tempo: "3-3-1-0", rir: 2, why: "Pie de atrás en un peldaño bajo; misma estabilidad de rodilla con más apoyo." },
@@ -253,14 +253,14 @@ export const SUBS = {
   d2d: [
     { id: "slrdl", kind: "eq", name: "RDL a una pierna con KB", eq: ["kb"], reps: "8 / pierna", tempo: "3-1-1-0", rir: 2, why: "Isquio y glúteo con trabajo extra de tobillo." },
     { id: "goodmorning", kind: "eq", name: "Good morning con barra", eq: ["bar"], reps: "10–12", tempo: "3-1-1-0", rir: 3, why: "Misma bisagra con la barra en la espalda; carga moderada." },
-    { id: "dbrdl", kind: "imp", name: "RDL con mancuernas", eq: ["db"], reps: "12–15", tempo: "3-1-1-0", rir: 1, why: "Mismo patrón con 2 × 10 kg y más reps." },
+    { id: "dbrdl", kind: "imp", name: "RDL con mancuernas", eq: ["db"], reps: "12–15", tempo: "3-1-1-0", rir: 1, why: "Mismo patrón con 2 × 7 kg y más reps." },
   ],
   d2e: [
     { id: "hipthrust", kind: "imp", muscles: { glutes: 1, hamstrings: 0.5, core: 0.2 }, name: "Hip thrust con barra (en el sitio)", eq: ["bar"], reps: "10–12", tempo: "2-2-1-0", rir: 2, why: "Sin caminar ni espacio extra: carga fuerte de glúteo en el sitio." },
     { id: "wallsit_e", kind: "imp", muscles: { quads: 1, glutes: 0.4 }, name: "Isométrico contra la pared (wall sit)", eq: ["bw"], reps: "40 s", tempo: "Isométrico", rir: 2, why: "En el sitio y sin equipo: protege rodilla y cuádriceps." },
     { id: "slbridge_e", kind: "imp", muscles: { glutes: 1, hamstrings: 0.5, core: 0.2 }, name: "Puente de glúteo a una pierna", eq: ["bw"], reps: "10 / pierna", tempo: "2-1-1-0", rir: 2, why: "Estabilidad de cadera y glúteo sin desplazarte." },
     { id: "suitcase", kind: "eq", name: "Suitcase carry (1 KB)", eq: ["kb"], reps: "30 s / lado", tempo: "Marcha", rir: 2, why: "Carga en una mano: el core resiste la inclinación." },
-    { id: "dbfarmer", kind: "imp", name: "Farmer's walk con 2 mancuernas", eq: ["db"], reps: "30 s", tempo: "Marcha", rir: 2, why: "10 kg por mano: un poco más de carga." },
+    { id: "dbfarmer", kind: "imp", name: "Farmer's walk con 2 mancuernas", eq: ["db"], reps: "30 s", tempo: "Marcha", rir: 2, why: "7 kg por mano: más agarre con menos peso que las KB." },
   ],
   d2f1: [
     { id: "trxpike", kind: "imp", name: "Pike o rodillas al pecho en correas", eq: ["trx"], reps: "10–12", tempo: "2-1-2-0", rir: 2, why: "Abdomen intenso sin fatigar manos ni antebrazos." },
@@ -356,7 +356,7 @@ export const SUBS = {
     { id: "mbplank", kind: "imp", name: "Plancha con antebrazos sobre el balón", eq: ["mb"], reps: "20–30 s", tempo: "Isométrico", rir: 2, why: "Base inestable: el core trabaja más." },
   ],
   d4d2s: [
-    { id: "dbswing_d4", kind: "imp", name: "Swing con mancuerna", eq: ["db"], reps: "15", tempo: "Explosivo", rir: 2, why: "Misma bisagra sujetando una mancuerna de 10 kg a dos manos." },
+    { id: "dbswing_d4", kind: "imp", name: "Swing con mancuerna", eq: ["db"], reps: "15", tempo: "Explosivo", rir: 2, why: "Misma bisagra sujetando una mancuerna de 7 kg a dos manos." },
     { id: "hipthrust_d4", kind: "imp", name: "Hip thrust con barra", eq: ["bar"], reps: "10–12", tempo: "2-2-1-0", rir: 2, why: "Extensión de cadera controlada en el sitio." },
     { id: "suitcase_d4", kind: "imp", name: "Suitcase carry (1 KB)", eq: ["kb"], reps: "30 s / lado", tempo: "Marcha", rir: 2, why: "Si quieres variar con paseo de granjero unilateral." },
   ],
@@ -580,6 +580,41 @@ export const SUBS = {
     subFromLib("lib_board_crunch", { rir: 3 }),
   ],
 };
+
+// Programa 2027: cada ejercicio reutiliza las alternativas de su equivalente anterior.
+const LATERAL_ALTS = [
+  subFromLib("lib_mc_lat_raise"),
+  { id: "dblateral", kind: "imp", muscles: { shoulders: 1 }, name: "Elevación lateral con mancuernas", eq: ["db"], reps: "12–20", tempo: "2-1-3-0", rir: 1, why: "Mismo deltoide lateral; con 7 kg, bajada de 3 s." },
+  { id: "trxlateral", kind: "imp", muscles: { shoulders: 1, upperBack: 0.3 }, name: "Elevación lateral en correas (inclinado)", eq: ["trx"], reps: "10–15", tempo: "2-1-2-0", rir: 2, why: "Sin pesas: el ángulo del cuerpo regula la carga." },
+];
+const OVERHEAD_TRICEPS_ALTS = [
+  { id: "cableoh", kind: "imp", muscles: { triceps: 1 }, name: "Extensión de tríceps sobre la cabeza en polea", eq: ["marcy_high"], reps: "10–15", tempo: "3-1-1-0", rir: 1, why: "Mismo estiramiento del tríceps con carga que sube de 10 en 10 lb." },
+];
+const HAMMER_ALTS = [
+  { id: "kbhammer", kind: "imp", muscles: { biceps: 1 }, name: "Curl martillo con KB", eq: ["kb"], reps: "10–12", tempo: "3-0-1-0", rir: 1, why: "8 kg por mano, agarre neutro." },
+];
+const INCLINE_ALTS = [
+  { id: "inclinebar", kind: "imp", muscles: { chest: 1, shoulders: 0.5, triceps: 0.5 }, name: "Press inclinado con barra en tabla", eq: ["board", "bar"], reps: "8–12", tempo: "3-1-1-0", rir: 2, why: "Mismo ángulo con más carga que las mancuernas." },
+];
+const P27_SUBS_FROM = {
+  ps1: ["d1mc2"], ps2: [], ps3: ["d1a2"], ps4: ["d1b2"], ps5: ["d1mc5"], ps6: ["d1mc7"], ps7: ["d1t6"], ps8: ["d2u6"],
+  pl1: ["d1a1"], pl2: ["d1mc6"], pl3: ["d1b1"], pl4: ["d1mc8"], pl5: ["d1mc1"], pl6: ["d1t7"], pl7: ["d1mc3"], pl8: ["d2f1"],
+  lg1: ["d2a"], lg2: ["d3e"], lg3: ["d2d"], lg4: ["d2b"], lg5: ["d2mc4"], lg6: ["d2mc5"], lg7: ["d2e"], lg8: ["d2f2"],
+  up1: ["d1t1"], up2: ["d1c1"], up3: ["d1t3"], up4: ["d1t2"], up5: ["d1mc1"], up6: [], up7: ["d1t7"], up8: ["d1t6"],
+};
+const P27_EXTRA = {
+  ps2: LATERAL_ALTS, up6: LATERAL_ALTS, ps7: OVERHEAD_TRICEPS_ALTS, pl6: HAMMER_ALTS, up4: INCLINE_ALTS,
+  lg4: [{ id: "mblunge", kind: "imp", muscles: { quads: 1, glutes: 0.7, hamstrings: 0.3, core: 0.3 }, name: "Zancadas con balón medicinal", eq: ["mb"], reps: "8–10 / pierna", tempo: "2-1-1-0", rir: 2, why: "Unilateral sin saltos; la rodilla trasera roza el piso." }],
+};
+for (const [id, from] of Object.entries(P27_SUBS_FROM)) {
+  const seen = new Set();
+  SUBS[id] = [...(P27_EXTRA[id] || []), ...from.flatMap((k) => SUBS[k] || [])].filter((a) => {
+    const key = a && (a.id || a.name);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 export const altFor = (exId, altId) => {
   if (!altId) return null;

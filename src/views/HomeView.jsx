@@ -24,17 +24,18 @@ import { HabitsMini } from "../components/Habits.jsx";
 import { useFitbitShortcut, buildFitbitShortcutUrl } from "../components/FitbitShortcutCard.jsx";
 
 const ROUTINE_ROWS = [
-  { id: "d1", label: "Torso", sub: "Fuerza / Calistenia" },
-  { id: "d2", label: "Pierna & Core", sub: "Estabilidad y fuerza" },
+  { id: "d1", label: "Empuje", sub: "Pecho, hombro y tríceps" },
+  { id: "d5", label: "Tracción", sub: "Espalda y bíceps" },
+  { id: "d2", label: "Pierna & Core", sub: "Sentadilla, RDL y pistol" },
+  { id: "d4", label: "Torso", sub: "Espaldera, correas y mancuernas" },
   { id: "d3", label: "Running", sub: "Trote y tobillos" },
-  { id: "d4", label: "Full Body", sub: "Kettlebell / Barra" },
 ];
 
 const sameTargets = (a, b) => MAIN.every((c) => (a?.[c] || 0) === (b?.[c] || 0));
 
 function formatMixSummary(targets) {
-  const shortName = { d1: "Torso", d2: "Pierna", d3: "Run", d4: "Full" };
-  return MAIN.filter((c) => (targets?.[c] || 0) > 0)
+  const shortName = { d1: "Empuje", d2: "Pierna", d3: "Run", d4: "Torso", d5: "Tracción" };
+  return ["d1", "d5", "d2", "d4", "d3"].filter((c) => MAIN.includes(c) && (targets?.[c] || 0) > 0)
     .map((c) => `${targets[c]}× ${shortName[c]}`)
     .join(" · ");
 }
@@ -377,9 +378,10 @@ function WeekTargetsSheet({ targets, fixed, todayIdx, plannedFitbit, onSetPlanne
 
 function fitSlotLabel(slot, workout) {
   if (slot === "d3") return workout?.kind === "run" ? "Running" : "Cardio";
-  if (slot === "d1") return "Torso";
+  if (slot === "d1") return "Empuje";
   if (slot === "d2") return "Pierna";
-  if (slot === "d4") return "Full Body";
+  if (slot === "d4") return "Torso";
+  if (slot === "d5") return "Tracción";
   return "";
 }
 

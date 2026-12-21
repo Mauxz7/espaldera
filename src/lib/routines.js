@@ -84,7 +84,8 @@ export function computeRoutineProgress(exercises = [], { daySetLog = {}, daySets
 }
 
 export function getAlternativesForExercise(ex) {
-  const suggested = (ex && SUBS[ex.id]) || [];
+  const ownName = ex && ex.name ? normName(ex.name) : null;
+  const suggested = ((ex && SUBS[ex.id]) || []).filter((a) => !ownName || normName(a.name) !== ownName);
   const seenIds = new Set(suggested.map((a) => a.id));
   const seenNames = new Set(suggested.map((a) => normName(a.name)));
   if (ex && ex.name) seenNames.add(normName(ex.name));

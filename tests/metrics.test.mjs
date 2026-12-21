@@ -109,7 +109,9 @@ test("routineMuscles: pierna pesa en cuádriceps/glúteos; torso en dorsales/pec
   assert.equal(routineMuscles("d2").glutes, 1);
   assert.ok(routineMuscles("d2").quads >= 0.8);
   assert.ok(!routineMuscles("d2").chest);
-  assert.ok(routineMuscles("d1").lats > 0.4 && routineMuscles("d1").chest > 0.4);
+  assert.ok(routineMuscles("d1").chest > 0.4 && !routineMuscles("d1").lats, "Empuje: pecho sin dorsal");
+  assert.ok(routineMuscles("d5").lats > 0.4 && !routineMuscles("d5").chest, "Tracción: dorsal sin pecho");
+  assert.ok(routineMuscles("d4").lats > 0.4 && routineMuscles("d4").chest > 0.4 && !routineMuscles("d4").quads, "Torso: los dos, sin pierna");
 });
 
 test("recommendTraining: evita lo fatigado, sesión suave con recuperación baja, nada si ya entrenaste", () => {
@@ -187,9 +189,10 @@ test("exerciseMuscles respeta mapa explícito y cae en PATTERN_MUSCLES solo si f
   const onlyPattern = [{ id: "cus_3", name: "Empuje sin mapa", pattern: "push_v" }];
   assert.deepEqual(exerciseMuscles("cus_3", onlyPattern), { shoulders: 1, triceps: 0.5 });
 
-  const d4Weights = routineMuscles("d4");
+  // El Full Body anterior (variante base de d4) sigue resolviendo sus músculos para el historial.
+  const d4Weights = routineMuscles("d4", "base");
   for (const g of ["chest", "lats", "quads", "shoulders", "glutes", "hamstrings", "upperBack", "core", "triceps", "biceps"]) {
-    assert.ok(d4Weights[g] > 0, `routineMuscles("d4") debe incluir ${g}`);
+    assert.ok(d4Weights[g] > 0, `routineMuscles("d4", "base") debe incluir ${g}`);
   }
 });
 
@@ -398,7 +401,8 @@ test("PR 2: duración/esfuerzo ponderan fatiga y solo deportes de impacto bloque
 });
 
 test("PR 7: effectiveWeekDone soporta metas estándar y flexibles (0× / 2×)", () => {
-  assert.deepEqual(effectiveWeekDone({ doneCodes: ["d1", "d3"] }), ["d1", "d3"]);
+  assert.deepEqual(effectiveWeekDone({ doneCodes: ["d1", "d3"] }), ["d1"], "el programa pide 2 carreras");
+  assert.deepEqual(effectiveWeekDone({ doneCodes: ["d1", "d3", "d3", "d5"] }), ["d1", "d5", "d3"]);
   // Meta 2× d1: 1 hecha todavía no marca d1 como cubierta; 2 hechas sí
   assert.deepEqual(
     effectiveWeekDone({ doneCodes: ["d1"], targets: { d1: 2, d2: 1, d3: 0, d4: 1 } }),

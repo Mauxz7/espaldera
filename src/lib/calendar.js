@@ -32,9 +32,10 @@ export function calExamSoon(calBusy, keys) {
 
 const COUNT_AS_LABELS = {
   d3: "Cardio / Running (d3)",
-  d1: "Torso (d1)",
+  d1: "Empuje (d1)",
+  d5: "Tracción (d5)",
   d2: "Pierna & Core (d2)",
-  d4: "Full Body (d4)",
+  d4: "Torso (d4)",
   none: "Actividad extra",
 };
 

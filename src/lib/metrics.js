@@ -400,7 +400,7 @@ const firstInt = (txt, fallback) => {
 };
 
 const BASE_SPORT_SETS = 6;
-const STRENGTH_LOG_IDS = new Set(["d1", "d2", "d4", "low"]);
+const STRENGTH_LOG_IDS = new Set(["d1", "d2", "d4", "d5", "low"]);
 
 const LOWER_SPORT_SOCCER = Object.freeze({
   muscles: Object.freeze({ calves: 1.0, quads: 0.9, hamstrings: 0.9, glutes: 0.7 }),
@@ -840,8 +840,8 @@ export function routineMuscles(rid, variantId = null) {
   return Object.fromEntries(Object.entries(acc).map(([g, v]) => [g, max ? r1(v / max) : 0]));
 }
 
-const RECOMMENDABLE = ["d1", "d2", "d3", "d4"];
-const DEFAULT_WEEK_TARGETS_METRIC = Object.freeze({ d1: 1, d2: 1, d3: 1, d4: 1 });
+const RECOMMENDABLE = ["d1", "d5", "d2", "d4", "d3"];
+const DEFAULT_WEEK_TARGETS_METRIC = Object.freeze({ d1: 1, d2: 1, d3: 2, d4: 1, d5: 1 });
 
 function routineReadiness(rid, byGroup, routineVariants = {}) {
   const weights = routineMuscles(rid, routineVariants?.[rid]);
@@ -862,7 +862,7 @@ function routineReadiness(rid, byGroup, routineVariants = {}) {
  */
 export function effectiveWeekDone({ doneCodes = [], targets = null } = {}) {
   const t = targets && typeof targets === "object" ? targets : DEFAULT_WEEK_TARGETS_METRIC;
-  const counts = { d1: 0, d2: 0, d3: 0, d4: 0 };
+  const counts = { d1: 0, d2: 0, d3: 0, d4: 0, d5: 0 };
   for (const code of Array.isArray(doneCodes) ? doneCodes : []) {
     if (counts[code] !== undefined) counts[code] += 1;
   }
@@ -1008,7 +1008,7 @@ export function projectMuscleFreshness(
     : fromKey(baseDate).getTime() + sessionHour * 3600e3;
 
   if (assumePlannedToday && !alreadyDoneToday) {
-    if (plannedTodayRid && ["d1", "d2", "d3", "d4", "low"].includes(plannedTodayRid)) {
+    if (plannedTodayRid && ["d1", "d2", "d3", "d4", "d5", "low"].includes(plannedTodayRid)) {
       const rMeta = routineById(plannedTodayRid, 1, routineVariants?.[plannedTodayRid]);
       effectiveLog = {
         ...baseLog,
@@ -1160,6 +1160,12 @@ export function projectMuscleFreshness(
     options = [...eligible.slice(0, 2), lowOption];
   } else {
     options = eligible.slice(0, 3);
+  }
+  // Con 5 rutinas la de tu plan puede quedar fuera del top 3: siempre se muestra (reemplaza a la última no suave).
+  const plannedOpt = eligible.find((o) => o.planned);
+  if (plannedOpt && !options.includes(plannedOpt)) {
+    const lastMainIdx = options.map((o) => o.isLow).lastIndexOf(false);
+    if (lastMainIdx >= 0) options = options.map((o, i) => (i === lastMainIdx ? plannedOpt : o));
   }
 
   return {

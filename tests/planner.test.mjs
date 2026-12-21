@@ -5,6 +5,8 @@ import { rankPlans, scorePlan, MAIN, computeStreak } from "../src/lib/planner.js
 const OFFICE = [true, false, true, true, true, false, false]; // Lun…Dom
 const NONE = Array(7).fill(false);
 const valid = (plans) => plans.filter((p) => p.score < 900);
+// Semana de 4 sesiones anterior al programa 2027: varios tests prueban la mecánica del planificador con ella.
+const LEGACY = { d1: 1, d2: 1, d3: 1, d4: 1, d5: 0 };
 
 test("coloca las cuatro sesiones", () => {
   const best = rankPlans(OFFICE, {}, 0, NONE)[0].arr;
@@ -100,11 +102,13 @@ test("fitbitWeek separa caminatas cotidianas como actividad extra sin esfuerzo n
 test("fitbitSession usa la sesión planeada del mismo tipo o la siguiente pendiente", () => {
   assert.equal(fitbitSession("strength", "d2", []), "d2");
   assert.equal(fitbitSession("strength", "d3", []), "d1");
-  assert.equal(fitbitSession("strength", null, ["d1"]), "d4");
+  assert.equal(fitbitSession("strength", null, ["d1"]), "d5", "tras Empuje sigue Tracción");
   assert.equal(fitbitSession("run", "d1", []), "d3");
-  assert.equal(fitbitSession("run", null, ["d3"]), null);
+  assert.equal(fitbitSession("run", null, ["d3"]), "d3", "el programa tiene 2 carreras");
+  assert.equal(fitbitSession("run", null, ["d3", "d3"]), null);
   assert.equal(fitbitSession("other", "d1", []), null);
-  assert.equal(fitbitSession("strength", null, ["d1", "d2", "d4"]), null);
+  assert.equal(fitbitSession("strength", null, ["d1", "d2", "d4"]), "d5");
+  assert.equal(fitbitSession("strength", null, ["d1", "d2", "d4", "d5"]), null);
 });
 
 test("un entreno de fuerza en Fitbit cuenta como la sesión planeada y no se vuelve a planear", () => {
@@ -126,8 +130,8 @@ test("después de raqueta o fútbol no se pone pierna al día siguiente", () => 
   const ws = weekState({}, {}, MK, sport);
   assert.equal(ws.effort[4], true);
   const fixed = { 0: "d1", 2: "d3", 3: "d4" };
-  assert.equal(rankPlans(NONE, fixed, 5, NONE)[0].arr[5], "d2", "sin Fitbit, pierna caería el sábado");
-  const best = rankPlans(NONE, fixed, 5, NONE, ws.effort)[0].arr;
+  assert.equal(rankPlans(NONE, fixed, 5, NONE, null, null, null, null, LEGACY)[0].arr[5], "d2", "sin Fitbit, pierna caería el sábado");
+  const best = rankPlans(NONE, fixed, 5, NONE, ws.effort, null, null, null, LEGACY)[0].arr;
   assert.notEqual(best[5], "d2", best.join());
   assert.equal(best[6], "d2", "la pierna se mueve al domingo");
 });
@@ -146,8 +150,9 @@ test("scorePlan con la cola: nunca correr el lunes después de pierna el domingo
 test("scorePlan con la cola: deporte fuerte el domingo pesa sobre pierna el lunes; sábado+domingo+lunes = tres seguidos", () => {
   const base = scorePlan(mon("d2"), HOME, HOME, null, null, null);
   assert.equal(scorePlan(mon("d2"), HOME, HOME, null, null, { effort1: true }) - base, 10);
-  const two = scorePlan(mon("d1"), HOME, HOME, null, null, { r1: "d4" });
-  const three = scorePlan(mon("d1"), HOME, HOME, null, null, { r1: "d4", r2: "d2" });
+  // d5 (Tracción) no tiene el lunes como día habitual: cuenta como días seguidos.
+  const two = scorePlan(mon("d5"), HOME, HOME, null, null, { r1: "d4" });
+  const three = scorePlan(mon("d5"), HOME, HOME, null, null, { r1: "d4", r2: "d2" });
   assert.equal(three - two, 8);
 });
 
@@ -294,7 +299,7 @@ test("applyBevelAdjustment ignora semanas que no contienen today", () => {
 
 test("Bevel acepta el historial completo { byDate, today }, domingo sin huecos y recuperación alta intercambia d1 por d2", () => {
   // Domingo (último día de la semana) con recuperación baja: pasa a 'low' y pospone d4 sin romper nada
-  const sunPlan = { [MK]: { office: HOME, night: HOME, plan: ["d1", null, "d2", null, "d3", null, "d4"] } };
+  const sunPlan = { [MK]: { office: HOME, night: HOME, targets: LEGACY, plan: ["d1", null, "d2", null, "d3", null, "d4"] } };
   const sunLog = { "2026-11-09": { r: "d1" }, "2026-11-11": { r: "d2" }, "2026-11-13": { r: "d3" } };
   const bevelHistory = {
     byDate: {
@@ -312,7 +317,7 @@ test("Bevel acepta el historial completo { byDate, today }, domingo sin huecos y
   assert.equal(wsSun.bevelAdjustment.movedToDate, null);
 
   // Recuperación alta cuando hoy tenía d1 (menor carga) y más adelante hay d2: prioriza d2 hoy sin romper reglas
-  const lightTodayPlan = { [MK]: { office: HOME, night: HOME, plan: ["d1", null, "d2", null, "d3", null, "d4"] } };
+  const lightTodayPlan = { [MK]: { office: HOME, night: HOME, targets: LEGACY, plan: ["d1", null, "d2", null, "d3", null, "d4"] } };
   const highBevel = { recovery: { score: 90, zone: "high", alert: null }, strain: { target: { min: 60, max: 85, label: "Óptimo" } } };
   const wsHigh = weekState(lightTodayPlan, {}, MK, [], null, { today: "2026-11-09", bevelDay: highBevel });
   assert.equal(wsHigh.arr[0], "d2");
@@ -358,8 +363,9 @@ test("normalizeWeekTargets valida enteros 0..7, acota suma a 1..7 y cae en DEFAU
   assert.deepEqual(normalizeWeekTargets({ d1: 0, d2: 0, d3: 0, d4: 0 }), DEFAULT_WEEK_TARGETS);
   assert.deepEqual(normalizeWeekTargets({ d1: -3, d2: "abc", d3: NaN, d4: null }), DEFAULT_WEEK_TARGETS);
 
-  assert.deepEqual(normalizeWeekTargets({ d3: 2, d4: 2 }), { d1: 0, d2: 0, d3: 2, d4: 2 });
-  assert.deepEqual(normalizeWeekTargets({ d1: "1", d2: 0, d3: 2.9, d4: 1.2 }), { d1: 1, d2: 0, d3: 2, d4: 1 });
+  assert.deepEqual(normalizeWeekTargets({ d3: 2, d4: 2 }), { d1: 0, d2: 0, d3: 2, d4: 2, d5: 0 });
+  assert.deepEqual(normalizeWeekTargets({ d1: "1", d2: 0, d3: 2.9, d4: 1.2 }), { d1: 1, d2: 0, d3: 2, d4: 1, d5: 0 });
+  assert.deepEqual(normalizeWeekTargets({ d1: 1, d2: 1, d3: 2, d4: 1, d5: 1 }), DEFAULT_WEEK_TARGETS);
 
   const capped = normalizeWeekTargets({ d1: 3, d2: 3, d3: 3, d4: 3 });
   assert.equal(sumTargets(capped), 7);
@@ -416,8 +422,9 @@ test("scorePlan penaliza fuertemente repetir fuerza seguida y también prefiere 
   assert.ok(stackedStrength - spacedStrength >= 40, "repetir fuerza seguida debe penalizar fuerte");
 
   const targetsRun = { d1: 0, d2: 0, d3: 2, d4: 0 };
-  const stackedRun = scorePlan(["d3", "d3", null, null, null, null, null], HOME, HOME, null, null, null, null, targetsRun);
-  const spacedRun = scorePlan(["d3", null, "d3", null, null, null, null], HOME, HOME, null, null, null, null, targetsRun);
+  // Miércoles a viernes: días sin preferencia de running en el programa 2027.
+  const stackedRun = scorePlan([null, null, "d3", "d3", null, null, null], HOME, HOME, null, null, null, null, targetsRun);
+  const spacedRun = scorePlan([null, null, "d3", null, "d3", null, null], HOME, HOME, null, null, null, null, targetsRun);
   assert.ok(stackedRun - spacedRun >= 20, "repetir running seguido debe preferir separarse");
 
   // También considera continuidad con domingo de la semana anterior
@@ -441,7 +448,7 @@ test("conteo parcial tras completar 1 de 2 sesiones del mismo tipo (vía log y v
   const wsLog1 = weekState(weekPlan, { "2026-11-09": { r: "d3" } }, MK, [], null, { today: "2026-11-10" });
   assert.equal(wsLog1.totalTarget, 4);
   assert.equal(wsLog1.doneCount, 1);
-  assert.deepEqual(wsLog1.remainingTargets, { d1: 0, d2: 0, d3: 1, d4: 2 });
+  assert.deepEqual(wsLog1.remainingTargets, { d1: 0, d2: 0, d3: 1, d4: 2, d5: 0 });
   assert.equal(wsLog1.arr[0], "d3");
   assert.equal(wsLog1.arr[4], "d3", "mantiene la 2.ª sesión de running pendiente");
   assert.equal(wsLog1.arr.filter((r) => r === "d3").length, 2);
@@ -463,7 +470,7 @@ test("conteo parcial tras completar 1 de 2 sesiones del mismo tipo (vía log y v
   assert.equal(wsFit.fromFitbit[4], "d3");
   assert.equal(wsFit.fromFitbit[6], undefined, "un 3.º run no excede la meta de 2");
   assert.equal(wsFit.doneCount, 3);
-  assert.deepEqual(wsFit.remainingTargets, { d1: 0, d2: 0, d3: 0, d4: 1 });
+  assert.deepEqual(wsFit.remainingTargets, { d1: 0, d2: 0, d3: 0, d4: 1, d5: 0 });
 
   // fitbitSession directo con targets repetidos
   assert.equal(fitbitSession("run", null, ["d3"], targets), "d3");
@@ -486,7 +493,7 @@ test("applyWeekTargets: solo esta semana vs próximas semanas sin tocar días co
   const onlyThis = applyWeekTargets({}, MK, { d1: 1, d2: 0, d3: 2, d4: 1 }, { applyFuture: false, log, today: "2026-11-10" });
   const wsThis = weekState(onlyThis, log, MK, [], null, { today: "2026-11-10" });
   assert.equal(wsThis.arr[0], "d1", "conserva el lunes completado");
-  assert.deepEqual(wsThis.targets, { d1: 1, d2: 0, d3: 2, d4: 1 });
+  assert.deepEqual(wsThis.targets, { d1: 1, d2: 0, d3: 2, d4: 1, d5: 0 });
   assert.deepEqual(wsThis.defaultTargets, DEFAULT_WEEK_TARGETS);
   assert.equal(wsThis.arr.slice(1).filter((r) => r === "d3").length, 2);
   assert.equal(wsThis.arr.slice(1).filter((r) => r === "d4").length, 1);
@@ -497,8 +504,8 @@ test("applyWeekTargets: solo esta semana vs próximas semanas sin tocar días co
   // También en próximas semanas (applyFuture: true)
   const alsoFuture = applyWeekTargets({}, MK, { d1: 0, d2: 0, d3: 2, d4: 2 }, { applyFuture: true, log, today: "2026-11-10" });
   const wsNextInherited = weekState(alsoFuture, log, nextMk, [], null, { today: "2026-11-16" });
-  assert.deepEqual(wsNextInherited.targets, { d1: 0, d2: 0, d3: 2, d4: 2 });
-  assert.deepEqual(wsNextInherited.defaultTargets, { d1: 0, d2: 0, d3: 2, d4: 2 });
+  assert.deepEqual(wsNextInherited.targets, { d1: 0, d2: 0, d3: 2, d4: 2, d5: 0 });
+  assert.deepEqual(wsNextInherited.defaultTargets, { d1: 0, d2: 0, d3: 2, d4: 2, d5: 0 });
   assert.equal(wsNextInherited.arr.filter((r) => r === "d3").length, 2);
   assert.equal(wsNextInherited.arr.filter((r) => r === "d4").length, 2);
 });
@@ -543,18 +550,33 @@ test("BevelAdjustment respeta conteos configurados con sesiones repetidas", () =
 });
 
 test("retrocompatibilidad completa cuando weekPlan no trae targets", () => {
-  const legacy = { [MK]: { office: OFFICE, night: NONE, plan: ["d1", "d2", null, "d3", null, "d4", null] } };
+  const legacy = { [MK]: { office: OFFICE, night: NONE, targets: LEGACY, plan: ["d1", "d2", null, "d3", null, "d4", null] } };
   const ws = weekState(legacy, { "2026-11-09": { r: "d1" } }, MK, [], null, { today: "2026-11-10" });
-  assert.deepEqual(ws.targets, DEFAULT_WEEK_TARGETS);
+  assert.deepEqual(ws.targets, LEGACY);
   assert.deepEqual(ws.defaultTargets, DEFAULT_WEEK_TARGETS);
   assert.equal(ws.totalTarget, 4);
   assert.equal(ws.doneCount, 1);
-  assert.deepEqual(ws.remainingTargets, { d1: 0, d2: 1, d3: 1, d4: 1 });
+  assert.deepEqual(ws.remainingTargets, { d1: 0, d2: 1, d3: 1, d4: 1, d5: 0 });
   assert.deepEqual(ws.arr, ["d1", "d2", null, "d3", null, "d4", null]);
 });
 
+test("programa 2027: sin metas guardadas o con metas anteriores (sin d5) se planean Empuje, Tracción, Pierna, Torso y 2 carreras", () => {
+  for (const weekPlan of [{}, { defaultTargets: { d1: 1, d2: 0, d3: 2, d4: 1 } }]) {
+    const ws = weekState(weekPlan, {}, MK, [], null, { today: "2026-11-09" });
+    assert.deepEqual(ws.targets, DEFAULT_WEEK_TARGETS);
+    assert.equal(ws.totalTarget, 6);
+    const counts = ws.arr.reduce((acc, r) => (r ? { ...acc, [r]: (acc[r] || 0) + 1 } : acc), {});
+    assert.deepEqual(counts, { d1: 1, d2: 1, d3: 2, d4: 1, d5: 1 });
+    ws.arr.forEach((r, i) => assert.ok(!(r === "d3" && ws.arr[i - 1] === "d2"), ws.arr.join()));
+  }
+  // Con la semana de oficina por defecto y en casa toda la semana, cada sesión cae en su día del programa.
+  assert.deepEqual(weekState({}, {}, MK, [], null, { today: "2026-11-09" }).arr, ["d1", "d3", "d5", "d2", "d4", "d3", null]);
+  const home = { [MK]: { office: HOME, night: HOME } };
+  assert.deepEqual(weekState(home, {}, MK, [], null, { today: "2026-11-09" }).arr, ["d1", "d3", "d5", "d2", "d4", "d3", null]);
+});
+
 test("PR 2: Fútbol y cardio/bici cubren d3 automáticamente sin volver a programar d3", () => {
-  const weekPlan = { [MK]: { office: HOME, night: HOME, plan: ["d1", null, null, "d3", "d2", "d4", null] } };
+  const weekPlan = { [MK]: { office: HOME, night: HOME, targets: LEGACY, plan: ["d1", null, null, "d3", "d2", "d4", null] } };
   const soccer = {
     id: "2026-11-10-soccer",
     type: "Fútbol",
@@ -609,7 +631,7 @@ test("PR 2: workoutLinks manual ('none', 'd4', quitar para volver a automático)
   };
 
   // Forzar 'none' en fútbol permite que HIIT cubra d3
-  const wsNone = weekState({}, {}, MK, [soccer, hiit], null, {
+  const wsNone = weekState({ defaultTargets: LEGACY }, {}, MK, [soccer, hiit], null, {
     today: "2026-11-12",
     workoutLinks: { [soccer.id]: "none" },
   });
@@ -620,7 +642,7 @@ test("PR 2: workoutLinks manual ('none', 'd4', quitar para volver a automático)
   assert.equal(wsNone.fitLinks[hiit.id].linkSource, "auto");
 
   // Reasignar HIIT manualmente a 'd4' y Yoga a 'd1'
-  const wsManual = weekState({}, {}, MK, [soccer, hiit, yoga], null, {
+  const wsManual = weekState({ defaultTargets: LEGACY }, {}, MK, [soccer, hiit, yoga], null, {
     today: "2026-11-12",
     workoutLinks: { [hiit.id]: "d4", [yoga.id]: "d1" },
   });
@@ -630,7 +652,7 @@ test("PR 2: workoutLinks manual ('none', 'd4', quitar para volver a automático)
   assert.equal(wsManual.fitLinks[hiit.id].linkSource, "manual");
 
   // Quitar clave vuelve a automático
-  const wsAuto = weekState({}, {}, MK, [soccer], null, { today: "2026-11-12", workoutLinks: {} });
+  const wsAuto = weekState({ defaultTargets: LEGACY }, {}, MK, [soccer], null, { today: "2026-11-12", workoutLinks: {} });
   assert.equal(wsAuto.fromFitbit[0], "d3");
   assert.equal(wsAuto.fitLinks[soccer.id].linkSource, "auto");
 
@@ -640,7 +662,7 @@ test("PR 2: workoutLinks manual ('none', 'd4', quitar para volver a automático)
     "2026-11-09T19:00-sport": "none",
     "custom-id-sin-fecha": "d4",
     "2026-11-10-bad": "low",
-    "2026-11-10-bad2": "d5",
+    "2026-11-10-bad2": "d9",
   }, "2026-12-14", 400);
   assert.deepEqual(pruned, {
     "2026-11-09T19:00-sport": "none",
@@ -652,6 +674,7 @@ test("PR 3: assignDaySession mueve d3 a hoy lunes, actualiza pinned y reemplaza 
   const baseEntry = {
     office: OFFICE,
     night: NONE,
+    targets: LEGACY,
     plan: [null, "d3", "d1", null, "d2", null, "d4"],
     plannedFitbit: {
       0: { exerciseType: "YOGA", label: "Yoga", kind: "mobility", countAs: "none" },
@@ -705,6 +728,7 @@ test("PR 3: setPlannedFitbitDay con SOCCER descuenta d3 en rankPlans, protege mi
   const initial = {
     office: HOME,
     night: HOME,
+    targets: LEGACY,
     pinned: { 1: "d1" },
     plan: ["d4", "d1", "d2", "d3", null, null, null],
   };
@@ -752,7 +776,7 @@ test("PR 3: setPlannedFitbitDay con SOCCER descuenta d3 en rankPlans, protege mi
 
 test("PR 3: weekCapacityStatus quita aviso punitivo mientras las sesiones quepan en la semana", () => {
   // Jueves (todayIdx = 3), 0 hechas, 4 pendientes y 4 días disponibles (Jue..Dom) -> cabe (late = false)
-  const fits = weekCapacityStatus({ fixed: {}, pinned: {} }, DEFAULT_WEEK_TARGETS, 3, {});
+  const fits = weekCapacityStatus({ fixed: {}, pinned: {} }, LEGACY, 3, {});
   assert.equal(fits.pendingCount, 4);
   assert.equal(fits.availableDaysLeft, 4);
   assert.equal(fits.fitsInWeek, true);
@@ -760,7 +784,7 @@ test("PR 3: weekCapacityStatus quita aviso punitivo mientras las sesiones quepan
   assert.match(fits.label, /Faltan 4 sesiones/i);
 
   // Viernes (todayIdx = 4), 0 hechas, 4 pendientes y 3 días disponibles -> no cabe (late = true)
-  const tight = weekCapacityStatus({ fixed: {}, pinned: {} }, DEFAULT_WEEK_TARGETS, 4, {});
+  const tight = weekCapacityStatus({ fixed: {}, pinned: {} }, LEGACY, 4, {});
   assert.equal(tight.pendingCount, 4);
   assert.equal(tight.availableDaysLeft, 3);
   assert.equal(tight.fitsInWeek, false);
@@ -769,7 +793,7 @@ test("PR 3: weekCapacityStatus quita aviso punitivo mientras las sesiones quepan
   // Jueves con Fútbol planeado el viernes (cubre d3) -> 3 pendientes en 3 días libres -> cabe (late = false)
   const withSport = weekCapacityStatus(
     { fixed: {}, pinned: {} },
-    DEFAULT_WEEK_TARGETS,
+    LEGACY,
     3,
     { 4: { exerciseType: "SOCCER", label: "Fútbol", kind: "sport", countAs: "d3" } },
   );
@@ -781,7 +805,7 @@ test("PR 3: weekCapacityStatus quita aviso punitivo mientras las sesiones quepan
   // Si además bloquea sábado como Descanso -> 3 pendientes en 2 días libres -> late = true
   const blockedRest = weekCapacityStatus(
     { fixed: {}, pinned: { 5: null } },
-    DEFAULT_WEEK_TARGETS,
+    LEGACY,
     3,
     { 4: { exerciseType: "SOCCER", label: "Fútbol", kind: "sport", countAs: "d3" } },
   );

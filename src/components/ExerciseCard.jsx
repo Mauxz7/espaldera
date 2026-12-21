@@ -256,7 +256,7 @@ export function ExerciseCard({
   const count = done.filter(Boolean).length;
   const complete = count >= n;
   const progression = suggestProgression(last, ex.reps, n, ex);
-  const loadPlaceholder = ex.loadUnit === "lb" ? "ej. 90 lb o P9" : "ej. 40 kg";
+  const loadPlaceholder = ex.belt ? "lastre, ej. 5 kg" : ex.loadUnit === "lb" ? "ej. 90 lb o P9" : "ej. 40 kg";
   const editingIndex = editorState?.kind === "work" ? editorState.index : null;
   const editingWarmupIndex = editorState?.kind === "warmup" && !editorState.isNew ? editorState.index : null;
   const canDirectSwap = Boolean(

@@ -2,14 +2,14 @@ import { dkey, fromKey, mondayOf, dayDiff, fmtShort } from "./dates.js";
 
 export const WORKOUT_KINDS = ["run", "sport", "cardio", "bike", "strength", "walk", "mobility", "other"];
 
-export const WORKOUT_LINK_VALUES = Object.freeze(["d1", "d2", "d3", "d4", "none"]);
+export const WORKOUT_LINK_VALUES = Object.freeze(["d1", "d2", "d3", "d4", "d5", "none"]);
 export const FIT_SESSION_MIN = 20;
 export const FIT_EFFORT_MIN = 30;
 
-const MAIN_CODES = ["d1", "d2", "d3", "d4"];
-const DEFAULT_WEEK_TARGETS_PURE = { d1: 1, d2: 1, d3: 1, d4: 1 };
-const STRENGTH_ORDER = ["d1", "d4", "d2"];
-const STRENGTH_CODES = new Set(["d1", "d2", "d4"]);
+const MAIN_CODES = ["d1", "d2", "d3", "d4", "d5"];
+const DEFAULT_WEEK_TARGETS_PURE = { d1: 1, d2: 1, d3: 2, d4: 1, d5: 1 };
+const STRENGTH_ORDER = ["d1", "d5", "d4", "d2"];
+const STRENGTH_CODES = new Set(["d1", "d2", "d4", "d5"]);
 const WORKOUT_LINK_VALUE_SET = new Set(WORKOUT_LINK_VALUES);
 const DATE_PREFIX_RE = /^(\d{4}-\d{2}-\d{2})/;
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -657,7 +657,7 @@ function normalizeTargetsPure(raw) {
 }
 
 function countMainCodesPure(items) {
-  const counts = { d1: 0, d2: 0, d3: 0, d4: 0 };
+  const counts = { d1: 0, d2: 0, d3: 0, d4: 0, d5: 0 };
   const list = Array.isArray(items) ? items : Object.values(items || {});
   for (const r of list) {
     if (r && Object.prototype.hasOwnProperty.call(counts, r)) counts[r] += 1;
@@ -688,7 +688,7 @@ function getManualWorkoutLink(w, workoutLinks) {
 }
 
 /**
- * Resuelve qué slot semanal (`d1`..`d4` o `null`) cubre un entreno de Fitbit.
+ * Resuelve qué slot semanal (`d1`..`d5` o `null`) cubre un entreno de Fitbit.
  * Acepta tanto un objeto workout normalizado como un string `kind` (retrocompatibilidad).
  */
 export function resolveFitbitSessionSlot(workoutOrKind, planned, done, targets = DEFAULT_WEEK_TARGETS_PURE, workoutLinks = null) {

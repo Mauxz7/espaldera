@@ -94,7 +94,7 @@ const DEFAULT_HABIT_DEFS_PURE = Object.freeze([
 ]);
 
 const REST_ID = "descanso";
-const MAIN_ROUTINES = new Set(["d1", "d2", "d3", "d4"]);
+const MAIN_ROUTINES = new Set(["d1", "d2", "d3", "d4", "d5"]);
 const FIT_SESSION_MIN = 20;
 const MAX_DAY_DETAIL_DAYS = 14;
 const MAX_LONG_TERM_WEEKS = 156;
