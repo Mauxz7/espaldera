@@ -163,7 +163,7 @@ export function WeeklyE1rmCard({ progress, bodyKg = null }) {
           <>
             <div className="h-56 min-w-0" aria-label={`1RM estimado normalizado de las últimas ${weekCount} semanas`}>
               <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                <LineChart data={rows} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                <LineChart data={rows} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                   <CartesianGrid {...CHART_GRID_PROPS} />
                   <XAxis dataKey="weekShort" tick={CHART_AXIS_TICK} axisLine={CHART_AXIS_LINE} tickLine={false} interval="preserveStartEnd" minTickGap={16} />
                   <YAxis tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} domain={yDomain} width={44} tickFormatter={(v) => `${Math.round(v)}%`} />
