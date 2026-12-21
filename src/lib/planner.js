@@ -211,7 +211,10 @@ export function swapWeekDays(weekEntry, fromIdx, toIdx, currentPlan = null, fixe
       if (planArr) planArr[targetIdx] = null;
     } else {
       delete plannedFitbit[targetIdx];
-      if (anyMeaningful) pinned[targetIdx] = st.value ?? null;
+      // Solo se fija el día que recibe una sesión (o un descanso que ya estaba fijado a propósito).
+      // Antes el día que quedaba vacío también se fijaba como «vacío» y, tras varios arrastres,
+      // la semana entera quedaba fija y el planificador ya no podía colocar lo que faltaba.
+      if (anyMeaningful && (st.value != null || st.wasPinned)) pinned[targetIdx] = st.value ?? null;
       else delete pinned[targetIdx];
       if (planArr) planArr[targetIdx] = st.value ?? null;
     }
@@ -391,10 +394,13 @@ export function computeRemainingTargets(targets, doneItems) {
 
 // Metas guardadas antes del programa 2027 no tienen la clave d5 (Tracción): esas ya no son la meta por defecto.
 const isPre2027Targets = (t) => Boolean(t && typeof t === "object" && !Object.prototype.hasOwnProperty.call(t, "d5"));
+// Al guardar, normalizeWeekTargets agrega d5: 0 a metas viejas, así que la clave sola no basta:
+// la meta por defecto solo vale si se eligió con el programa 2027 (`weekPlan.program === 2027`).
+export const WEEK_PLAN_PROGRAM = 2027;
 
 export function resolveDefaultTargets(weekPlan, mk = null) {
   if (weekPlan && typeof weekPlan === "object" && weekPlan.defaultTargets) {
-    if (isPre2027Targets(weekPlan.defaultTargets)) return { ...DEFAULT_WEEK_TARGETS };
+    if (isPre2027Targets(weekPlan.defaultTargets) || weekPlan.program !== WEEK_PLAN_PROGRAM) return { ...DEFAULT_WEEK_TARGETS };
     return normalizeWeekTargets(weekPlan.defaultTargets);
   }
   if (weekPlan && typeof weekPlan === "object") {
@@ -405,6 +411,14 @@ export function resolveDefaultTargets(weekPlan, mk = null) {
     if (lastDefKey && !isPre2027Targets(weekPlan[lastDefKey].defaultTargets)) return normalizeWeekTargets(weekPlan[lastDefKey].defaultTargets);
   }
   return { ...DEFAULT_WEEK_TARGETS };
+}
+
+/** Meta menos lo ya cubierto por segundas sesiones del día (nunca bajo 0). */
+export function subtractTargetCounts(targets, counts) {
+  const norm = normalizeWeekTargets(targets);
+  const out = {};
+  for (const c of MAIN) out[c] = Math.max(0, (norm[c] || 0) - ((counts && counts[c]) || 0));
+  return out;
 }
 
 export function resolveWeekTargets(weekPlan, mk) {
@@ -422,6 +436,7 @@ function pruneWeekPlan(all, maxWeeks = 8) {
   if (src.defaultTargets) {
     pruned.defaultTargets = normalizeWeekTargets(src.defaultTargets);
   }
+  if (src.program) pruned.program = src.program;
   return pruned;
 }
 
@@ -968,11 +983,22 @@ export function weekState(weekPlan, log, mk, workouts, calBusy, opts = {}) {
     fromFitbit[i] = f.sessionSlot;
   });
 
+  // Segundas sesiones del día (pesas + fútbol en la noche): ya cuentan para la meta, así que el resto
+  // de la semana se planifica con la meta menos lo que cubrieron (`planTargets`).
+  const extraDone = {};
+  fit.forEach((f, i) => { if (f && f.secondSlot) extraDone[i] = f.secondSlot; });
+  const extraCounts = countMainCodes(extraDone);
+  const planTargets = subtractTargetCounts(targets, extraCounts);
   const doneCounts = countMainCodes(fixed);
-  const remainingTargets = computeRemainingTargets(targets, fixed);
-  const doneCount = MAIN.reduce((acc, c) => acc + Math.min(doneCounts[c], targets[c]), 0);
+  const remainingTargets = computeRemainingTargets(planTargets, fixed);
+  const doneCount = MAIN.reduce((acc, c) => acc + Math.min(doneCounts[c] + extraCounts[c], targets[c]), 0);
 
   const pinned = normalizePinned(stored && stored.pinned);
+  // Semanas fijadas enteras por el error de arrastre (los 7 días con pin): los días vacíos no eran
+  // descansos elegidos, así que se liberan para que el planificador pueda colocar lo pendiente.
+  if (Object.keys(pinned).length === 7) {
+    for (const [k, v] of Object.entries(pinned)) if (v === null) delete pinned[k];
+  }
   const effectivePinned = {};
   for (const [k, v] of Object.entries(pinned)) {
     const idx = Number(k);
@@ -1026,7 +1052,7 @@ export function weekState(weekPlan, log, mk, workouts, calBusy, opts = {}) {
 
     const unplacedRem = MAIN.some((c) => (rem[c] || 0) > 0);
     if ((Object.keys(activePinned).length > 0 || Object.keys(activePlannedFitbit).length > 0) && (unplacedRem || hasStressConflict)) {
-      const ranked = rankPlans(office, fixed, pfFromIdx, night, effort, exam, tail, null, targets, {
+      const ranked = rankPlans(office, fixed, pfFromIdx, night, effort, exam, tail, null, planTargets, {
         pinned: activePinned,
         plannedFitbit: activePlannedFitbit,
       });
@@ -1034,7 +1060,7 @@ export function weekState(weekPlan, log, mk, workouts, calBusy, opts = {}) {
       if (best) arr = best.arr;
     }
   } else {
-    arr = rankPlans(office, fixed, pfFromIdx, night, effort, exam, tail, null, targets, {
+    arr = rankPlans(office, fixed, pfFromIdx, night, effort, exam, tail, null, planTargets, {
       pinned: activePinned,
       plannedFitbit: activePlannedFitbit,
     })[0].arr;
@@ -1056,7 +1082,7 @@ export function weekState(weekPlan, log, mk, workouts, calBusy, opts = {}) {
       tail,
       todayIdx,
       bevel: bevelInput,
-      targets,
+      targets: planTargets,
       pinned: activePinned,
       plannedFitbit: activePlannedFitbit,
     });
@@ -1065,7 +1091,7 @@ export function weekState(weekPlan, log, mk, workouts, calBusy, opts = {}) {
   }
 
   const capTodayIdx = ti >= 0 ? ti : (pfFromIdx === 7 ? 7 : 0);
-  const capacity = weekCapacityStatus({ fixed, targets, pinned: activePinned, plannedFitbit: activePlannedFitbit }, targets, capTodayIdx, activePlannedFitbit);
+  const capacity = weekCapacityStatus({ fixed, targets: planTargets, pinned: activePinned, plannedFitbit: activePlannedFitbit }, planTargets, capTodayIdx, activePlannedFitbit);
 
   return {
     keys,
@@ -1076,6 +1102,8 @@ export function weekState(weekPlan, log, mk, workouts, calBusy, opts = {}) {
     fit,
     effort,
     fromFitbit,
+    extraDone,
+    planTargets,
     fitLinks,
     workoutLinks,
     exam,
@@ -1104,7 +1132,7 @@ export function applyWeekTargets(weekPlan, mk, nextTargets, { applyFuture = fals
   const cur = weekState(weekPlan, log, mk, workouts, calBusy, { targets: normalized, workoutLinks, today });
   const todayIdx = cur.keys.indexOf(today);
   const fromIdx = todayIdx >= 0 ? todayIdx : 0;
-  const ranked = rankPlans(cur.office, cur.fixed, fromIdx, cur.night, cur.effort, cur.exam, cur.tail, null, normalized, {
+  const ranked = rankPlans(cur.office, cur.fixed, fromIdx, cur.night, cur.effort, cur.exam, cur.tail, null, subtractTargetCounts(normalized, countMainCodes(cur.extraDone || {})), {
     pinned: cur.pinned,
     plannedFitbit: cur.activePlannedFitbit,
   });
@@ -1121,6 +1149,7 @@ export function applyWeekTargets(weekPlan, mk, nextTargets, { applyFuture = fals
   });
   if (applyFuture) {
     base.defaultTargets = normalized;
+    base.program = WEEK_PLAN_PROGRAM;
   }
   return pruneWeekPlan(base, 8);
 }
@@ -1157,7 +1186,7 @@ export function useWeekPlan(log, opts = {}) {
   // Reacomodar: recoloca lo pendiente no fijado de hoy en adelante y, en cada toque, pasa a la siguiente mejor opción.
   const shuffle = () => setWeekPlan((all) => {
     const cur = weekState(all, log, mk, workouts, calBusy, { workoutLinks, today });
-    const ranked = rankPlans(cur.office, cur.fixed, todayIdx, cur.night, cur.effort, cur.exam, cur.tail, null, cur.targets, {
+    const ranked = rankPlans(cur.office, cur.fixed, todayIdx, cur.night, cur.effort, cur.exam, cur.tail, null, cur.planTargets || cur.targets, {
       pinned: cur.pinned,
       plannedFitbit: cur.activePlannedFitbit,
     });
@@ -1169,7 +1198,7 @@ export function useWeekPlan(log, opts = {}) {
   const toggleOffice = (i) => setWeekPlan((all) => {
     const cur = weekState(all, log, mk, workouts, calBusy, { workoutLinks, today });
     const office = cur.office.map((v, k) => (k === i ? !v : v));
-    const ranked = rankPlans(office, cur.fixed, todayIdx, cur.night, cur.effort, cur.exam, cur.tail, null, cur.targets, {
+    const ranked = rankPlans(office, cur.fixed, todayIdx, cur.night, cur.effort, cur.exam, cur.tail, null, cur.planTargets || cur.targets, {
       pinned: cur.pinned,
       plannedFitbit: cur.activePlannedFitbit,
     });
@@ -1178,7 +1207,7 @@ export function useWeekPlan(log, opts = {}) {
   const toggleNight = (i) => setWeekPlan((all) => {
     const cur = weekState(all, log, mk, workouts, calBusy, { workoutLinks, today });
     const night = cur.night.map((v, k) => (k === i ? !v : v));
-    const ranked = rankPlans(cur.office, cur.fixed, todayIdx, night, cur.effort, cur.exam, cur.tail, null, cur.targets, {
+    const ranked = rankPlans(cur.office, cur.fixed, todayIdx, night, cur.effort, cur.exam, cur.tail, null, cur.planTargets || cur.targets, {
       pinned: cur.pinned,
       plannedFitbit: cur.activePlannedFitbit,
     });
@@ -1202,7 +1231,7 @@ export function useWeekPlan(log, opts = {}) {
       const pf = nextPf[i];
       if (pf && !cand[i] && MAIN.includes(pf.countAs)) candCounts[pf.countAs] += 1;
     }
-    const missingAfter = MAIN.some((c) => candCounts[c] < (cur.targets[c] || 0));
+    const missingAfter = MAIN.some((c) => candCounts[c] < ((cur.planTargets || cur.targets)[c] || 0));
     const hasConflict = cand.some((r, idx) => {
       if (!r) return false;
       if (idx > 0 && r === "d3" && cand[idx - 1] === "d2") return true;
@@ -1211,7 +1240,7 @@ export function useWeekPlan(log, opts = {}) {
     });
     let finalPlan = cand;
     if (missingAfter || hasConflict) {
-      const ranked = rankPlans(cur.office, cur.fixed, todayIdx, cur.night, cur.effort, cur.exam, cur.tail, null, cur.targets, {
+      const ranked = rankPlans(cur.office, cur.fixed, todayIdx, cur.night, cur.effort, cur.exam, cur.tail, null, cur.planTargets || cur.targets, {
         pinned: nextPinned,
         plannedFitbit: nextPf,
       });
@@ -1249,7 +1278,7 @@ export function useWeekPlan(log, opts = {}) {
       entryOrNull,
     );
     const nextPf = activePlannedFitbitForWeek(updated.plannedFitbit, todayIdx, cur.fixed);
-    const ranked = rankPlans(cur.office, cur.fixed, todayIdx, cur.night, cur.effort, cur.exam, cur.tail, null, cur.targets, {
+    const ranked = rankPlans(cur.office, cur.fixed, todayIdx, cur.night, cur.effort, cur.exam, cur.tail, null, cur.planTargets || cur.targets, {
       pinned: updated.pinned || {},
       plannedFitbit: nextPf,
     });
@@ -1269,7 +1298,7 @@ export function useWeekPlan(log, opts = {}) {
       clearOpts,
     );
     const nextPf = activePlannedFitbitForWeek(updated.plannedFitbit, todayIdx, cur.fixed);
-    const ranked = rankPlans(cur.office, cur.fixed, todayIdx, cur.night, cur.effort, cur.exam, cur.tail, null, cur.targets, {
+    const ranked = rankPlans(cur.office, cur.fixed, todayIdx, cur.night, cur.effort, cur.exam, cur.tail, null, cur.planTargets || cur.targets, {
       pinned: updated.pinned || {},
       plannedFitbit: nextPf,
     });

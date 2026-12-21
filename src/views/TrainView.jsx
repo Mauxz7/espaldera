@@ -124,7 +124,8 @@ export function TrainView({
   // Recomendación del día: frescura muscular + recuperación + metas flexibles de esta semana.
   const plannedRid = wp.arr[wp.todayIdx] || null;
   const weekTargets = wp.targets || DEFAULT_WEEK_TARGETS;
-  const weekDoneCounts = useMemo(() => countMainCodes(wp.fixed), [wp.fixed]);
+  // Incluye las segundas sesiones del día (p. ej. fútbol en la noche que cuenta como run).
+  const weekDoneCounts = useMemo(() => countMainCodes([...Object.values(wp.fixed || {}), ...Object.values(wp.extraDone || {})]), [wp.fixed, wp.extraDone]);
   const weekTotalTarget = wp.totalTarget || 4;
   const weekDoneCount = wp.doneCount ?? MAIN.reduce((acc, c) => acc + Math.min(weekDoneCounts[c] || 0, weekTargets[c] || 0), 0);
   const rec = useMemo(() => {
@@ -134,11 +135,11 @@ export function TrainView({
     // Solo marca como ya cubiertas las rutinas cuya meta semanal ya llegó a 0 (soporta 2× o 3× de la misma rutina).
     const priorDoneCodes = (wp.keys || [])
       .filter((k) => k < today)
-      .map((k, idx) => log[k]?.r || wp.fromFitbit?.[idx])
+      .flatMap((k, idx) => [log[k]?.r || wp.fromFitbit?.[idx], wp.extraDone?.[idx]])
       .filter(Boolean);
     const weekDoneForRec = effectiveWeekDone({ doneCodes: priorDoneCodes, targets: weekTargets });
     return recommendTraining({ groups, recovery, plannedRid, doneToday, weekDone: weekDoneForRec, routineVariants, setLog: seriesLog, today, workouts });
-  }, [seriesLog, log, workouts, customExercises, soreness, bevelHistory, today, plannedRid, doneToday, wp.keys, wp.fromFitbit, weekTargets, routineVariants]);
+  }, [seriesLog, log, workouts, customExercises, soreness, bevelHistory, today, plannedRid, doneToday, wp.keys, wp.fromFitbit, wp.extraDone, weekTargets, routineVariants]);
   const [rid, setRid] = useState(() => initialRid || log[dkey()]?.r || (hasFreeWorkout(seriesLog, dkey()) ? "free" : null) || (rec && rec.rid) || plannedRid || wp.nextRid || "d1");
   const [swapFor, setSwapFor] = useState(null);
   const [pickerOpen, setPickerOpen] = useState(false);

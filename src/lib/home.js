@@ -12,7 +12,7 @@ import { normalizeWorkout, isExtraActivity, resolveFitbitWeek } from "./workouts
 // - minutos: minutos de entrenos de Fitbit en la semana (sin caminatas cotidianas), contra una meta de 150 (recomendación OMS).
 export const MINUTES_GOAL = 150;
 
-export function weekProgress({ keys, todayIdx, fixed, habits, habitDefs, workouts, setLog = null, targets = null, workoutLinks = null, log = null }) {
+export function weekProgress({ keys, todayIdx, fixed, extraDone = null, habits, habitDefs, workouts, setLog = null, targets = null, workoutLinks = null, log = null }) {
   const normTargets = normalizeWeekTargets(targets);
   let resolvedFixed = fixed;
   if (!resolvedFixed && Array.isArray(keys) && keys.length) {
@@ -23,8 +23,16 @@ export function weekProgress({ keys, todayIdx, fixed, habits, habitDefs, workout
       else if (fit[i]?.sessionSlot) resolvedFixed[i] = fit[i].sessionSlot;
     });
   }
+  let extra = extraDone;
+  if (!extra && !fixed && Array.isArray(keys) && keys.length) {
+    // Segundas sesiones del día (pesas + fútbol): cuentan para la meta igual que en el planificador.
+    const fit = resolveFitbitWeek(workouts, keys, { workoutLinks: workoutLinks || {}, targets: normTargets, log: log || {} });
+    extra = {};
+    fit.forEach((f, i) => { if (f && f.secondSlot) extra[i] = f.secondSlot; });
+  }
   const doneCounts = countMainCodes(resolvedFixed);
-  const doneSessions = MAIN.reduce((acc, c) => acc + Math.min(doneCounts[c] || 0, normTargets[c] || 0), 0);
+  const extraCounts = countMainCodes(extra || {});
+  const doneSessions = MAIN.reduce((acc, c) => acc + Math.min((doneCounts[c] || 0) + (extraCounts[c] || 0), normTargets[c] || 0), 0);
   const goalSessions = sumTargets(normTargets);
   const limit = Math.min((keys || []).length - 1, Number.isFinite(todayIdx) ? todayIdx : (keys || []).length - 1);
   let freeDays = 0;

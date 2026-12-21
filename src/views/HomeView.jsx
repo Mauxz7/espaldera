@@ -444,6 +444,7 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
             const plannedFitbit = !l && !viaFitbit && wp.activePlannedFitbit && wp.activePlannedFitbit[i];
             const isPinned = Boolean(!l && !viaFitbit && wp.pinned && Object.prototype.hasOwnProperty.call(wp.pinned, i));
             const isEditable = !l && !viaFitbit;
+            const secondCode = wp.extraDone && wp.extraDone[i];
             const missed = !l && !viaFitbit && !plannedFitbit && planned && i < wp.todayIdx;
             const ring = l ? (routineById(l.r, undefined, l.v).low ? "bg-cool text-bg" : "bg-accent text-accentInk")
               : viaFitbit ? "bg-good text-bg"
@@ -455,6 +456,7 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
               : plannedFitbit
                 ? `${DAYS_LONG[i]}: ${plannedFitbit.label} planeado (Fitbit). Tocar para cambiar o mover`
                 : `${DAYS_LONG[i]}: ${planned ? getActiveRoutine(planned, { routineVariants }).name : "descanso"}. Tocar para cambiar o mover`;
+            const dayAria = secondCode ? `${dayAriaLabel}. Segunda sesión: ${TAG[secondCode]}` : dayAriaLabel;
             const circleInner = (
               <div
                 className={`relative grid h-9 w-9 place-items-center rounded-full font-mono text-[10px] font-bold transition ${ring} ${
@@ -470,6 +472,11 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
                 {hasFitTraining && (
                   <span className="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-items-center rounded-full border border-surface bg-good text-bg">
                     <Watch size={9} strokeWidth={2.5} />
+                  </span>
+                )}
+                {secondCode && (
+                  <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-surface bg-good px-1 text-[7px] font-bold leading-[11px] text-bg">
+                    +{TAG[secondCode]}
                   </span>
                 )}
                 {isPinned && (
@@ -518,7 +525,7 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
                       setDropIdx(null);
                       if (Number.isInteger(from) && from !== i) wp.swapDays?.(from, i);
                     }}
-                    aria-label={dayAriaLabel}
+                    aria-label={dayAria}
                     title={planned || plannedFitbit ? "Toca para cambiar o arrastra para mover" : "Toca para asignar sesión"}
                     className={`mx-auto mt-0.5 flex min-h-[44px] w-full max-w-[44px] items-center justify-center rounded-full transition hover:bg-white/[0.06] active:scale-95 ${
                       planned || plannedFitbit ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
@@ -529,7 +536,7 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
                 ) : (
                   <div
                     className="mx-auto mt-0.5 flex min-h-[44px] w-full max-w-[44px] items-center justify-center"
-                    aria-label={dayAriaLabel}
+                    aria-label={dayAria}
                   >
                     {circleInner}
                   </div>
@@ -656,7 +663,7 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
   const todayFitSession = wp.fit?.[wp.todayIdx]?.session || null;
   const routine = plan.rid ? getActiveRoutine(plan.rid, { routineVariants: plan.state === "done" && log[today]?.v ? { [plan.rid]: log[today].v } : routineVariants }) : null;
   const prog = useMemo(
-    () => weekProgress({ keys: wp.keys, todayIdx: wp.todayIdx, fixed: wp.fixed, habits, habitDefs, workouts, setLog, targets: wp.targets, workoutLinks, log }),
+    () => weekProgress({ keys: wp.keys, todayIdx: wp.todayIdx, fixed: wp.fixed, extraDone: wp.extraDone, habits, habitDefs, workouts, setLog, targets: wp.targets, workoutLinks, log }),
     [wp.keys, wp.todayIdx, wp.fixed, habits, habitDefs, workouts, setLog, wp.targets, workoutLinks, log],
   );
   const week = (block && block.week) || 1;
