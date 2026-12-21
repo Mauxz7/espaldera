@@ -331,7 +331,7 @@ export function ShiftWeeklyReport({
         <SectionTitle aside={`${cur.sessions.value} de ${cur.sessions.goal} sesiones`}>
           Sesiones y entrenos de la semana
         </SectionTitle>
-        <Card className="min-w-0 space-y-3.5">
+        <Card className="min-w-0 [&>div]:space-y-3.5">
           {/* Tira visual Lun..Dom */}
           <div className="grid grid-cols-7 gap-1.5" aria-label="Resumen de actividad por día">
             {cur.sessionAudit.map((d) => {
@@ -513,7 +513,7 @@ export function ShiftWeeklyReport({
       {(cur.wins.length > 0 || cur.hasReview) && (
         <div>
           <SectionTitle>Logros y cierre de semana</SectionTitle>
-          <Card className="min-w-0 space-y-3 text-xs">
+          <Card className="min-w-0 [&>div]:space-y-3 text-xs">
             {cur.wins.length > 0 && (
               <div>
                 <div className="mb-1.5 font-semibold text-fg">Frasco de logros ({cur.wins.length})</div>

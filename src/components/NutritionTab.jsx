@@ -160,7 +160,7 @@ export function NutritionTab({
         <SectionTitle aside={targets.isCustom ? "Meta manual" : (targets.weightKg ? `Base: ${targets.weightKg.toFixed(1)} kg` : "Meta base")}>
           Hoy
         </SectionTitle>
-        <Card className="min-w-0 space-y-4">
+        <Card className="min-w-0 [&>div]:space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <MacroMeter
               label="Proteína"
@@ -313,7 +313,7 @@ export function NutritionTab({
       {/* Semana: 7 barras de proteína y 7 de kcal */}
       <div>
         <SectionTitle aside={weekAside}>Semana</SectionTitle>
-        <Card className="min-w-0 space-y-4">
+        <Card className="min-w-0 [&>div]:space-y-4">
           <div className="grid grid-cols-2 gap-2.5">
             <div className="rounded-2xl bg-surface3 px-3.5 py-2.5">
               <div className="text-[11px] text-muted">Proteína prom.</div>
