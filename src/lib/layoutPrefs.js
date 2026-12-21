@@ -4,13 +4,15 @@
 
 export const LAYOUT_SECTIONS = {
   home: [
-    { id: "rings", label: "Anillos del día", description: "Recuperación, sueño y strain de hoy" },
-    { id: "today", label: "Entreno de hoy", description: "Sesión recomendada o descanso del día" },
-    { id: "body", label: "Cuerpo hoy", description: "Mapa muscular de hoy, proyección mañana y opciones para entrenar" },
-    { id: "nutrition", label: "Nutrición de hoy", description: "Proteína y calorías de hoy contra tu meta" },
-    { id: "weekRings", label: "Esta semana", description: "Anillos de sesiones, hábitos y minutos" },
-    { id: "weekPlan", label: "Mi semana", description: "Calendario de sesiones, oficina y Fitbit" },
+    { id: "rings", label: "Recuperación", description: "Recuperación, sueño, VFC y strain de hoy" },
+    { id: "today", label: "Recomendado hoy", description: "Sesión recomendada o descanso del día" },
+    { id: "weekRings", label: "Esta semana", description: "Minutos, barras diarias, sesiones y hábitos" },
+    { id: "lastWorkout", label: "Último entreno", description: "Última sesión registrada en Fitbit o Shift" },
     { id: "habits", label: "Hábitos de hoy", description: "Checklist diario obligatorio y bonus" },
+    { id: "hrv30", label: "VFC 30 días", description: "Variabilidad cardíaca frente a tu línea base" },
+    { id: "nutrition", label: "Nutrición de hoy", description: "Proteína y calorías de hoy contra tu meta" },
+    { id: "weekPlan", label: "Mi semana", description: "Calendario de sesiones, oficina y Fitbit" },
+    { id: "body", label: "Cuerpo hoy", description: "Mapa muscular de hoy, proyección mañana y opciones para entrenar" },
     { id: "identity", label: "Identidad", description: "Votos semanales por hábito y entreno" },
     { id: "review", label: "Revisión semanal", description: "Frasco de logros y cierre semanal" },
     { id: "block", label: "Bloque de 4 semanas", description: "Fase actual del mesociclo y RIR" },

@@ -28,11 +28,83 @@ export function Chip({ children, tone = "plain" }) {
 
 // ───────── Sistema visual «Night» (PR 3) ─────────
 // Tarjeta plana con borde sólido de 1 px. `glow` se conserva por compatibilidad sin halo de vidrio.
-export function Card({ as: Tag = "section", className = "", glow: _glow = null, children, ...rest }) {
+export function Card({ as: Tag = "section", className = "", glow: _glow = null, source = null, children, ...rest }) {
   return (
-    <Tag className={`card p-4 md:p-5 ${className}`} {...rest}>
-      <div className="relative z-[2]">{children}</div>
+    <Tag className={`card ${source ? "flex flex-col" : ""} p-4 md:p-5 ${className}`} {...rest}>
+      {source ? (
+        <div className="relative z-[2] flex min-h-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+          <CardSource>{source}</CardSource>
+        </div>
+      ) : (
+        <div className="relative z-[2]">{children}</div>
+      )}
     </Tag>
+  );
+}
+
+// Encabezado compacto dentro de tarjeta: título discreto a la izquierda y píldora/acción a la derecha.
+export function CardHeader({ title, right = null, as: Tag = "h3", className = "" }) {
+  return (
+    <div className={`card-hd mb-3 ${className}`}>
+      <Tag>{title}</Tag>
+      {right != null && <div className="shrink-0">{right}</div>}
+    </div>
+  );
+}
+
+// Pie de tarjeta con punto verde y fuente del dato («Google Health», «Shift», «Google Health + Shift»).
+export function CardSource({ children, className = "" }) {
+  if (!children) return null;
+  return (
+    <div className={`card-ft ${className}`}>
+      <i aria-hidden="true" />
+      <span className="min-w-0 truncate">{children}</span>
+    </div>
+  );
+}
+
+// Titular de pantalla de dos partes (normal + ámbar) y línea de datos clave separados por « / ».
+export function ScreenHeadline({
+  eyebrow = null,
+  lead = "",
+  accent = "",
+  facts = [],
+  emptyNote = null,
+  as: Tag = "h1",
+  aside = null,
+  className = "",
+}) {
+  const safeFacts = Array.isArray(facts) ? facts.filter((f) => f && f.value != null && f.value !== "") : [];
+  const headingCls = Tag === "h1" ? "headline-h1 text-fg" : "headline-h2 text-fg";
+  return (
+    <div className={`px-1 ${className}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          {eyebrow && (
+            <div className="mb-1.5 text-[13px] font-medium text-muted">{eyebrow}</div>
+          )}
+          <Tag className={headingCls}>
+            {lead}{accent ? <> <span className="text-accent">{accent}</span></> : null}
+          </Tag>
+        </div>
+        {aside != null && <div className="shrink-0 pt-0.5">{aside}</div>}
+      </div>
+      {safeFacts.length > 0 ? (
+        <p className="headline-facts">
+          {safeFacts.map((f, idx) => (
+            <span key={`${f.prefix}-${idx}`}>
+              {idx > 0 && <span className="text-faint"> / </span>}
+              {f.prefix}
+              <b className="font-semibold text-fg tabular-nums">{f.value}</b>
+              {f.suffix}
+            </span>
+          ))}
+        </p>
+      ) : emptyNote ? (
+        <p className="headline-facts">{emptyNote}</p>
+      ) : null}
+    </div>
   );
 }
 

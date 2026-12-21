@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Sparkles, Plus, ChevronRight } from "lucide-react";
 import { dkey } from "../lib/dates.js";
 import { addWin, winsForWeek, isSundayReviewPending, currentWeekMonday, weekKeys } from "../lib/review.js";
-import { Card, SectionTitle, Chip, btnCls } from "./ui.jsx";
+import { Card, CardHeader, Chip, btnCls } from "./ui.jsx";
 
 // Tarjeta en Inicio: muestra cuántos logros lleva el frasco esta semana,
 // permite anotar uno rápido y abre la vista «Revisión semanal».
@@ -22,20 +22,18 @@ export function ReviewCard({ wins, setWins, reviews, onOpenReview }) {
   };
 
   return (
-    <div>
-      <SectionTitle
-        aside={
+    <Card className={`h-full min-w-0 ${sundayPending ? "ring-1 ring-inset ring-accent/40" : ""}`} source="Shift">
+      <CardHeader
+        title="Revisión semanal"
+        right={
           sundayPending ? (
             <Chip tone="accent">
               <Sparkles size={12} />Domingo
             </Chip>
           ) : null
         }
-      >
-        Revisión semanal
-      </SectionTitle>
-      <Card className={sundayPending ? "ring-1 ring-inset ring-accent/40" : ""}>
-        <p className="text-sm text-muted">
+      />
+      <p className="text-sm text-muted">
           Frasco:{" "}
           <span className="font-mono font-bold tabular-nums text-fg">{weekWins.length}</span>{" "}
           {weekWins.length === 1 ? "logro" : "logros"} esta semana
@@ -68,7 +66,6 @@ export function ReviewCard({ wins, setWins, reviews, onOpenReview }) {
           <span>{sundayPending ? "Cerrar la semana" : "Abrir revisión"}</span>
           <ChevronRight size={16} />
         </button>
-      </Card>
-    </div>
+    </Card>
   );
 }

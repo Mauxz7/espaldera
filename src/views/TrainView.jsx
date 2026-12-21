@@ -32,7 +32,7 @@ import {
   getExerciseNote,
   setExerciseNote,
 } from "../lib/routines.js";
-import { ProgressBar, Card, StatusDot, btnCls } from "../components/ui.jsx";
+import { ProgressBar, Card, ScreenHeadline, StatusDot, btnCls } from "../components/ui.jsx";
 import { SwapModal, ExerciseCard, withAlt } from "../components/ExerciseCard.jsx";
 import { WorkoutMode } from "../components/WorkoutMode.jsx";
 import { WorkoutSummary } from "../components/WorkoutSummary.jsx";
@@ -41,9 +41,11 @@ import { ExercisePickerSheet } from "../components/ExercisePickerSheet.jsx";
 import { touchSession, finishSession, buildWorkoutSummary, nextPendingExercise, groupExercisesBySuperset } from "../lib/workout.js";
 import { useFitbitShortcut, buildFitbitShortcutUrl } from "../components/FitbitShortcutCard.jsx";
 import { TrainRecommendation } from "../components/TrainRecommendation.jsx";
-import { WeeklyProgressCard } from "../components/WeeklyProgressCard.jsx";
+import { WeeklySetsCard, WeeklyE1rmCard, WeeklyVolumeCard } from "../components/WeeklyProgressCard.jsx";
 import { RunCoachCard } from "../components/RunCoachCard.jsx";
 import { computeRunCoach } from "../lib/runCoach.js";
+import { weeklyStrengthProgress } from "../lib/weeklyProgress.js";
+import { trainHeadline } from "../lib/headlines.js";
 import { muscleGroups, recommendTraining, effectiveWeekDone, hasFreeWorkout } from "../lib/metrics.js";
 import {
   getFreeExIds,
@@ -693,6 +695,11 @@ export function TrainView({
   };
 
   const bw = BLOCK_WEEKS[week - 1];
+  const weeklyProg = useMemo(
+    () => weeklyStrengthProgress(seriesLog, { today, weeks: 6, customExercises, bodyKg }),
+    [seriesLog, today, customExercises, bodyKg],
+  );
+  const trainHead = useMemo(() => trainHeadline(weeklyProg), [weeklyProg]);
   // La rutina elegida siempre queda a la vista en la tira de rutinas (en el teléfono se sale por la derecha).
   useEffect(() => {
     const el = document.querySelector('[data-routine-chip][aria-pressed="true"]');
@@ -707,6 +714,14 @@ export function TrainView({
   return (
     <div>
       <div className="min-w-0 space-y-5">
+        <ScreenHeadline
+          eyebrow={`Entreno · Semana ${week} · ${bw.label}`}
+          lead={trainHead.lead}
+          accent={trainHead.accent}
+          facts={trainHead.facts}
+          emptyNote={trainHead.emptyNote}
+        />
+
         <TrainRecommendation rec={rec} rid={rid} plannedRid={plannedRid} routineVariants={routineVariants} runLevel={activeRunLevel} onPick={setRid} />
 
         <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
@@ -777,14 +792,14 @@ export function TrainView({
           />
         ) : (
           <>
-            <Card glow={logged && logged.r === rid ? "good" : routine.low ? "cool" : "accent"}>
+            <Card glow={logged && logged.r === rid ? "good" : routine.low ? "cool" : "accent"} source="Shift">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-muted">
                 {routine.short} · ~{routine.minutes} min · Semana {week} {bw.label} · {weekDoneCount}/{weekTotalTarget} sesiones
                 {MAIN.includes(rid) && (weekTargets[rid] || 0) > 1 ? ` · ${weekDoneCounts[rid] || 0}/${weekTargets[rid]} de esta rutina` : ""}
               </div>
-              <h1 className="mt-0.5 text-[30px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[34px]">{routine.name}</h1>
+              <h2 className="mt-0.5 text-[28px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[32px]">{routine.name}</h2>
               <p className="mt-1 max-w-prose text-sm text-muted">{routine.focus}</p>
               {rid === "d3" && (
                 <p className="mt-1.5 text-[13px] font-medium text-run">
@@ -864,7 +879,6 @@ export function TrainView({
             </button>
           )}
         </Card>
-        {rid === "d3" && <RunCoachCard coach={runCoach} symptoms={runSymptoms} onToggleSymptoms={toggleRunSymptoms} />}
 
             <div className="grid gap-3 2xl:grid-cols-2">
               {groupedItems.map((group) => {
@@ -967,7 +981,22 @@ export function TrainView({
                 <Plus size={17} className="text-accent" />Añadir ejercicio a hoy
               </button>
             </div>
-            <WeeklyProgressCard setLog={seriesLog} customExercises={customExercises} bodyKg={bodyKg} today={today} />
+            <div className="bento-grid">
+              <div className="c2 r2 min-w-0">
+                <WeeklySetsCard progress={weeklyProg} />
+              </div>
+              <div className="c2 min-w-0">
+                <WeeklyE1rmCard progress={weeklyProg} bodyKg={bodyKg} />
+              </div>
+              <div className="c2 min-w-0">
+                <WeeklyVolumeCard progress={weeklyProg} />
+              </div>
+              {rid === "d3" && (
+                <div className="c4 min-w-0">
+                  <RunCoachCard coach={runCoach} symptoms={runSymptoms} onToggleSymptoms={toggleRunSymptoms} />
+                </div>
+              )}
+            </div>
           </>
         )}
         {mode && !isFree && activeItems.length > 0 && (

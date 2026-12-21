@@ -6,11 +6,13 @@ import { GH_SEED, SAMPLE_EMAIL, parseHealth, deriveWeek, fmtRange, hideHealthWee
 import { computeStreak } from "../lib/planner.js";
 import { DEFAULT_LAYOUT_PREFS, getVisibleOrder, isCustomLayout, normalizeLayoutPrefs } from "../lib/layoutPrefs.js";
 import { routineById } from "../data/program.js";
-import { hasFreeWorkout } from "../lib/metrics.js";
+import { hasFreeWorkout, seriesOf, trendCard, dailyStress } from "../lib/metrics.js";
+import { healthHeadline } from "../lib/headlines.js";
 import { WORKOUT_KINDS, KIND_LABELS, validWorkouts, lastWeeks, isExtraActivity, isTrainingWorkout } from "../lib/workouts.js";
-import { Card, SectionTitle, Chip, btnCls, CHART_TOOLTIP, CHART_AXIS_TICK, CHART_AXIS_LINE, CHART_GRID_PROPS } from "../components/ui.jsx";
+import { Card, CardHeader, ScreenHeadline, SectionTitle, Chip, btnCls, CHART_TOOLTIP, CHART_AXIS_TICK, CHART_AXIS_LINE, CHART_GRID_PROPS } from "../components/ui.jsx";
 import { WorkoutIcon, workoutKindTone } from "../components/WorkoutIcon.jsx";
-import { HealthRings } from "../components/HealthRings.jsx";
+import { HealthRings, HealthDayBar } from "../components/HealthRings.jsx";
+import { HealthOverviewGrid } from "../components/HealthOverviewGrid.jsx";
 import { HealthMonitor } from "../components/HealthMonitor.jsx";
 import { FitnessSection } from "../components/FitnessSection.jsx";
 import { BiomarkersSection } from "../components/BiomarkersSection.jsx";
@@ -220,14 +222,12 @@ export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null }) 
 
   if (!list.length) {
     return (
-      <div>
-        <SectionTitle>Entrenos</SectionTitle>
-        <Card className="min-w-0">
-          <p className="text-sm text-muted">
-            Todavía no llegan entrenos. El Atajo se configura en Ajustes → «Entrenos de Apple Health».
-          </p>
-        </Card>
-      </div>
+      <Card className="h-full min-w-0" source="Google Health + Shift">
+        <CardHeader title="Entrenos" />
+        <p className="text-sm text-muted">
+          Todavía no llegan entrenos. El Atajo se configura en Ajustes → «Entrenos de Apple Health».
+        </p>
+      </Card>
     );
   }
 
@@ -237,9 +237,11 @@ export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null }) 
   const extraMin8w = extraWeekly.reduce((s, w) => s + w.totalMin, 0);
 
   return (
-    <div>
-      <SectionTitle aside={`${totalCount8w} ${totalCount8w === 1 ? "entreno" : "entrenos"} · ${fmtInt(totalMin8w)} min (8 sem)`}>Entrenos</SectionTitle>
-      <Card className="min-w-0">
+    <Card className="h-full min-w-0" source="Google Health + Shift">
+      <CardHeader
+        title="Entrenos"
+        right={<span className="text-xs font-medium text-faint">{totalCount8w} {totalCount8w === 1 ? "entreno" : "entrenos"} · {fmtInt(totalMin8w)} min (8 sem)</span>}
+      />
         {trainingList.length > 0 ? (
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="min-w-0">
@@ -351,8 +353,7 @@ export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null }) 
             </ul>
           </div>
         )}
-      </Card>
-    </div>
+    </Card>
   );
 }
 
@@ -433,6 +434,31 @@ export function DashboardView({
   const goTodayDate = () => setSelectedDate(defaultDate);
 
   const activeDay = (bevelHistory && bevelHistory.byDate && bevelHistory.byDate[selectedDate]) || bevelHistory?.today || null;
+
+  const hrvSeries = useMemo(() => seriesOf(vitals, "hrv"), [vitals]);
+  const rhrSeries = useMemo(() => seriesOf(vitals, "rhr"), [vitals]);
+  const hrvCard = useMemo(() => trendCard(hrvSeries, selectedDate), [hrvSeries, selectedDate]);
+  const rhrCard = useMemo(() => trendCard(rhrSeries, selectedDate), [rhrSeries, selectedDate]);
+  const healthStress = useMemo(
+    () => dailyStress(vitals?.[selectedDate], {
+      age: bevelHistory?.prefs?.age ?? null,
+      maxHr: bevelHistory?.prefs?.maxHr ?? null,
+      hrvRange: hrvCard.range || null,
+    }),
+    [vitals, selectedDate, bevelHistory?.prefs?.age, bevelHistory?.prefs?.maxHr, hrvCard.range],
+  );
+  const healthHead = useMemo(
+    () => healthHeadline({
+      sleep,
+      vitals,
+      bevelHistory,
+      selectedDate,
+      hrvCard,
+      rhrCard,
+      stress: healthStress,
+    }),
+    [sleep, vitals, bevelHistory, selectedDate, hrvCard, rhrCard, healthStress],
+  );
 
   const handleSubTabKeyDown = (e) => {
     const order = ["daily", "nutrition", "weekly"];
@@ -515,6 +541,7 @@ export function DashboardView({
             onDismissFitbitMessage={onDismissFitbitMessage}
             hasSyncConfig={hasSyncConfig}
             onOpenSettings={onOpenSettings}
+            showDateBar={false}
           />
         );
       case "monitor":
@@ -525,6 +552,8 @@ export function DashboardView({
             bevelHistory={bevelHistory}
             selectedDate={selectedDate}
             todayKey={todayKey}
+            excludeIds={["rhr", "sleep"]}
+            hideStress
           />
         );
       case "fitness":
@@ -560,38 +589,41 @@ export function DashboardView({
     }
   };
 
+  const orderBtn = subTab === "daily" && setLayoutPrefs ? (
+    <button
+      type="button"
+      onClick={() => setLayoutOpen(true)}
+      aria-label={healthCustom ? "Ordenar bloques de Salud (personalizado)" : "Ordenar bloques de Salud"}
+      className={`inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition active:scale-[0.98] ${
+        healthCustom
+          ? "bg-accent/12 text-accent ring-1 ring-inset ring-accent/40 hover:bg-accent/20"
+          : "bg-surface2 text-fg hover:bg-line"
+      }`}
+    >
+      <SlidersHorizontal size={14} aria-hidden="true" />
+      <span>Ordenar</span>
+      {healthCustom && (
+        hiddenHealthCount > 0 ? (
+          <span className="rounded-full bg-accent/20 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums leading-none text-accent">
+            −{hiddenHealthCount}
+          </span>
+        ) : (
+          <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+        )
+      )}
+    </button>
+  ) : null;
+
   return (
     <div className="space-y-5">
-      <div className="flex items-end justify-between gap-3 px-1">
-        <div className="min-w-0">
-          <div className="text-[13px] font-medium text-muted">Salud · seguimiento diario y semanal</div>
-          <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[36px]">Salud</h1>
-        </div>
-        {subTab === "daily" && setLayoutPrefs && (
-          <button
-            type="button"
-            onClick={() => setLayoutOpen(true)}
-            aria-label={healthCustom ? "Ordenar bloques de Salud (personalizado)" : "Ordenar bloques de Salud"}
-            className={`inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition active:scale-[0.98] ${
-              healthCustom
-                ? "bg-accent/12 text-accent ring-1 ring-inset ring-accent/40 hover:bg-accent/20"
-                : "bg-surface2 text-fg hover:bg-line"
-            }`}
-          >
-            <SlidersHorizontal size={14} aria-hidden="true" />
-            <span>Ordenar</span>
-            {healthCustom && (
-              hiddenHealthCount > 0 ? (
-                <span className="rounded-full bg-accent/20 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums leading-none text-accent">
-                  −{hiddenHealthCount}
-                </span>
-              ) : (
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
-              )
-            )}
-          </button>
-        )}
-      </div>
+      <ScreenHeadline
+        eyebrow="Salud · seguimiento diario y semanal"
+        lead={healthHead.lead}
+        accent={healthHead.accent}
+        facts={healthHead.facts}
+        emptyNote={healthHead.emptyNote}
+        aside={orderBtn}
+      />
 
       {/* Sub-pestañas: Resumen diario (por defecto) / Nutrición / Reportes semanales */}
       <div role="tablist" aria-label="Vistas de salud" onKeyDown={handleSubTabKeyDown} className="no-scrollbar flex gap-0.5 overflow-x-auto border-b border-line sm:gap-1">
@@ -636,6 +668,29 @@ export function DashboardView({
       <div role="tabpanel" aria-labelledby="health-tab-daily" hidden={subTab !== "daily"}>
         {subTab === "daily" && (
           <div className="space-y-5">
+            <HealthDayBar
+              selectedDate={selectedDate}
+              todayKey={todayKey}
+              canPrev={canPrevDate}
+              canNext={canNextDate}
+              onPrev={goPrevDate}
+              onNext={goNextDate}
+              onToday={goTodayDate}
+              fitbitSync={fitbitSync}
+              onSyncFitbit={onSyncFitbit}
+              onDismissFitbitMessage={onDismissFitbitMessage}
+              hasSyncConfig={hasSyncConfig}
+              onOpenSettings={onOpenSettings}
+            />
+            <HealthOverviewGrid
+              day={activeDay}
+              sleep={sleep}
+              vitals={vitals}
+              bevelHistory={bevelHistory}
+              selectedDate={selectedDate}
+              todayKey={todayKey}
+              onOpenSleepSheet={() => setActiveSheet("sleep")}
+            />
             {visibleHealthIds.map((id) => {
               const el = renderDailyBlock(id);
               if (!el) return null;

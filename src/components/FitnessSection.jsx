@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Flame, Dumbbell, HeartPulse } from "lucide-react";
 import { trainingLoads, cardioFocus } from "../lib/metrics.js";
-import { Card, SectionTitle, StatusDot } from "./ui.jsx";
+import { fitnessHeadline } from "../lib/headlines.js";
+import { Card, CardHeader, CardSource, ScreenHeadline, StatusDot } from "./ui.jsx";
 import { LOAD_STATUS_META, TrainingLoadSheet } from "./TrainingLoadSheet.jsx";
 import { BodyFreshnessCard } from "./BodyFreshnessCard.jsx";
 
@@ -19,7 +20,7 @@ function semiArcPath(cx, cy, r, f1, f2) {
   return `M ${a.x.toFixed(2)},${a.y.toFixed(2)} A ${r},${r} 0 0,1 ${b.x.toFixed(2)},${b.y.toFixed(2)}`;
 }
 
-function SemiGaugeCard({ title, icon: Icon, load, onClick }) {
+function SemiGaugeCard({ title, icon: Icon, load, onClick, source }) {
   const meta = LOAD_STATUS_META[load.status] || LOAD_STATUS_META.calibrating;
   const optMin = load.optimal?.min ?? 0;
   const optMax = load.optimal?.max ?? 0;
@@ -42,7 +43,7 @@ function SemiGaugeCard({ title, icon: Icon, load, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="card flex min-w-0 flex-col items-center justify-between p-3.5 text-center transition active:scale-[0.99]"
+      className="card flex h-full w-full min-w-0 flex-col items-center justify-between p-4 text-center transition active:scale-[0.99]"
     >
       <div className="flex w-full items-center justify-between gap-1 text-sm font-medium text-muted">
         <span className="truncate">{title}</span>
@@ -107,6 +108,7 @@ function SemiGaugeCard({ title, icon: Icon, load, onClick }) {
         <div className="font-mono text-[11px] text-muted tabular-nums">{optSub}</div>
         <StatusDot tone={meta.tone === "plain" ? "muted" : meta.tone}>{meta.label}</StatusDot>
       </div>
+      {source && <CardSource className="w-full justify-start">{source}</CardSource>}
     </button>
   );
 }
@@ -138,99 +140,119 @@ export function FitnessSection({ bevelHistory, workouts, setLog, log, customExer
       ]
     : [];
 
-  return (
-    <section className="space-y-5">
-      <div>
-        <SectionTitle aside="Toca una carga para ver historial 30 d">Fitness</SectionTitle>
+  const fitnessHead = useMemo(
+    () => fitnessHeadline({ loads, bevelHistory, workouts, log, selectedDate }),
+    [loads, bevelHistory, workouts, log, selectedDate],
+  );
 
-        {/* Dos medidores semicirculares */}
-        <div className="grid grid-cols-2 gap-3">
+  return (
+    <section className="space-y-4">
+      <ScreenHeadline
+        as="h2"
+        eyebrow="Fitness · carga y sesiones"
+        lead={fitnessHead.lead}
+        accent={fitnessHead.accent}
+        facts={fitnessHead.facts}
+        emptyNote={fitnessHead.emptyNote}
+      />
+
+      <div className="bento-grid">
+        <div className="min-w-0">
           <SemiGaugeCard
             title="Carga cardio"
             icon={Flame}
             load={loads.cardio}
             onClick={() => setOpenLoad("cardio")}
+            source="Google Health"
           />
+        </div>
+        <div className="min-w-0">
           <SemiGaugeCard
             title="Carga muscular"
             icon={Dumbbell}
             load={loads.muscular}
             onClick={() => setOpenLoad("muscular")}
+            source="Shift"
+          />
+        </div>
+
+        {/* Tarjeta Cardio Focus */}
+        <div className="c2 min-w-0">
+          <Card className="h-full min-w-0" source="Google Health">
+            <CardHeader
+              title="Cardio Focus"
+              right={focus ? <span className="text-xs font-medium text-faint">{focusTotalMin} min · últimos 30 d</span> : null}
+            />
+            {focus === null ? (
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-sm font-medium text-muted">
+                  <HeartPulse size={16} className="text-cool" aria-hidden="true" />
+                  <span>Sin datos de pulso de los entrenos</span>
+                </div>
+                <p className="text-xs text-muted/80">
+                  Cuando tus entrenos incluyan minutos por zona cardíaca, verás el reparto entre aeróbico bajo, alto y anaeróbico.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex h-3 w-full overflow-hidden rounded-full bg-surface2" aria-hidden="true">
+                  {focusBuckets.map((b) => b.pct > 0 && (
+                    <div
+                      key={b.key}
+                      className={b.barCls}
+                      style={{ width: `${b.pct}%` }}
+                      title={`${b.label}: ${b.pct}%`}
+                    />
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  {focusBuckets.map((b) => (
+                    <div key={b.key} className="flex min-w-0 flex-col justify-between rounded-2xl border border-line bg-surface3 p-3">
+                      <div className="flex items-start gap-1.5 text-[11px] leading-tight text-muted">
+                        <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${b.dotCls}`} aria-hidden="true" />
+                        <span>{b.label}</span>
+                      </div>
+                      <div className="mt-2">
+                        <div className={`num-big text-[28px] ${b.textCls}`}>
+                          {b.pct}%
+                        </div>
+                        <div className="mt-0.5 font-mono text-[11px] text-muted tabular-nums">{b.min} min</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-muted tabular-nums">
+                  <span>Ligera: {Math.round(focus.minutes.light || 0)} min</span>
+                  <span>Moderada: {Math.round(focus.minutes.moderate || 0)} min</span>
+                  <span>Vigorosa: {Math.round(focus.minutes.vigorous || 0)} min</span>
+                  <span>Pico: {Math.round(focus.minutes.peak || 0)} min</span>
+                </div>
+              </div>
+            )}
+          </Card>
+        </div>
+
+        {/* Grupos musculares: mapa corporal con Hoy | Mañana y detalle */}
+        <div className="c4 min-w-0">
+          <BodyFreshnessCard
+            mode="health"
+            setLog={setLog}
+            log={log}
+            workouts={workouts}
+            customExercises={customExercises}
+            soreness={soreness}
+            setSoreness={setSoreness}
+            bevelHistory={bevelHistory}
+            wp={wp}
+            routineVariants={routineVariants}
+            selectedDate={selectedDate}
+            todayKey={todayKey}
+            onPickRoutine={goTrain}
           />
         </div>
       </div>
-
-      {/* Tarjeta Cardio Focus */}
-      <div>
-        <SectionTitle aside={focus ? `${focusTotalMin} min · últimos 30 d` : null}>Cardio Focus</SectionTitle>
-        <Card className="min-w-0">
-          {focus === null ? (
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-sm font-medium text-muted">
-                <HeartPulse size={16} className="text-cool" aria-hidden="true" />
-                <span>Sin datos de pulso de los entrenos</span>
-              </div>
-              <p className="text-xs text-muted/80">
-                Cuando tus entrenos incluyan minutos por zona cardíaca, verás el reparto entre aeróbico bajo, alto y anaeróbico.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="flex h-3 w-full overflow-hidden rounded-full bg-surface2" aria-hidden="true">
-                {focusBuckets.map((b) => b.pct > 0 && (
-                  <div
-                    key={b.key}
-                    className={b.barCls}
-                    style={{ width: `${b.pct}%` }}
-                    title={`${b.label}: ${b.pct}%`}
-                  />
-                ))}
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                {focusBuckets.map((b) => (
-                  <div key={b.key} className="flex min-w-0 flex-col justify-between rounded-2xl border border-line bg-surface3 p-3">
-                    <div className="flex items-start gap-1.5 text-[11px] leading-tight text-muted">
-                      <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${b.dotCls}`} aria-hidden="true" />
-                      <span>{b.label}</span>
-                    </div>
-                    <div className="mt-2">
-                      <div className={`num-big text-[28px] ${b.textCls}`}>
-                        {b.pct}%
-                      </div>
-                      <div className="mt-0.5 font-mono text-[11px] text-muted tabular-nums">{b.min} min</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-muted tabular-nums">
-                <span>Ligera: {Math.round(focus.minutes.light || 0)} min</span>
-                <span>Moderada: {Math.round(focus.minutes.moderate || 0)} min</span>
-                <span>Vigorosa: {Math.round(focus.minutes.vigorous || 0)} min</span>
-                <span>Pico: {Math.round(focus.minutes.peak || 0)} min</span>
-              </div>
-            </div>
-          )}
-        </Card>
-      </div>
-
-      {/* Grupos musculares: mapa corporal con Hoy | Mañana y detalle */}
-      <BodyFreshnessCard
-        mode="health"
-        setLog={setLog}
-        log={log}
-        workouts={workouts}
-        customExercises={customExercises}
-        soreness={soreness}
-        setSoreness={setSoreness}
-        bevelHistory={bevelHistory}
-        wp={wp}
-        routineVariants={routineVariants}
-        selectedDate={selectedDate}
-        todayKey={todayKey}
-        onPickRoutine={goTrain}
-      />
 
       {openLoad && (
         <TrainingLoadSheet

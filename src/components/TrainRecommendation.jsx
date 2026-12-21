@@ -1,7 +1,7 @@
 import { Sparkles, Check, ChevronRight, BatteryLow } from "lucide-react";
 import { routineById } from "../data/program.js";
 import { resolveVariantId } from "../lib/routines.js";
-import { Card, StatusDot, btnCls } from "./ui.jsx";
+import { Card, CardHeader, Chip, StatusDot, btnCls } from "./ui.jsx";
 
 const TONE = { recovered: "good", fatigued: "accent", depleted: "warn" };
 
@@ -13,7 +13,7 @@ export function TrainRecommendation({ rec, rid, plannedRid, routineVariants, run
   if (!rec) return null;
   if (rec.kind === "done") {
     return (
-      <Card className="py-3.5">
+      <Card className="py-3.5" source="Shift">
         <div className="flex items-center gap-2 text-sm">
           <Check size={16} className="shrink-0 text-good" />
           <p className="min-w-0 text-muted"><span className="font-semibold text-fg">Ya entrenaste hoy.</span> Mañana te sugiero según cómo amanezcan tus músculos.</p>
@@ -25,22 +25,24 @@ export function TrainRecommendation({ rec, rid, plannedRid, routineVariants, run
   const selected = rec.rid === rid;
   const isLow = rec.kind === "low";
   return (
-    <Card glow={isLow ? "cool" : "good"}>
-      <div className={`inline-flex items-center gap-1.5 text-sm font-medium ${isLow ? "text-cool" : "text-good"}`}>
-        {isLow ? <BatteryLow size={14} /> : <Sparkles size={14} />}Recomendado hoy
-        {plannedRid && plannedRid !== rec.rid && <span className="font-normal text-faint">· tu plan decía {routineById(plannedRid).short}</span>}
+    <Card glow={isLow ? "cool" : "good"} source="Shift">
+      <CardHeader
+        title="Recomendado hoy"
+        right={!isLow && rec.readiness != null
+          ? <Chip tone={rec.readiness >= 75 ? "good" : "accent"}>{rec.readiness} % listos</Chip>
+          : isLow
+            ? <Chip tone="cool">Suave</Chip>
+            : null}
+      />
+      <div className={`inline-flex items-center gap-1.5 text-xs font-medium ${isLow ? "text-cool" : "text-good"}`}>
+        {isLow ? <BatteryLow size={14} /> : <Sparkles size={14} />}
+        {plannedRid && plannedRid !== rec.rid ? <span className="font-normal text-faint">Tu plan decía {routineById(plannedRid).short}</span> : <span>{isLow ? "Sesión recomendada" : "Según frescura muscular"}</span>}
       </div>
       <div className="mt-1 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-[20px] font-bold leading-tight tracking-tight">{routine.short} · {routine.name}</h2>
           <p className="mt-1 text-sm leading-snug text-muted">{rec.reason}</p>
         </div>
-        {rec.readiness != null && !isLow && (
-          <div className="shrink-0 text-right">
-            <div className="num-big text-[30px] text-ready">{rec.readiness}%</div>
-            <div className="mt-1 text-[11px] text-muted">listos</div>
-          </div>
-        )}
       </div>
       {rec.fresh.length > 0 && !isLow && (
         <div className="mt-3 flex flex-wrap gap-1.5">

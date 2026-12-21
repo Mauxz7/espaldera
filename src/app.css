@@ -132,6 +132,109 @@ h1 {
   .card, .rounded-2xl.bg-surface { animation: card-enter 0.35s ease both; }
 }
 
+/* Cuadrícula bento responsive (1 col móvil, 2 tableta, 4 escritorio ≥1100 px) */
+.bento-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  grid-auto-flow: dense;
+}
+.bento-grid > * { min-width: 0; }
+.c2, .c4 { grid-column: span 1; }
+.r2 { grid-row: auto; }
+@media (min-width: 640px) {
+  .bento-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .c2, .c4 { grid-column: span 2; }
+  .r2 { grid-row: span 2; }
+  .c2.r2 { grid-row: auto; }
+}
+@media (min-width: 1100px) {
+  .bento-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .c2 { grid-column: span 2; }
+  .c4 { grid-column: span 4; }
+  .r2 { grid-row: span 2; }
+  .c2.r2 { grid-row: span 2; }
+}
+
+/* Titulares y datos clave estilo demo */
+.headline-h1 {
+  font-size: clamp(26px, 3.8vw, 42px);
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  max-width: 24ch;
+  text-wrap: balance;
+}
+.headline-h2 {
+  font-size: clamp(22px, 3vw, 32px);
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  max-width: 26ch;
+  text-wrap: balance;
+}
+.headline-facts {
+  color: var(--muted);
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+@media (min-width: 640px) {
+  .headline-facts { font-size: 15px; }
+}
+
+/* Encabezado y pie de tarjeta estilo demo (.hd / .ft) */
+.card-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.card-hd h2, .card-hd h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.card-ft {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--faint);
+  margin-top: auto;
+  padding-top: 14px;
+  line-height: 1.2;
+}
+.card-ft i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--good);
+  flex: none;
+}
+
+/* Filas de barra horizontal compacta */
+.hrow {
+  display: grid;
+  grid-template-columns: 7.2em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.hrow-track {
+  height: 8px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.hrow-fill {
+  height: 100%;
+  border-radius: 9px;
+  transition: width 0.5s ease;
+}
+
 /* Áreas seguras iOS (Dynamic Island y barra inferior): mantener intactas */
 body::before {
   content: "";
