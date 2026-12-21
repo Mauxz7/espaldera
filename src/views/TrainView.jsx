@@ -14,7 +14,6 @@ import {
   splitSeries,
 } from "../lib/setLog.js";
 import { DEFAULT_RUN_LEVEL, getDisplayRunLevel, undoRunSession, hasInactivityDecay, applyInactivityDecay, recordRunSession, didActualRun } from "../lib/runProgress.js";
-import { MAX_RUN_LEVEL, getRunLevel } from "../data/runPlan.js";
 import { ROUTINES, BLOCK_WEEKS, effSets, routineById, variantsFor } from "../data/program.js";
 import { altFor } from "../data/subs.js";
 import {
@@ -43,6 +42,8 @@ import { touchSession, finishSession, buildWorkoutSummary, nextPendingExercise, 
 import { useFitbitShortcut, buildFitbitShortcutUrl } from "../components/FitbitShortcutCard.jsx";
 import { TrainRecommendation } from "../components/TrainRecommendation.jsx";
 import { WeeklyProgressCard } from "../components/WeeklyProgressCard.jsx";
+import { RunCoachCard } from "../components/RunCoachCard.jsx";
+import { computeRunCoach } from "../lib/runCoach.js";
 import { muscleGroups, recommendTraining, effectiveWeekDone, hasFreeWorkout } from "../lib/metrics.js";
 import {
   getFreeExIds,
@@ -148,8 +149,15 @@ export function TrainView({
   const [mode, setMode] = useState(null); // modo entreno abierto: { start: índice del ejercicio }
   const [summaryOpen, setSummaryOpen] = useState(false);
   const isFree = rid === "free";
-  const activeRunLevel = getDisplayRunLevel(runLevel, today);
-  const runPlan = getRunLevel(activeRunLevel);
+  // Plan 10K: la carrera que toca sale de las carreras sincronizadas y su FC (lib/runCoach.js).
+  const [runSymptoms, setRunSymptoms] = usePersisted("runSymptoms", {});
+  const runCoach = useMemo(() => computeRunCoach(workouts, { today, symptoms: runSymptoms }), [workouts, today, runSymptoms]);
+  const activeRunLevel = runCoach.next;
+  const toggleRunSymptoms = (date) => setRunSymptoms((prev) => {
+    const n = { ...(prev || {}) };
+    if (n[date]) delete n[date]; else n[date] = true;
+    return n;
+  });
   const variants = isFree ? [] : variantsFor(rid);
   const activeVariantId = isFree ? null : resolveVariantId(rid, routineVariants);
   const routine = isFree
@@ -779,7 +787,7 @@ export function TrainView({
               <p className="mt-1 max-w-prose text-sm text-muted">{routine.focus}</p>
               {rid === "d3" && (
                 <p className="mt-1.5 text-[13px] font-medium text-accent">
-                  Nivel {runPlan.level} de {MAX_RUN_LEVEL} · {runPlan.reps} × {runPlan.runMin} min trote + {runPlan.walkMin} min caminata
+                  Escalón {runCoach.next.step} · {runCoach.next.kind === "long" ? "larga" : "base"} de {runCoach.next.totalMin} min · pulso ≈ 140, máx. 150
                 </p>
               )}
             </div>
@@ -855,6 +863,7 @@ export function TrainView({
             </button>
           )}
         </Card>
+        {rid === "d3" && <RunCoachCard coach={runCoach} symptoms={runSymptoms} onToggleSymptoms={toggleRunSymptoms} />}
 
             <div className="grid gap-3 2xl:grid-cols-2">
               {groupedItems.map((group) => {
