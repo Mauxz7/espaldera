@@ -1,7 +1,7 @@
 // Estado de sincronización por fuente (solo lectura de datos ya guardados en el dispositivo).
 // Lógica pura sin JSX ni DOM y sin importar storage.js; pruebas en tests/sourcesStatus.test.mjs.
 import { validWorkouts } from "./workouts.js";
-import { fromKey, addDays, fmtShort, dkey } from "./dates.js";
+import { fromKey, addDays, fmtShort } from "./dates.js";
 
 export const GOOGLE_TOKEN_REMINDER = "El token de Google se renueva cada 7 días.";
 
@@ -12,23 +12,26 @@ function validTs(v) {
   return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null;
 }
 
-function classifyAge(tsMs, nowMs) {
+// El correo de Google Health llega una vez por semana: 24 h lo marcaría atrasado casi siempre.
+const WEEKLY_FRESH_HOURS = 8 * 24;
+
+function classifyAge(tsMs, nowMs, freshHours = 24) {
   const ts = validTs(tsMs);
   if (ts == null) {
     return { status: "empty", pill: "sin datos", tone: "muted", ageHours: null };
   }
   const ageHours = Math.max(0, (nowMs - ts) / HOUR_MS);
-  if (ageHours < 24) {
+  if (ageHours < freshHours) {
     return { status: "fresh", pill: "al día", tone: "good", ageHours };
   }
-  const rounded = Math.max(24, Math.round(ageHours));
-  return { status: "stale", pill: `hace ${rounded} h`, tone: "warn", ageHours };
+  return { status: "stale", pill: formatAgePhrase(ageHours), tone: "warn", ageHours };
 }
 
 export function formatAgePhrase(ageHours) {
   if (typeof ageHours !== "number" || !Number.isFinite(ageHours)) return "";
   if (ageHours < 1) return "hace menos de 1 h";
-  return `hace ${Math.round(ageHours)} h`;
+  if (ageHours < 48) return `hace ${Math.round(ageHours)} h`;
+  return `hace ${Math.floor(ageHours / 24)} días`;
 }
 
 function dayDateToApproxMs(dateKey, hourOfDay, nowMs) {
@@ -56,7 +59,6 @@ export function buildSourcesStatus({
   totalSyncKeys = 0,
   nowMs = Date.now(),
 } = {}) {
-  const todayKey = dkey(new Date(nowMs));
   const tsMap = timestamps && typeof timestamps === "object" ? timestamps : {};
 
   // 1. Google Health: último entreno, sueño o vitales recibido.
@@ -116,17 +118,12 @@ export function buildSourcesStatus({
     ? calBusy.days
     : {};
   const calDayKeys = Object.keys(calDaysObj).filter((k) => DATE_RE.test(k)).sort();
-  let calTs = null;
-  if (calDayKeys.length > 0) {
-    if (validTs(tsMap.calBusy)) {
-      calTs = Math.min(nowMs, tsMap.calBusy);
-    } else if (calDayKeys[0] >= todayKey || calDayKeys[calDayKeys.length - 1] >= todayKey) {
-      calTs = nowMs - HOUR_MS;
-    } else {
-      calTs = dayDateToApproxMs(calDayKeys[calDayKeys.length - 1], 18, nowMs);
-    }
-  }
-  const calState = classifyAge(calTs, nowMs);
+  // `calBusy` trae días futuros (lo que viene en el calendario), así que sus fechas no dicen cuándo
+  // se leyó. Solo vale la marca de escritura de la clave; sin ella no se adivina la antigüedad.
+  const calTs = calDayKeys.length > 0 && validTs(tsMap.calBusy) ? Math.min(nowMs, tsMap.calBusy) : null;
+  const calState = calDayKeys.length > 0 && calTs == null
+    ? { status: "unknown", pill: "sin fecha", tone: "muted", ageHours: null }
+    : classifyAge(calTs, nowMs);
   const busyNights = calDayKeys.filter((k) => calDaysObj[k]?.nightBusy).length;
   const examCount = calDayKeys.filter((k) => calDaysObj[k]?.exam).length;
   sources.push({
@@ -137,7 +134,7 @@ export function buildSourcesStatus({
     big: calDayKeys.length > 0 ? calDayKeys.length : null,
     unit: calDayKeys.length === 1 ? "día" : "días",
     detail: calDayKeys.length > 0
-      ? `${busyNights} ${busyNights === 1 ? "noche ocupada" : "noches ocupadas"} · ${examCount} ${examCount === 1 ? "examen" : "exámenes"} · ${formatAgePhrase(calState.ageHours)}`
+      ? `${busyNights} ${busyNights === 1 ? "noche ocupada" : "noches ocupadas"} · ${examCount} ${examCount === 1 ? "examen" : "exámenes"} · ${calTs != null ? formatAgePhrase(calState.ageHours) : "sin fecha de lectura"}`
       : "Sin calendario leído todavía.",
     footerSource: "Google Calendar",
   });
@@ -194,14 +191,14 @@ export function buildSourcesStatus({
     }
     emailCandidates.sort((a, b) => b - a);
     const emailTs = emailCandidates[0] ?? null;
-    const emailState = classifyAge(emailTs, nowMs);
+    const emailState = classifyAge(emailTs, nowMs, WEEKLY_FRESH_HOURS);
     sources.push({
       id: "weekly_email",
       name: "Correo semanal",
       description: "Reportes semanales de Google Health",
       ...emailState,
-      big: validHealthWeeks.length > 0 ? validHealthWeeks.length : 1,
-      unit: (validHealthWeeks.length || 1) === 1 ? "semana" : "semanas",
+      big: validHealthWeeks.length > 0 ? validHealthWeeks.length : null,
+      unit: validHealthWeeks.length === 1 ? "semana" : "semanas",
       detail: lastWeek
         ? `Última semana: ${fmtShort(lastWeek.weekStart)} · ${formatAgePhrase(emailState.ageHours)}`
         : `Último envío ${formatAgePhrase(emailState.ageHours)}`,
@@ -243,8 +240,8 @@ export function sourcesHeadline(status) {
   } else if (stale > 0) {
     lead = "Hay fuentes por actualizar.";
     accent = stale === 1
-      ? "1 fuente lleva más de 24 h."
-      : `${stale} fuentes llevan más de 24 h.`;
+      ? "1 fuente va atrasada."
+      : `${stale} fuentes van atrasadas.`;
   } else {
     lead = "Todo sincronizado.";
     accent = latestAge != null

@@ -1,10 +1,10 @@
 // Calendario mensual: cruza lo planeado (weekState) con lo hecho (log, Fitbit y segundas sesiones).
 // Lógica pura sin JSX ni DOM; pruebas en tests/calendarMonth.test.mjs.
 import { weekState, MAIN, TAG, DEFAULT_WEEK_TARGETS, sumTargets } from "./planner.js";
-import { validWorkouts, isTrainingWorkout, plannedFitbitShortLabel } from "./workouts.js";
+import { validWorkouts, isTrainingWorkout, plannedFitbitShortLabel, dropDuplicateWorkouts } from "./workouts.js";
 import { hasFreeWorkout } from "./metrics.js";
 import { routineById, BLOCK_WEEKS } from "../data/program.js";
-import { dkey, fromKey, mondayOf, fmtInt } from "./dates.js";
+import { dkey, fromKey, mondayOf, addDays, fmtInt } from "./dates.js";
 
 export const MONTHS_LONG_ES = Object.freeze([
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -68,7 +68,7 @@ export function buildCalendarMonth({
   const trailingBlank = (7 - ((leadingBlank + daysInMonth) % 7)) % 7;
 
   const workoutsByDate = new Map();
-  for (const w of validWorkouts(workouts).filter(isTrainingWorkout)) {
+  for (const w of dropDuplicateWorkouts(validWorkouts(workouts)).filter(isTrainingWorkout)) {
     const arr = workoutsByDate.get(w.date);
     if (arr) arr.push(w);
     else workoutsByDate.set(w.date, [w]);
@@ -235,12 +235,12 @@ export function buildCalendarMonth({
 
     let minutes = 0;
     let minutesEstimated = false;
-    if (dayWorkouts.length > 0) {
-      minutes = dayWorkouts.reduce((acc, w) => acc + (w.min || 0), 0);
-    } else if (logged) {
-      const rInfo = routineById(logged.r, undefined, logged.v);
-      minutes = rInfo.minutes || 0;
-      minutesEstimated = minutes > 0;
+    minutes = dayWorkouts.reduce((acc, w) => acc + (w.min || 0), 0);
+    // Igual que en Tu año: lo registrado en Shift sin un entreno de Fitbit del mismo tipo suma su duración estimada.
+    if (logged && !dayWorkouts.some((w) => w.kind === (logged.r === "d3" ? "run" : "strength"))) {
+      const est = routineById(logged.r, undefined, logged.v).minutes || 0;
+      minutes += est;
+      minutesEstimated = est > 0;
     }
 
     const exam = Boolean(calBusy?.days?.[date]?.exam);
@@ -251,6 +251,7 @@ export function buildCalendarMonth({
     if (status === "planned") plannedFuture += 1;
     totalMinutes += minutes;
 
+    // Movida = estaba planeada ese día, no se hizo ahí y la semana ya la cubrió otro día. Fijar un día no cuenta.
     if (stored) {
       let movedSet = movedCodesByWeek.get(mk);
       if (!movedSet) {
@@ -259,23 +260,11 @@ export function buildCalendarMonth({
       }
       const storedPlanCode = Array.isArray(stored.plan) ? stored.plan[dow] : null;
       const resolvedCode = ws.arr ? ws.arr[dow] : null;
-      if (isPast && storedPlanCode && !(ws.fixed && ws.fixed[dow]) && resolvedCode !== storedPlanCode) {
+      const doneElsewhere = (code) => [...Object.values(ws.fixed || {}), ...Object.values(ws.extraDone || {})].includes(code);
+      if (isPast && storedPlanCode && !(ws.fixed && ws.fixed[dow]) && resolvedCode !== storedPlanCode && doneElsewhere(storedPlanCode)) {
         const key = `${mk}:${storedPlanCode}:past`;
         if (!movedSet.has(key)) {
           movedSet.add(key);
-          movedCount += 1;
-        }
-      }
-      if (
-        stored.pinned
-        && Object.prototype.hasOwnProperty.call(stored.pinned, dow)
-        && stored.pinned[dow] != null
-      ) {
-        const pinCode = stored.pinned[dow];
-        const pastKey = `${mk}:${pinCode}:past`;
-        const pinKey = `${mk}:${pinCode}:pin:${dow}`;
-        if (!movedSet.has(pastKey) && !movedSet.has(pinKey)) {
-          movedSet.add(pinKey);
           movedCount += 1;
         }
       }
@@ -308,20 +297,31 @@ export function buildCalendarMonth({
   const currentWeekState = getWeek(todayMk);
   const weeklyTarget = currentWeekState?.totalTarget || sumTargets(DEFAULT_WEEK_TARGETS);
 
+  // `block` solo guarda la semana actual (1–4): las semanas anteriores del bloque son las
+  // semanas de calendario previas a esta, y su avance sale de lo hecho en cada una (weekState).
   const blockWeek = Math.min(4, Math.max(1, Number(block?.week) || 1));
   const currentWeekDone = currentWeekState?.doneCount ?? 0;
-  const currentWeekPct = Math.min(100, Math.round((currentWeekDone / Math.max(1, weeklyTarget)) * 100));
+  const weekProgress = (n) => {
+    if (n > blockWeek) return { done: 0, target: weeklyTarget, pct: 0 };
+    const mk = dkey(addDays(fromKey(todayMk), -7 * (blockWeek - n)));
+    const ws = getWeek(mk);
+    const done = ws?.doneCount ?? 0;
+    const target = ws?.totalTarget || weeklyTarget;
+    return { done, target, pct: Math.min(100, Math.round((done / Math.max(1, target)) * 100)) };
+  };
+  const stripWeeks = BLOCK_WEEKS.map((bw) => ({
+    n: bw.n,
+    label: bw.label,
+    status: bw.n < blockWeek ? "past" : bw.n === blockWeek ? "current" : "future",
+    ...weekProgress(bw.n),
+  }));
   const blockStrip = {
     week: blockWeek,
-    completedCount: blockWeek - 1,
+    completedCount: stripWeeks.filter((w) => w.status === "past" && w.target > 0 && w.done >= w.target).length,
+    pastCount: blockWeek - 1,
     currentWeekDone,
     currentWeekTarget: weeklyTarget,
-    weeks: BLOCK_WEEKS.map((bw) => ({
-      n: bw.n,
-      label: bw.label,
-      status: bw.n < blockWeek ? "done" : bw.n === blockWeek ? "current" : "future",
-      pct: bw.n < blockWeek ? 100 : bw.n === blockWeek ? currentWeekPct : 0,
-    })),
+    weeks: stripWeeks,
   };
 
   const todayYear = todayDate.getFullYear();

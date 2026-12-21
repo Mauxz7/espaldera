@@ -18,11 +18,11 @@ import { Card, CardHeader, Chip, CHART_TOOLTIP, CHART_AXIS_TICK, CHART_AXIS_LINE
 import { WorkoutIcon, workoutKindTone } from "./WorkoutIcon.jsx";
 
 const HEAT_COLORS = [
-  "#26272a",
-  "rgba(232, 181, 110, 0.28)",
-  "rgba(232, 181, 110, 0.52)",
-  "rgba(232, 181, 110, 0.78)",
-  "#E8B56E",
+  "rgb(var(--c-line) / 0.55)",
+  "rgb(var(--c-accent) / 0.28)",
+  "rgb(var(--c-accent) / 0.52)",
+  "rgb(var(--c-accent) / 0.78)",
+  "var(--accent)",
 ];
 
 /**
@@ -105,8 +105,8 @@ export function YearTab({ stats, onInspectWorkout = null }) {
                         key={d.date}
                         type="button"
                         onClick={() => setPickedDate((cur) => (cur === d.date ? null : d.date))}
-                        title={`${fmtShort(d.date)}: ${d.minutes > 0 ? `${d.minutes} min` : "Descanso"}`}
-                        aria-label={`${fmtShort(d.date)}: ${d.minutes > 0 ? `${d.minutes} min` : "Descanso"}`}
+                        title={`${fmtShort(d.date)}: ${d.minutes > 0 ? `${d.minutesEstimated ? "~" : ""}${d.minutes} min` : d.sessions > 0 ? "sesión sin duración" : "Descanso"}`}
+                        aria-label={`${fmtShort(d.date)}: ${d.minutes > 0 ? `${d.minutesEstimated ? "~" : ""}${d.minutes} min` : d.sessions > 0 ? "sesión sin duración" : "Descanso"}`}
                         aria-pressed={active}
                         className={`h-[11px] w-[11px] rounded-[3px] transition-transform focus-visible:outline-offset-1 ${
                           active ? "scale-125 ring-1 ring-fg" : ""
@@ -129,7 +129,7 @@ export function YearTab({ stats, onInspectWorkout = null }) {
               </span>
               {pickedDay ? (
                 <span className="font-mono text-xs text-fg tabular-nums">
-                  {fmtShort(pickedDay.date)}: {pickedDay.minutes > 0 ? `${pickedDay.minutes} min` : "Descanso"}
+                  {fmtShort(pickedDay.date)}: {pickedDay.minutes > 0 ? `${pickedDay.minutesEstimated ? "~" : ""}${pickedDay.minutes} min` : pickedDay.sessions > 0 ? "sesión sin duración" : "Descanso"}
                 </span>
               ) : (
                 <span className="text-[11px] text-faint">Toca un cuadro para ver el detalle.</span>
@@ -244,7 +244,7 @@ export function YearTab({ stats, onInspectWorkout = null }) {
                         <span className="truncate text-fg">{s.label}</span>
                       </span>
                       <span className="shrink-0 font-mono text-xs tabular-nums text-muted">
-                        <b className="font-semibold text-fg">{s.pct} %</b> · {s.hours.toFixed(1).replace(".", ",")} h
+                        <b className="font-semibold text-fg">{s.pct > 0 ? s.pct : "<1"} %</b> · {s.hours.toFixed(1).replace(".", ",")} h
                       </span>
                     </li>
                   ))}

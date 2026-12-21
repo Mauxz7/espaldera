@@ -99,7 +99,6 @@ export function TrainView({
   bevelHistory,
   subTab: controlledSubTab = null,
   onChangeSubTab = null,
-  weekPlan: weekPlanProp = undefined,
   calBusy: calBusyProp = undefined,
   workoutLinks: workoutLinksProp = undefined,
   runSymptoms: runSymptomsProp = undefined,
@@ -114,10 +113,11 @@ export function TrainView({
     const d = fromKey(today);
     return { year: d.getFullYear(), month: d.getMonth() };
   });
-  const [localWeekPlan] = usePersisted("weekPlan", {});
+  // Se lee aquí y no en App: usePersisted no avisa a otras copias de los cambios locales, y una copia
+  // siempre montada dejaría el calendario viejo tras mover sesiones en Inicio. Esta vista se monta al abrirla.
+  const [weekPlan] = usePersisted("weekPlan", {});
   const [localCalBusy] = usePersisted("calBusy", null);
   const [localWorkoutLinks] = usePersisted("workoutLinks", {});
-  const weekPlan = weekPlanProp !== undefined ? weekPlanProp : localWeekPlan;
   const calBusy = calBusyProp !== undefined ? calBusyProp : localCalBusy;
   const workoutLinks = workoutLinksProp !== undefined ? workoutLinksProp : localWorkoutLinks;
   const [localSeriesLog, setLocalSeriesLog] = usePersisted("setLog", {});

@@ -1,6 +1,6 @@
 // Estadísticas del último año (365 días): mapa de calor, horas por mes, deportes, semana récord y rachas.
 // Lógica pura sin JSX ni DOM; pruebas en tests/yearStats.test.mjs.
-import { validWorkouts, isExtraActivity } from "./workouts.js";
+import { validWorkouts, isExtraActivity, dropDuplicateWorkouts } from "./workouts.js";
 import { routineById } from "../data/program.js";
 import { dkey, fromKey, addDays, mondayOf, dayDiff, fmtShort } from "./dates.js";
 import { MONTHS_ES } from "./health.js";
@@ -37,7 +37,7 @@ export function computeYearStats({ workouts = [], log = {}, today = dkey() } = {
   const windowStart = dkey(startDate);
 
   const byDate = new Map();
-  for (const w of validWorkouts(workouts)) {
+  for (const w of dropDuplicateWorkouts(validWorkouts(workouts))) {
     if (isExtraActivity(w)) continue;
     if (w.date < windowStart || w.date > today) continue;
     const list = byDate.get(w.date);
@@ -97,18 +97,26 @@ export function computeYearStats({ workouts = [], log = {}, today = dkey() } = {
     let minutes = 0;
     let sessions = 0;
 
-    if (dayWorkouts.length > 0) {
-      sessions = dayWorkouts.length;
-      for (const w of dayWorkouts) {
-        const wm = w.min != null && w.min > 0 ? Math.round(w.min) : 0;
-        minutes += wm;
-        addSport(w.kind, wm, 1);
+    let minutesEstimated = false;
+    for (const w of dayWorkouts) {
+      const wm = w.min != null && w.min > 0 ? Math.round(w.min) : 0;
+      sessions += 1;
+      minutes += wm;
+      addSport(w.kind, wm, 1);
+    }
+    // Sesión de Shift sin entreno de Fitbit del mismo tipo ese día (p. ej. pesas registradas a mano
+    // y fútbol en Fitbit): cuenta con la duración que define la rutina, marcada como estimada.
+    const logged = log && log[date] && log[date].r ? log[date] : null;
+    if (logged) {
+      const loggedKind = logged.r === "d3" ? "run" : "strength";
+      if (!dayWorkouts.some((w) => w.kind === loggedKind)) {
+        const rInfo = routineById(logged.r, undefined, logged.v);
+        const est = rInfo && rInfo.minutes > 0 ? Math.round(rInfo.minutes) : 0;
+        sessions += 1;
+        minutes += est;
+        minutesEstimated = est > 0;
+        addSport(loggedKind, est, 1);
       }
-    } else if (log && log[date] && log[date].r) {
-      const rInfo = routineById(log[date].r, undefined, log[date].v);
-      minutes = rInfo.minutes || 35;
-      sessions = 1;
-      addSport(log[date].r === "d3" ? "run" : "strength", minutes, 1);
     }
 
     const isActive = minutes > 0 || sessions > 0;
@@ -150,6 +158,7 @@ export function computeYearStats({ workouts = [], log = {}, today = dkey() } = {
       date,
       minutes,
       sessions,
+      minutesEstimated,
       intensity: intensityLevel(minutes),
       workouts: dayWorkouts,
     });

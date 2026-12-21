@@ -114,13 +114,24 @@ test("buildCalendarMonth: cruza log, Fitbit, segunda sesión extraDone, entreno 
   const nov = buildCalendarMonth({ year: 2026, month: 10, weekPlan: {}, log: {}, workouts: [], today });
   assert.equal(nov.summary.missedCount, 0);
 
-  // Tira del bloque actual (semana 3 de 4 → 2 completas).
+  // Tira del bloque actual (semana 3 de 4): el avance de cada semana sale de lo hecho,
+  // no se da por cumplida una semana pasada solo por ser anterior.
   assert.equal(cal.blockStrip.week, 3);
-  assert.equal(cal.blockStrip.completedCount, 2);
+  assert.equal(cal.blockStrip.pastCount, 2);
   assert.equal(cal.blockStrip.weeks.length, 4);
-  assert.equal(cal.blockStrip.weeks[0].pct, 100);
-  assert.equal(cal.blockStrip.weeks[1].pct, 100);
-  assert.equal(cal.blockStrip.weeks[3].pct, 0);
+  const [s1, s2, s3, s4] = cal.blockStrip.weeks;
+  assert.equal(s1.status, "past");
+  assert.equal(s1.done, 0, "semana del 7 dic sin registros");
+  assert.equal(s1.pct, 0);
+  assert.equal(s2.status, "past");
+  assert.ok(s2.done >= 3 && s2.done < s2.target, `semana del 14 dic: ${s2.done}/${s2.target}`);
+  assert.equal(s2.pct, Math.round((s2.done / s2.target) * 100));
+  assert.equal(s3.status, "current");
+  assert.equal(s3.done, cal.blockStrip.currentWeekDone);
+  assert.equal(s4.status, "future");
+  assert.equal(s4.pct, 0);
+  assert.equal(cal.blockStrip.completedCount, 0);
+  for (const w of cal.blockStrip.weeks) assert.ok(Number.isFinite(w.pct) && Number.isFinite(w.done) && Number.isFinite(w.target));
 });
 
 test("calendarHeadline: movida sin perdidas, al día, 1 perdida, varias perdidas, futuro y vacío", () => {
@@ -186,8 +197,25 @@ test("buildCalendarMonth: cuenta una sesión movida dentro del mismo mes sin per
   };
   const cal = buildCalendarMonth({ year: 2026, month: 11, weekPlan, log, workouts: [], today: "2026-12-21" });
   assert.equal(cal.summary.missedCount, 0);
-  assert.ok(cal.summary.movedCount >= 1);
+  assert.equal(cal.summary.movedCount, 1);
   const h = calendarHeadline(cal);
   assertCleanHeadline(h);
   assert.equal(h.lead, "Diciembre va al día.");
+});
+
+test("buildCalendarMonth: fijar días no cuenta como mover sesiones", () => {
+  const plan = ["d1", "d3", "d5", "d2", "d4", "d3", null];
+  const weekPlan = { "2026-12-21": { office: Array(7).fill(false), night: Array(7).fill(true), plan, pinned: { 0: "d1", 1: "d3", 2: "d5", 3: "d2" } } };
+  const cal = buildCalendarMonth({ year: 2026, month: 11, weekPlan, log: {}, workouts: [], today: "2026-12-21" });
+  assert.equal(cal.summary.movedCount, 0);
+});
+
+test("buildCalendarMonth: pesas en Shift + fútbol en Fitbit suman los minutos de las dos", () => {
+  const start = new Date("2026-12-21T19:00:00").toISOString();
+  const workouts = [{ id: "f1", type: "Fútbol", kind: "sport", start, min: 60 }];
+  const cal = buildCalendarMonth({ year: 2026, month: 11, weekPlan: {}, log: { "2026-12-21": { r: "d1", v: "p27" } }, workouts, today: "2026-12-21" });
+  const d = cal.days.find((x) => x.date === "2026-12-21");
+  assert.equal(d.sessions.length, 2);
+  assert.ok(d.minutes > 90, `${d.minutes}`);
+  assert.equal(d.minutesEstimated, true);
 });

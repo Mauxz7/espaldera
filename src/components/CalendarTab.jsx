@@ -241,13 +241,21 @@ export function CalendarTab({
               <div className="grid grid-cols-4 gap-2" aria-label="Semanas del bloque actual">
                 {blockStrip.weeks.map((w) => (
                   <div key={w.n} className="min-w-0 space-y-1">
-                    <div className="relative h-7 overflow-hidden rounded-lg bg-surface3">
+                    <div
+                      className={`relative h-7 overflow-hidden rounded-lg bg-surface3 ${w.status === "current" ? "ring-1 ring-inset ring-accent" : ""}`}
+                      title={w.status === "future" ? "Por venir" : `${w.done}/${w.target} sesiones`}
+                    >
                       <div
-                        className={`absolute inset-x-0 bottom-0 rounded-lg transition-all duration-300 ${
-                          w.status === "done" ? "bg-accent" : "bg-accent/80"
+                        className={`absolute inset-x-0 bottom-0 transition-all duration-300 ${
+                          w.status === "current" ? "bg-accent" : "bg-accent/70"
                         }`}
                         style={{ height: `${w.pct}%` }}
                       />
+                      {w.status !== "future" && (
+                        <span className="absolute inset-0 grid place-items-center font-mono text-[10.5px] font-semibold tabular-nums text-fg">
+                          {w.done}/{w.target}
+                        </span>
+                      )}
                     </div>
                     <div className={`truncate text-center text-[10.5px] font-medium ${w.status === "current" ? "text-accent" : "text-muted"}`}>
                       S{w.n} · {w.label}
@@ -256,7 +264,10 @@ export function CalendarTab({
                 ))}
               </div>
               <p className="text-xs text-muted">
-                Semanas del bloque actual: {blockStrip.completedCount} {blockStrip.completedCount === 1 ? "completa" : "completas"}, semana {blockStrip.week} en curso ({blockStrip.currentWeekDone}/{blockStrip.currentWeekTarget} sesiones esta semana).
+                Bloque actual: semana {blockStrip.week} de {blockStrip.weeks.length}, con {blockStrip.currentWeekDone}/{blockStrip.currentWeekTarget} sesiones esta semana.
+                {blockStrip.pastCount > 0
+                  ? ` ${blockStrip.completedCount} de ${blockStrip.pastCount} ${blockStrip.pastCount === 1 ? "semana anterior cumplió" : "semanas anteriores cumplieron"} la meta.`
+                  : ""}
               </p>
             </div>
           </div>

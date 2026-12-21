@@ -56,13 +56,15 @@ test("buildSourcesStatus: clasifica <24 h como 'al día' (good) y >=24 h como 'h
   assert.equal(sync.big, 18);
 
   const email = st.sources.find((s) => s.id === "weekly_email");
-  assert.equal(email.pill, "hace 48 h");
-  assert.equal(email.tone, "warn");
+  assert.equal(email.pill, "al día", "el correo es semanal: 2 días no es atraso");
+  const oldEmail = buildSourcesStatus({ health: [{ weekStart: "2026-11-28", savedAt: NOW - 240 * HOUR }], nowMs: NOW }).sources.find((s) => s.id === "weekly_email");
+  assert.equal(oldEmail.tone, "warn");
+  assert.match(oldEmail.pill, /^hace \d+ días$/);
 
   const h = sourcesHeadline(st);
   assertCleanHeadline(h);
   assert.equal(h.lead, "Hay fuentes por actualizar.");
-  assert.equal(h.accent, "2 fuentes llevan más de 24 h.");
+  assert.equal(h.accent, "1 fuente va atrasada.");
 });
 
 test("buildSourcesStatus: todo al día produce titular 'Todo sincronizado.'", () => {
@@ -78,4 +80,24 @@ test("buildSourcesStatus: todo al día produce titular 'Todo sincronizado.'", ()
   assertCleanHeadline(h);
   assert.equal(h.lead, "Todo sincronizado.");
   assert.match(h.accent, /hace/);
+});
+
+test("buildSourcesStatus: calendario sin marca de lectura no se inventa 'al día'", () => {
+  const st = buildSourcesStatus({
+    calBusy: { days: { "2026-12-21": { nightBusy: true }, "2026-12-30": { exam: true } } },
+    nowMs: NOW,
+  });
+  const cal = st.sources.find((s) => s.id === "google_calendar");
+  assert.equal(cal.pill, "sin fecha");
+  assert.equal(cal.tone, "muted");
+  assert.equal(cal.ageHours, null);
+  assert.match(cal.detail, /sin fecha de lectura/);
+  assert.ok(!/undefined|NaN/.test(cal.detail));
+});
+
+test("buildSourcesStatus: correo enviado sin semanas importadas no inventa un conteo", () => {
+  const st = buildSourcesStatus({ weeklyEmailSentAt: NOW - 2 * HOUR, nowMs: NOW });
+  const email = st.sources.find((s) => s.id === "weekly_email");
+  assert.equal(email.big, null);
+  assert.equal(email.pill, "al día");
 });

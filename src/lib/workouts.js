@@ -561,6 +561,31 @@ export function validWorkouts(workouts) {
     .sort((a, b) => b.start.localeCompare(a.start));
 }
 
+/**
+ * Quita copias del mismo entreno: Fitbit a veces guarda dos registros del mismo tipo casi a la misma hora.
+ * Si se solapan más de la mitad del más corto, queda el que trae zonas de FC (o el más largo).
+ */
+export function dropDuplicateWorkouts(list) {
+  const span = (w) => {
+    const s = Date.parse(w.start);
+    return [s, s + (w.min || 0) * 60000];
+  };
+  const score = (w) => (w.zones ? 100000 : 0) + (w.min || 0);
+  const kept = [];
+  for (const w of Array.isArray(list) ? list : []) {
+    const [s, e] = span(w);
+    const i = kept.findIndex((k) => {
+      if (k.kind !== w.kind) return false;
+      const [ks, ke] = span(k);
+      const shorter = Math.min(e - s, ke - ks);
+      return shorter > 0 && Math.min(e, ke) - Math.max(s, ks) > shorter / 2;
+    });
+    if (i < 0) kept.push(w);
+    else if (score(w) > score(kept[i])) kept[i] = w;
+  }
+  return kept;
+}
+
 function emptyWeekBucket(weekStart) {
   const byKind = Object.fromEntries(WORKOUT_KINDS.map((k) => [k, 0]));
   return {

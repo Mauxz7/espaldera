@@ -76,6 +76,27 @@ test("computeYearStats: excluye caminatas cotidianas, conserva senderismo y no d
   assert.equal(stats.partialYear, false, "hay datos desde dic 2025");
 });
 
+test("computeYearStats: pesas en Shift y fútbol en Fitbit el mismo día cuentan como dos sesiones", () => {
+  const workouts = [
+    { id: "f1", type: "Fútbol", kind: "sport", start: at("2026-12-14", 20), min: 65 },
+    { id: "r1", type: "Correr", kind: "run", start: at("2026-12-16", 7), min: 30 },
+  ];
+  const log = {
+    "2026-12-14": { r: "d1" }, // pesas sin entreno de fuerza en Fitbit → se suma estimado
+    "2026-12-16": { r: "d3" }, // carrera ya registrada por Fitbit → no se duplica
+  };
+  const stats = computeYearStats({ workouts, log, today: "2026-12-21" });
+  const d14 = stats.days.find((d) => d.date === "2026-12-14");
+  assert.equal(d14.sessions, 2);
+  assert.ok(d14.minutes > 65, "suma la duración de la rutina de pesas");
+  assert.equal(d14.minutesEstimated, true);
+  const d16 = stats.days.find((d) => d.date === "2026-12-16");
+  assert.equal(d16.sessions, 1);
+  assert.equal(d16.minutes, 30);
+  assert.equal(d16.minutesEstimated, false);
+  for (const d of stats.days) assert.ok(Number.isFinite(d.minutes), `${d.date} sin NaN`);
+});
+
 test("computeYearStats: datos desde septiembre marcan partialYear y titular 'Datos desde sep'", () => {
   const workouts = [
     { id: "s1", type: "Pesas", kind: "strength", start: at("2026-09-05"), min: 45 },
@@ -95,4 +116,17 @@ test("computeYearStats: datos desde septiembre marcan partialYear y titular 'Dat
   assertCleanHeadline(h);
   assert.equal(h.lead, "5 días entrenando.");
   assert.equal(h.facts.some((f) => f.prefix === "Datos desde " && f.value === "sep"), true);
+});
+
+test("computeYearStats: dos copias solapadas de la misma carrera cuentan una vez; dos carreras distintas, dos", () => {
+  const at = (h, m) => new Date(2026, 10, 25, h, m).toISOString();
+  const dup = [
+    { id: "a", type: "Correr", kind: "run", start: at(16, 33), min: 25, zones: { light: 0, moderate: 5, vigorous: 11, peak: 9 } },
+    { id: "b", type: "Correr", kind: "run", start: at(16, 38), min: 25 },
+  ];
+  const one = computeYearStats({ workouts: dup, today: "2026-12-21" });
+  assert.equal(one.totalMinutes, 25);
+  assert.equal(one.days.find((d) => d.date === "2026-11-25").workouts[0].id, "a", "queda la que trae zonas");
+  const two = computeYearStats({ workouts: [dup[0], { ...dup[1], start: at(19, 0) }], today: "2026-12-21" });
+  assert.equal(two.totalMinutes, 50);
 });
