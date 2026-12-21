@@ -822,13 +822,46 @@ export function resolveFitbitWeek(workouts, keys, third = {}, fourth = null) {
       if (winSlot) runningDone.push(winSlot);
     }
 
+    // Segunda sesión del día (p. ej. pesas en la mañana y fútbol en la noche): otro entreno de Fitbit
+    // que cubre un tipo de sesión distinto al principal. Dos de fuerza el mismo día no cuentan doble
+    // (el registro de pesas de Shift también llega a Fitbit como «Pesas»), ni dos carreras.
+    const primarySlot = hasShiftLog ? log[safeKeys[i]].r : winSlot;
+    let second = null;
+    let secondSlot = null;
+    let secondSource = "none";
+    if (primarySlot && MAIN_CODES.includes(primarySlot)) {
+      const candidates = training
+        .filter((w) => w !== win)
+        .filter((w) => {
+          const m = getManualWorkoutLink(w, workoutLinks);
+          if (m === "none") return false;
+          return Boolean(m && MAIN_CODES.includes(m)) || w.min >= FIT_SESSION_MIN;
+        })
+        .sort((a, b) => b.min - a.min);
+      for (const w of candidates) {
+        const manual = getManualWorkoutLink(w, workoutLinks);
+        const slot = manual && MAIN_CODES.includes(manual)
+          ? manual
+          : resolveFitbitSessionSlot(w, null, runningDone, targets, workoutLinks);
+        if (!slot || slot === primarySlot) continue;
+        if (STRENGTH_CODES.has(slot) && STRENGTH_CODES.has(primarySlot)) continue;
+        second = w;
+        secondSlot = slot;
+        secondSource = manual ? "manual" : "auto";
+        break;
+      }
+      if (secondSlot) runningDone.push(secondSlot);
+    }
+
     const links = training.map((w) => {
       const manualLink = getManualWorkoutLink(w, workoutLinks);
       const isWinner = Boolean(win && w === win && winSlot);
+      const isSecond = Boolean(second && w === second && secondSlot);
       return {
         workout: w,
-        resolvedSlot: isWinner ? winSlot : null,
-        linkSource: isWinner ? winSource : "none",
+        resolvedSlot: isWinner ? winSlot : isSecond ? secondSlot : null,
+        linkSource: isWinner ? winSource : isSecond ? secondSource : "none",
+        ...(isSecond ? { second: true } : {}),
         manualLink,
       };
     });
@@ -846,6 +879,9 @@ export function resolveFitbitWeek(workouts, keys, third = {}, fourth = null) {
       session,
       sessionSlot: winSlot || null,
       sessionSource: winSlot ? winSource : "none",
+      secondSession: second,
+      secondSlot,
+      secondSource,
       links,
       effort: training.some((w) => w.min >= FIT_EFFORT_MIN) || !!session,
     };
