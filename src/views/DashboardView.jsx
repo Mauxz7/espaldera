@@ -17,6 +17,7 @@ import { BiomarkersSection } from "../components/BiomarkersSection.jsx";
 import { HealthSheets } from "../components/HealthSheets.jsx";
 import { LayoutSheet } from "../components/LayoutSheet.jsx";
 import { ShiftWeeklyReport } from "../components/ShiftWeeklyReport.jsx";
+import { NutritionTab } from "../components/NutritionTab.jsx";
 
 const KIND_COLOR = {
   run: "var(--run)",
@@ -383,8 +384,18 @@ export function DashboardView({
   onOpenReview = null,
   layoutPrefs = DEFAULT_LAYOUT_PREFS,
   setLayoutPrefs = null,
+  meals = {},
+  nutritionPrefs = {},
+  subTab: controlledSubTab = null,
+  onChangeSubTab = null,
+  onOpenMealSheet = null,
+  onLogFood = null,
+  onRemoveMeal = null,
+  onToggleCreatine = null,
 }) {
-  const [subTab, setSubTab] = useState("daily"); // "daily" | "weekly"
+  const [localSubTab, setLocalSubTab] = useState("daily"); // "daily" | "nutrition" | "weekly"
+  const subTab = controlledSubTab ?? localSubTab;
+  const setSubTab = onChangeSubTab || setLocalSubTab;
   const [activeSheet, setActiveSheet] = useState(null); // null | "recovery" | "sleep" | "strain"
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [showImport, setShowImport] = useState(false);
@@ -424,12 +435,24 @@ export function DashboardView({
   const activeDay = (bevelHistory && bevelHistory.byDate && bevelHistory.byDate[selectedDate]) || bevelHistory?.today || null;
 
   const handleSubTabKeyDown = (e) => {
+    const order = ["daily", "nutrition", "weekly"];
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
     e.preventDefault();
-    const next = subTab === "daily" ? "weekly" : "daily";
+    const curIdx = Math.max(0, order.indexOf(subTab));
+    let nextIdx = curIdx;
+    if (e.key === "ArrowRight") nextIdx = (curIdx + 1) % order.length;
+    else if (e.key === "ArrowLeft") nextIdx = (curIdx - 1 + order.length) % order.length;
+    else if (e.key === "Home") nextIdx = 0;
+    else if (e.key === "End") nextIdx = order.length - 1;
+    const next = order[nextIdx];
     setSubTab(next);
     const btn = e.currentTarget.querySelector(`[data-health-tab="${next}"]`);
-    if (btn) btn.focus();
+    if (btn) {
+      btn.focus();
+      if (typeof btn.scrollIntoView === "function") {
+        btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+    }
   };
 
   // Historial = semanas reales de Gmail + lo que importes; lo guardado gana si coincide la fecha. "hidden" oculta una semana.
@@ -570,8 +593,8 @@ export function DashboardView({
         )}
       </div>
 
-      {/* Sub-pestañas: Resumen diario (por defecto) / Reportes semanales */}
-      <div role="tablist" aria-label="Vistas de salud" onKeyDown={handleSubTabKeyDown} className="flex gap-1 border-b border-line">
+      {/* Sub-pestañas: Resumen diario (por defecto) / Nutrición / Reportes semanales */}
+      <div role="tablist" aria-label="Vistas de salud" onKeyDown={handleSubTabKeyDown} className="no-scrollbar flex gap-0.5 overflow-x-auto border-b border-line sm:gap-1">
         <button
           type="button"
           role="tab"
@@ -580,9 +603,21 @@ export function DashboardView({
           aria-selected={subTab === "daily"}
           tabIndex={subTab === "daily" ? 0 : -1}
           onClick={() => setSubTab("daily")}
-          className={`px-3.5 py-2.5 text-sm font-semibold transition ${subTab === "daily" ? "text-accent" : "text-muted hover:text-fg"}`}
+          className={`shrink-0 whitespace-nowrap px-2.5 py-2.5 text-[13px] font-semibold transition sm:px-3.5 sm:text-sm ${subTab === "daily" ? "text-accent" : "text-muted hover:text-fg"}`}
         >
           Resumen diario
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="health-tab-nutrition"
+          data-health-tab="nutrition"
+          aria-selected={subTab === "nutrition"}
+          tabIndex={subTab === "nutrition" ? 0 : -1}
+          onClick={() => setSubTab("nutrition")}
+          className={`shrink-0 whitespace-nowrap px-2.5 py-2.5 text-[13px] font-semibold transition sm:px-3.5 sm:text-sm ${subTab === "nutrition" ? "text-accent" : "text-muted hover:text-fg"}`}
+        >
+          Nutrición
         </button>
         <button
           type="button"
@@ -592,7 +627,7 @@ export function DashboardView({
           aria-selected={subTab === "weekly"}
           tabIndex={subTab === "weekly" ? 0 : -1}
           onClick={() => setSubTab("weekly")}
-          className={`px-3.5 py-2.5 text-sm font-semibold transition ${subTab === "weekly" ? "text-accent" : "text-muted hover:text-fg"}`}
+          className={`shrink-0 whitespace-nowrap px-2.5 py-2.5 text-[13px] font-semibold transition sm:px-3.5 sm:text-sm ${subTab === "weekly" ? "text-accent" : "text-muted hover:text-fg"}`}
         >
           Reportes semanales
         </button>
@@ -611,6 +646,23 @@ export function DashboardView({
               );
             })}
           </div>
+        )}
+      </div>
+
+      <div role="tabpanel" aria-labelledby="health-tab-nutrition" hidden={subTab !== "nutrition"}>
+        {subTab === "nutrition" && (
+          <NutritionTab
+            meals={meals}
+            health={health}
+            nutritionPrefs={nutritionPrefs}
+            habits={habits}
+            habitDefs={habitDefs}
+            todayKey={todayKey}
+            onOpenMealSheet={onOpenMealSheet}
+            onLogFood={onLogFood}
+            onRemoveMeal={onRemoveMeal}
+            onToggleCreatine={onToggleCreatine}
+          />
         )}
       </div>
 

@@ -17,9 +17,11 @@ import {
   RotateCcw,
   Mail,
   Loader2,
+  Utensils,
 } from "lucide-react";
 import { DEFAULT_REPO, Sync, useSyncStatus, usePersisted } from "../lib/storage.js";
-import { hhmm } from "../lib/dates.js";
+import { hhmm, fmtInt, fmtShort } from "../lib/dates.js";
+import { nutritionTargets } from "../lib/nutrition.js";
 import { DEFAULT_HABIT_DEFS, getHabitIcon } from "../data/habits.js";
 import { DEFAULT_IDENTITIES, habitIdentity } from "../data/identities.js";
 import { DEFAULT_DOPAMINE_DEFS } from "../data/dopamine.js";
@@ -223,12 +225,145 @@ function HealthPrefsCard({ healthPrefs, setHealthPrefs }) {
   );
 }
 
+function NutritionPrefsCard({ health = [], nutritionPrefs = {}, setNutritionPrefs = null }) {
+  const targets = nutritionTargets({ health, prefs: nutritionPrefs });
+  const rawPrefs = nutritionPrefs && typeof nutritionPrefs === "object" ? nutritionPrefs : {};
+  const [protein, setProtein] = useState(rawPrefs.proteinG != null ? String(rawPrefs.proteinG) : "");
+  const [kcal, setKcal] = useState(rawPrefs.kcal != null ? String(rawPrefs.kcal) : "");
+
+  useEffect(() => {
+    const p = nutritionPrefs && typeof nutritionPrefs === "object" ? nutritionPrefs : {};
+    setProtein(p.proteinG != null ? String(p.proteinG) : "");
+    setKcal(p.kcal != null ? String(p.kcal) : "");
+  }, [nutritionPrefs]);
+
+  const commitField = (key, val, min, max) => {
+    if (!setNutritionPrefs) return;
+    const next = { ...(nutritionPrefs && typeof nutritionPrefs === "object" ? nutritionPrefs : {}) };
+    if (val.trim() === "") {
+      delete next[key];
+      setNutritionPrefs(next);
+      return;
+    }
+    const n = parseInt(val, 10);
+    if (Number.isFinite(n) && n >= min && n <= max) {
+      next[key] = n;
+      setNutritionPrefs(next);
+    }
+  };
+
+  const resetDefaults = () => {
+    if (!setNutritionPrefs) return;
+    setNutritionPrefs({});
+  };
+
+  const autoSourceText = targets.weightKg != null
+    ? `${targets.weightKg.toFixed(1).replace(".", ",")} kg (${targets.weightWeekStart ? `Google Health · sem. ${fmtShort(targets.weightWeekStart)}` : "Google Health"}) · 2,1 g/kg y 35 kcal/kg`
+    : "valores base sin peso en Google Health (140 g y 2 300 kcal)";
+
+  const inputCls = "mt-1 min-h-[44px] w-full min-w-0 rounded-xl border border-line bg-surface3 px-3 py-2 font-mono text-base font-bold tabular-nums text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none";
+
+  return (
+    <div>
+      <SectionTitle
+        aside={
+          <button
+            type="button"
+            onClick={resetDefaults}
+            disabled={!targets.isCustom}
+            className="inline-flex items-center gap-1 rounded-full bg-surface2 px-3 py-1.5 text-xs font-medium text-muted transition hover:bg-line hover:text-fg disabled:opacity-40"
+          >
+            <RotateCcw size={13} aria-hidden="true" />
+            Restablecer
+          </button>
+        }
+      >
+        Nutrición
+      </SectionTitle>
+      <Card className="min-w-0">
+        <div className="flex items-start gap-2">
+          <Utensils size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+          <p className="text-sm text-muted">
+            Fija tus metas diarias de proteína y calorías o déjalas vacías para usar el cálculo automático según tu peso más reciente.
+          </p>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="block min-w-0 text-xs text-muted">
+            Proteína diaria (g)
+            <input
+              type="number"
+              name="nutritionProteinG"
+              inputMode="numeric"
+              min="40"
+              max="350"
+              value={protein}
+              onChange={(e) => {
+                setProtein(e.target.value);
+                commitField("proteinG", e.target.value, 40, 350);
+              }}
+              placeholder={`Auto: ${targets.autoProteinG}`}
+              className={inputCls}
+            />
+            <span className="mt-0.5 block text-[11px] text-muted">
+              {targets.proteinSource === "manual" ? "Manual" : "Automática"} · 40–350 g
+            </span>
+          </label>
+
+          <label className="block min-w-0 text-xs text-muted">
+            Calorías diarias (kcal)
+            <input
+              type="number"
+              name="nutritionKcal"
+              inputMode="numeric"
+              min="1000"
+              max="6000"
+              step="50"
+              value={kcal}
+              onChange={(e) => {
+                setKcal(e.target.value);
+                commitField("kcal", e.target.value, 1000, 6000);
+              }}
+              placeholder={`Auto: ${targets.autoKcal}`}
+              className={inputCls}
+            />
+            <span className="mt-0.5 block text-[11px] text-muted">
+              {targets.kcalSource === "manual" ? "Manual" : "Automática"} · 1000–6000 kcal
+            </span>
+          </label>
+        </div>
+
+        <div className="mt-3 space-y-1.5 rounded-2xl border border-line bg-surface3 px-3.5 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-muted">Meta activa</span>
+            <span className="font-mono font-bold tabular-nums text-fg">
+              {fmtInt(targets.proteinG)} g prot · {fmtInt(targets.kcal)} kcal
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-muted">Meta automática</span>
+            <span className="font-mono font-semibold tabular-nums text-muted">
+              {fmtInt(targets.autoProteinG)} g · {fmtInt(targets.autoKcal)} kcal
+            </span>
+          </div>
+          <p className="pt-0.5 text-[11px] leading-snug text-muted">
+            Calculada con {autoSourceText}.
+          </p>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 export function SettingsView({
   habitDefs,
   setHabitDefs,
   reminderCard,
   healthPrefs,
   setHealthPrefs,
+  health = [],
+  nutritionPrefs = {},
+  setNutritionPrefs = null,
   weeklyEmail = null,
   onSendWeeklyEmail = null,
   onDismissWeeklyEmailMessage = null,
@@ -748,6 +883,8 @@ export function SettingsView({
       <DopamineEditor defs={dopamineDefs} setDefs={setDopamineDefs} identities={idList} />
 
       <HealthPrefsCard healthPrefs={healthPrefs} setHealthPrefs={setHealthPrefs} />
+
+      <NutritionPrefsCard health={health} nutritionPrefs={nutritionPrefs} setNutritionPrefs={setNutritionPrefs} />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0">
