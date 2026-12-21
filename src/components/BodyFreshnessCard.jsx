@@ -167,7 +167,7 @@ export function BodyFreshnessCard({
   const colorFor = (group) => {
     const g = shownGroups.find((x) => x.group === group);
     if (!g) return null;
-    if (!g.trained && !g.manual) return { fill: "rgb(255 255 255)", opacity: 0.1, title: `${g.label}: sin entrenar en 7 días` };
+    if (!g.trained && !g.manual) return { fill: "var(--line)", opacity: 0.85, title: `${g.label}: sin entrenar en 7 días` };
     return { fill: TONE_RGB[FRESH_STATUS[g.status].tone], opacity: 0.35 + 0.6 * (g.pct / 100), title: `${g.label}: ${g.pct} %` };
   };
 
@@ -191,7 +191,7 @@ export function BodyFreshnessCard({
       <Card className="min-w-0">
         {canProject && (
           <div
-            className="mb-3 grid grid-cols-2 gap-1 rounded-2xl bg-white/[0.05] p-1"
+            className="mb-3 grid grid-cols-2 gap-1 rounded-2xl bg-surface3 p-1"
             role="group"
             aria-label="Horizonte de frescura muscular"
           >
@@ -206,8 +206,8 @@ export function BodyFreshnessCard({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setHorizon(opt.id)}
-                  className={`min-h-[44px] rounded-xl px-3 text-xs font-semibold transition ${
-                    active ? "bg-white/[0.12] text-fg" : "text-muted hover:text-fg"
+                  className={`min-h-[44px] rounded-xl px-3 text-xs font-semibold transition-colors ${
+                    active ? "bg-surface2 text-fg" : "text-muted hover:text-fg"
                   }`}
                 >
                   {opt.label}
@@ -224,8 +224,8 @@ export function BodyFreshnessCard({
             onClick={() => setAssumePlannedToday((v) => !v)}
             className={`mb-3 flex min-h-[44px] w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2 text-left transition active:scale-[0.99] ${
               assumePlannedToday
-                ? "bg-accent/15 ring-1 ring-inset ring-accent/45"
-                : "bg-white/[0.05] hover:bg-white/[0.08]"
+                ? "bg-accent/12 ring-1 ring-inset ring-accent/45"
+                : "bg-surface3 hover:bg-surface2"
             }`}
           >
             <div className="min-w-0 flex-1">
@@ -235,12 +235,12 @@ export function BodyFreshnessCard({
             <span
               aria-hidden="true"
               className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
-                assumePlannedToday ? "bg-accent" : "bg-white/[0.16]"
+                assumePlannedToday ? "bg-accent" : "bg-line"
               }`}
             >
               <span
-                className={`inline-block h-4 w-4 rounded-full bg-surface shadow transition-transform ${
-                  assumePlannedToday ? "translate-x-6" : "translate-x-1"
+                className={`inline-block h-4 w-4 rounded-full bg-fg shadow transition-transform ${
+                  assumePlannedToday ? "translate-x-6 bg-accentInk" : "translate-x-1"
                 }`}
               />
             </span>
@@ -254,12 +254,12 @@ export function BodyFreshnessCard({
                 type="button"
                 onClick={() => setOpenMuscles(true)}
                 aria-label="Abrir detalle de grupos musculares"
-                className="block w-full rounded-2xl bg-white/[0.03] p-1.5 transition hover:bg-white/[0.06] active:scale-[0.98]"
+                className="block w-full rounded-2xl bg-surface3 p-1.5 transition hover:bg-surface2 active:scale-[0.98]"
               >
                 <BodyMap side={bodySide} showLabels={false} colorFor={colorFor} className="mx-auto w-[108px]" />
               </button>
               <div
-                className="grid grid-cols-2 gap-1 rounded-xl bg-white/[0.05] p-1"
+                className="grid grid-cols-2 gap-1 rounded-xl bg-surface3 p-1"
                 role="group"
                 aria-label="Lado del cuerpo"
               >
@@ -274,8 +274,8 @@ export function BodyFreshnessCard({
                       type="button"
                       aria-pressed={active}
                       onClick={() => setBodySide(s.id)}
-                      className={`min-h-[44px] rounded-lg px-1 text-[11px] font-semibold transition ${
-                        active ? "bg-white/[0.12] text-fg" : "text-muted hover:text-fg"
+                      className={`min-h-[44px] rounded-lg px-1 text-[11px] font-semibold transition-colors ${
+                        active ? "bg-surface2 text-fg" : "text-muted hover:text-fg"
                       }`}
                     >
                       {s.label}
@@ -289,7 +289,7 @@ export function BodyFreshnessCard({
               type="button"
               onClick={() => setOpenMuscles(true)}
               aria-label="Abrir detalle de grupos musculares"
-              className="w-[144px] shrink-0 rounded-2xl bg-white/[0.03] p-1.5 transition hover:bg-white/[0.06] active:scale-[0.98]"
+              className="w-[144px] shrink-0 rounded-2xl bg-surface3 p-1.5 transition hover:bg-surface2 active:scale-[0.98]"
             >
               <BodyMap side="both" showLabels={false} colorFor={colorFor} className="w-full" />
             </button>
@@ -327,7 +327,7 @@ export function BodyFreshnessCard({
             <button
               type="button"
               onClick={() => setOpenMuscles(true)}
-              className="inline-flex min-h-[44px] w-full items-center justify-between rounded-xl bg-white/[0.06] px-3 text-xs font-semibold text-accent transition hover:bg-white/[0.11] active:scale-[0.99]"
+              className="inline-flex min-h-[44px] w-full items-center justify-between rounded-full bg-surface2 px-4 text-xs font-semibold text-fg transition-colors hover:bg-line active:scale-[0.99]"
             >
               <span>Ver grupos</span>
               <ChevronRight size={15} aria-hidden="true" />
@@ -337,7 +337,7 @@ export function BodyFreshnessCard({
 
         {isTomorrow && (
           <>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl bg-white/[0.04] px-3 py-2 text-xs text-muted">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl bg-surface3 px-3 py-2 text-xs text-muted">
               <span className="inline-flex items-center gap-1.5">
                 <CalendarClock size={13} className="shrink-0 text-cool" aria-hidden="true" />
                 <span>
@@ -375,7 +375,7 @@ export function BodyFreshnessCard({
                     <>
                       <div className="flex min-w-0 flex-1 items-center gap-2">
                         <span className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold ${
-                          opt.isLow ? "bg-cool/15 text-cool" : "bg-white/[0.08] text-accent"
+                          opt.isLow ? "bg-cool/12 text-cool" : "bg-surface2 text-accent"
                         }`}>
                           {codeLabel}
                         </span>
@@ -384,12 +384,12 @@ export function BodyFreshnessCard({
                           {(opt.planned || opt.isLow) && (
                             <div className="mt-0.5 flex flex-wrap items-center gap-1">
                               {opt.planned && (
-                                <span className="rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent">
+                                <span className="rounded-full bg-accent/12 px-1.5 py-0.5 text-[10px] font-semibold text-accent">
                                   En tu plan
                                 </span>
                               )}
                               {opt.isLow && (
-                                <span className="rounded-full bg-cool/15 px-1.5 py-0.5 text-[10px] font-semibold text-cool">
+                                <span className="rounded-full bg-cool/12 px-1.5 py-0.5 text-[10px] font-semibold text-cool">
                                   Sin impacto
                                 </span>
                               )}
@@ -413,12 +413,12 @@ export function BodyFreshnessCard({
                         <button
                           type="button"
                           onClick={() => onPickRoutine(opt.rid)}
-                          className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-2xl bg-white/[0.05] px-3 py-2 text-left transition hover:bg-white/[0.09] active:scale-[0.99]"
+                          className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-2xl bg-surface3 px-3 py-2 text-left transition-colors hover:bg-surface2 active:scale-[0.99]"
                         >
                           {inner}
                         </button>
                       ) : (
-                        <div className="flex min-h-[44px] items-center justify-between gap-2 rounded-2xl bg-white/[0.05] px-3 py-2">
+                        <div className="flex min-h-[44px] items-center justify-between gap-2 rounded-2xl bg-surface3 px-3 py-2">
                           {inner}
                         </div>
                       )}

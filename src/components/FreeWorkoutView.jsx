@@ -162,7 +162,7 @@ function FreeExerciseCard({
     <Card as="article" className={`transition-colors ${validCount > 0 ? "ring-1 ring-inset ring-good/30" : ""}`}>
       <div className="flex items-start gap-2.5">
         <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl font-mono text-base font-bold ${
-          validCount > 0 ? "bg-good/15 text-good" : "bg-white/[0.07] text-accent"
+          validCount > 0 ? "bg-good/12 text-good" : "bg-surface2 text-accent"
         }`}>
           {supersetBadge || (index + 1)}
         </div>
@@ -184,7 +184,7 @@ function FreeExerciseCard({
             disabled={index === 0}
             aria-label={`Subir ${ex.name}`}
             title="Subir"
-            className="grid h-9 w-9 place-items-center rounded-xl text-muted transition hover:bg-white/[0.08] hover:text-fg disabled:pointer-events-none disabled:opacity-30"
+            className="grid h-9 w-9 place-items-center rounded-xl text-muted transition hover:bg-surface2 hover:text-fg disabled:pointer-events-none disabled:opacity-30"
           >
             <ChevronUp size={17} />
           </button>
@@ -194,7 +194,7 @@ function FreeExerciseCard({
             disabled={index >= totalCount - 1}
             aria-label={`Bajar ${ex.name}`}
             title="Bajar"
-            className="grid h-9 w-9 place-items-center rounded-xl text-muted transition hover:bg-white/[0.08] hover:text-fg disabled:pointer-events-none disabled:opacity-30"
+            className="grid h-9 w-9 place-items-center rounded-xl text-muted transition hover:bg-surface2 hover:text-fg disabled:pointer-events-none disabled:opacity-30"
           >
             <ChevronDown size={17} />
           </button>
@@ -226,7 +226,7 @@ function FreeExerciseCard({
           return (
             <div key={i} className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1.25fr)_2.5rem] items-center gap-2">
               <div className={`grid h-8 w-8 place-items-center rounded-full font-mono text-xs font-bold ${
-                hasReps ? "bg-accent text-accentInk" : "bg-white/[0.07] text-muted"
+                hasReps ? "bg-accent text-accentInk" : "bg-surface2 text-muted"
               }`}>
                 {i + 1}
               </div>
@@ -238,7 +238,7 @@ function FreeExerciseCard({
                 onChange={(e) => updateRow(i, "reps", e.target.value)}
                 placeholder={setRepsHint}
                 aria-label={`${ex.name}, serie ${i + 1}: repeticiones`}
-                className="min-h-[44px] w-full min-w-0 rounded-xl border border-line bg-white/[0.06] px-2.5 text-center font-mono text-base font-bold tabular-nums text-fg placeholder:text-muted/45 focus:border-accent focus:outline-none"
+                className="min-h-[44px] w-full min-w-0 rounded-xl border border-line bg-surface3 px-2.5 text-center font-mono text-base font-bold tabular-nums text-fg placeholder:text-muted/45 focus:border-accent focus:outline-none"
               />
               <input
                 type="text"
@@ -248,7 +248,7 @@ function FreeExerciseCard({
                 onChange={(e) => updateRow(i, "load", e.target.value)}
                 placeholder={loadPlaceholder}
                 aria-label={`${ex.name}, serie ${i + 1}: carga`}
-                className="min-h-[44px] w-full min-w-0 rounded-xl border border-line bg-white/[0.06] px-2.5 font-mono text-base font-bold text-fg placeholder:text-muted/45 focus:border-accent focus:outline-none"
+                className="min-h-[44px] w-full min-w-0 rounded-xl border border-line bg-surface3 px-2.5 font-mono text-base font-bold text-fg placeholder:text-muted/45 focus:border-accent focus:outline-none"
               />
               <button
                 type="button"
@@ -269,7 +269,7 @@ function FreeExerciseCard({
           <button
             type="button"
             onClick={addSetRow}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white/[0.07] px-3.5 py-2 text-xs font-semibold text-fg transition hover:bg-white/[0.12] hover:text-accent"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-surface2 px-3.5 py-2 text-xs font-semibold text-fg transition-colors hover:bg-line hover:text-accent"
           >
             <Plus size={14} />Serie
           </button>
@@ -277,7 +277,7 @@ function FreeExerciseCard({
             <button
               type="button"
               onClick={() => onStartRest(ex.rest || 90)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-2 text-xs font-semibold text-muted transition hover:bg-accent/15 hover:text-accent"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-surface2 px-3 py-2 text-xs font-semibold text-muted transition-colors hover:bg-accent/12 hover:text-accent"
               aria-label={`Iniciar descanso de ${ex.rest || 90} segundos`}
             >
               <Timer size={14} />Desc. {ex.rest || 90}s
@@ -296,7 +296,7 @@ function FreeExerciseCard({
             <button
               type="button"
               onClick={onUnlink}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-2 text-xs font-semibold text-muted transition hover:bg-warn/15 hover:text-warn"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-surface2 px-3 py-2 text-xs font-semibold text-muted transition-colors hover:bg-warn/12 hover:text-warn"
             >
               <Unlink2 size={14} />Separar superset
             </button>
@@ -331,7 +331,7 @@ function FreeExerciseCard({
                 type="button"
                 onClick={() => setTipsOpen((o) => !o)}
                 aria-expanded={tipsOpen}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-muted transition hover:bg-white/[0.07] hover:text-fg"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-muted transition hover:bg-surface2 hover:text-fg"
               >
                 <HelpCircle size={14} aria-hidden="true" />
                 <span>Ver tips</span>
@@ -347,7 +347,7 @@ function FreeExerciseCard({
             onChange={(e) => handleNoteChange(e.target.value)}
             onBlur={() => flushNote()}
             placeholder="Tus notas: asiento, agarre, rodilla, sensaciones…"
-            className="note-input mt-1.5 w-full rounded-xl border border-line bg-white/[0.04] px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
+            className="note-input mt-1.5 w-full rounded-xl border border-line bg-surface3 px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
           />
           {tipsOpen && (
             <ul className="mt-2 space-y-1.5 border-t border-line pt-2 text-sm text-muted">
@@ -450,7 +450,7 @@ export function FreeWorkoutView({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[13px] font-medium text-muted">Libre · a tu ritmo</div>
-            <h1 className="mt-0.5 text-[30px] font-bold leading-tight tracking-tight sm:text-[34px]">Entreno libre</h1>
+            <h1 className="mt-0.5 text-[30px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[34px]">Entreno libre</h1>
             <p className="mt-1 max-w-prose text-sm text-muted">
               Arma tu sesión de hoy eligiendo ejercicios de la biblioteca o creando los tuyos.
             </p>
@@ -515,7 +515,7 @@ export function FreeWorkoutView({
                 return (
                   <section
                     key={`free-ss-${block.key}-${block.pair.join("-")}`}
-                    className="min-w-0 rounded-3xl border border-accent/20 bg-white/[0.025] p-2.5 sm:p-3 2xl:col-span-2"
+                    className="min-w-0 rounded-3xl border border-accent/25 bg-surface3/70 p-2.5 sm:p-3 2xl:col-span-2"
                   >
                     <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
@@ -526,7 +526,7 @@ export function FreeWorkoutView({
                         <button
                           type="button"
                           onClick={() => onToggleSuperset(block.pair[0], block.pair[1])}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-muted transition hover:bg-warn/15 hover:text-warn"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-surface2 px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-warn/12 hover:text-warn"
                         >
                           <Unlink2 size={14} />Separar superset
                         </button>

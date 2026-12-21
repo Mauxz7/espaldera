@@ -124,7 +124,7 @@ export function HealthRings({
             onClick={onPrev}
             disabled={!canPrev}
             aria-label="Día anterior"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-fg transition hover:bg-white/[0.12] hover:text-accent disabled:opacity-30"
+            className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full bg-surface2 text-fg transition hover:bg-line hover:text-accent disabled:opacity-30"
           >
             <ChevronLeft size={18} />
           </button>
@@ -137,7 +137,7 @@ export function HealthRings({
               <button
                 type="button"
                 onClick={onToday}
-                className="shrink-0 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-semibold text-accent hover:bg-accent/25"
+                className="shrink-0 rounded-full bg-accent/12 px-2.5 py-1 text-xs font-semibold text-accent hover:bg-accent/20"
               >
                 Hoy
               </button>
@@ -149,7 +149,7 @@ export function HealthRings({
             onClick={onNext}
             disabled={!canNext}
             aria-label="Día siguiente"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-fg transition hover:bg-white/[0.12] hover:text-accent disabled:opacity-30"
+            className="grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full bg-surface2 text-fg transition hover:bg-line hover:text-accent disabled:opacity-30"
           >
             <ChevronRight size={18} />
           </button>
@@ -175,7 +175,7 @@ export function HealthRings({
               onClick={onSyncFitbit}
               disabled={fitbitSyncing}
               aria-busy={fitbitSyncing}
-              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl bg-white/[0.08] px-3 py-1.5 text-xs font-semibold text-fg transition hover:bg-white/[0.14] hover:text-accent active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60"
+              className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full bg-surface2 px-3.5 py-1.5 text-xs font-semibold text-fg transition hover:bg-line hover:text-accent active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60"
             >
               <RefreshCw size={13} className={fitbitSyncing ? "animate-spin text-accent" : "text-accent"} />
               <span>Sincronizar Fitbit</span>
@@ -186,7 +186,7 @@ export function HealthRings({
 
       {/* Aviso discreto y accionable si falta permiso, falló el workflow o Fitbit aún no sube el sueño */}
       {fitbitSync?.error && (
-        <div role="alert" className="rounded-2xl border border-warn/30 bg-warn/10 px-3.5 py-3 text-xs">
+        <div role="alert" className="rounded-2xl border border-warn/30 bg-warn/12 px-3.5 py-3 text-xs">
           <div className="flex items-start gap-2.5">
             <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warn" />
             <div className="min-w-0 flex-1 space-y-1.5">
@@ -196,7 +196,7 @@ export function HealthRings({
                   <button
                     type="button"
                     onClick={onOpenSettings}
-                    className="rounded-lg bg-warn/20 px-2.5 py-1 text-[11px] font-semibold text-warn transition hover:bg-warn/30"
+                    className="rounded-full bg-warn/20 px-2.5 py-1 text-[11px] font-semibold text-warn transition hover:bg-warn/30"
                   >
                     Abrir Ajustes
                   </button>
@@ -206,7 +206,7 @@ export function HealthRings({
                     href={fitbitSync.error.runUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg bg-white/[0.08] px-2.5 py-1 text-[11px] font-semibold text-fg/90 hover:bg-white/[0.14]"
+                    className="inline-flex items-center gap-1 rounded-full bg-surface2 px-2.5 py-1 text-[11px] font-semibold text-fg/90 hover:bg-line"
                   >
                     <ExternalLink size={11} />Ver corrida en GitHub
                   </a>
@@ -218,7 +218,7 @@ export function HealthRings({
                 type="button"
                 onClick={onDismissFitbitMessage}
                 aria-label="Cerrar aviso"
-                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-white/[0.08] hover:text-fg"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface2 hover:text-fg"
               >
                 <X size={14} />
               </button>
@@ -228,7 +228,7 @@ export function HealthRings({
       )}
 
       {!fitbitSync?.error && fitbitSync?.notice && (
-        <div role="status" className="flex items-start gap-2.5 rounded-2xl bg-white/[0.05] px-3.5 py-3 text-xs text-muted">
+        <div role="status" className="flex items-start gap-2.5 rounded-2xl border border-line bg-surface3 px-3.5 py-3 text-xs text-muted">
           <Info size={15} className="mt-0.5 shrink-0 text-cool" />
           <p className="min-w-0 flex-1 leading-relaxed text-fg/90">{fitbitSync.notice.message}</p>
           {onDismissFitbitMessage && (
@@ -236,7 +236,7 @@ export function HealthRings({
               type="button"
               onClick={onDismissFitbitMessage}
               aria-label="Cerrar aviso"
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-white/[0.08] hover:text-fg"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface2 hover:text-fg"
             >
               <X size={14} />
             </button>
@@ -245,13 +245,13 @@ export function HealthRings({
       )}
 
       {/* Hero de 3 anillos interactivos */}
-      <Card glow="good" className="p-3 sm:p-4">
+      <Card className="p-3 sm:p-4">
         <div className="grid grid-cols-3 gap-1 pt-1">
           <button
             type="button"
             onClick={() => onOpenSheet("recovery")}
             aria-label={`Recuperación: ${recScore != null ? `${recScore}%` : "sin datos"}. ${recSub}. Ver detalle`}
-            className="flex min-w-0 flex-col items-center rounded-2xl px-1 py-2 transition hover:bg-white/[0.05] active:scale-[0.98]"
+            className="flex min-w-0 flex-col items-center rounded-2xl px-1 py-2 transition hover:bg-surface3 active:scale-[0.98]"
           >
             <Ring
               value={recScore}
@@ -260,7 +260,7 @@ export function HealthRings({
               srText=""
               label="Recuperación"
               sub={recSub}
-              color={recColor}
+              color={recColor === "good" ? "ready" : recColor}
               size="xl"
             />
           </button>
@@ -269,7 +269,7 @@ export function HealthRings({
             type="button"
             onClick={() => onOpenSheet("sleep")}
             aria-label={`Sueño: ${sleepScore != null ? `${sleepScore}%` : "sin datos"}. ${sleepSub}. Ver detalle`}
-            className="flex min-w-0 flex-col items-center rounded-2xl px-1 py-2 transition hover:bg-white/[0.05] active:scale-[0.98]"
+            className="flex min-w-0 flex-col items-center rounded-2xl px-1 py-2 transition hover:bg-surface3 active:scale-[0.98]"
           >
             <Ring
               value={sleepScore}
@@ -287,7 +287,7 @@ export function HealthRings({
             type="button"
             onClick={() => onOpenSheet("strain")}
             aria-label={`Strain: ${strainScore}%. ${strainSub}. Ver detalle`}
-            className="flex min-w-0 flex-col items-center rounded-2xl px-1 py-2 transition hover:bg-white/[0.05] active:scale-[0.98]"
+            className="flex min-w-0 flex-col items-center rounded-2xl px-1 py-2 transition hover:bg-surface3 active:scale-[0.98]"
           >
             <Ring
               value={strainScore}
@@ -309,7 +309,7 @@ export function HealthRings({
 
       {/* Banner de alerta biométrica (biometrics_off) */}
       {recovery?.alert === "biometrics_off" && (
-        <div role="alert" className="rounded-[22px] border border-warn/30 bg-warn/10 p-4 text-sm">
+        <div role="alert" className="rounded-[22px] border border-warn/30 bg-warn/12 p-4 text-sm">
           <div className="flex items-start gap-2.5">
             <AlertTriangle size={18} className="mt-0.5 shrink-0 text-warn" />
             <div className="min-w-0 flex-1">
@@ -351,7 +351,7 @@ export function HealthRings({
             )}
           </div>
           <div
-            className="relative mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-white/[0.07]"
+            className="relative mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-surface2"
             role="progressbar"
             aria-label="Energy Bank actual"
             aria-valuenow={bankNow ?? 0}
@@ -381,7 +381,7 @@ export function HealthRings({
 
       {/* Aviso discreto si aún no hay vitals sincronizados */}
       {!hasBiometrics && (
-        <div className="flex items-start gap-2.5 rounded-2xl bg-white/[0.05] px-4 py-3 text-xs text-muted">
+        <div className="flex items-start gap-2.5 rounded-2xl border border-line bg-surface3 px-4 py-3 text-xs text-muted">
           <Info size={15} className="mt-0.5 shrink-0 text-cool" />
           <p className="min-w-0 leading-relaxed">
             La Recuperación está en modo <strong className="font-semibold text-fg">Estimada</strong> (sueño y carga reciente). Cuando actualices los scripts en <span className="font-mono text-fg/90">espaldera-data</span> y ejecutes <span className="font-mono text-fg/90">--solo-fitbit</span>, pasará automáticamente a biométrica real (HRV, RHR, SpO₂, FR y temperatura).

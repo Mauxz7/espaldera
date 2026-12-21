@@ -72,7 +72,7 @@ export function FitbitShortcutCard() {
               onChange={(e) => setName(e.target.value)}
               onBlur={commitName}
               placeholder={DEFAULT_FITBIT_SHORTCUT_NAME}
-              className="mt-1.5 w-full rounded-xl border border-line bg-white/[0.06] px-3 py-2.5 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-line bg-surface3 px-3 py-2.5 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
             />
           </label>
 
@@ -81,10 +81,10 @@ export function FitbitShortcutCard() {
               type="button"
               onClick={toggleHidden}
               aria-pressed={!cfg.hidden}
-              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
                 cfg.hidden
-                  ? "bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg"
-                  : "bg-good/15 text-good hover:bg-good/25"
+                  ? "bg-surface2 text-muted hover:bg-line hover:text-fg"
+                  : "bg-good/12 text-good hover:bg-good/20"
               }`}
             >
               {cfg.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -93,7 +93,7 @@ export function FitbitShortcutCard() {
 
             <a
               href={shortcutUrl}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white/[0.07] px-3.5 py-2 text-xs font-medium text-fg/85 hover:bg-white/[0.12]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-surface2 px-4 py-2 text-xs font-medium text-fg/85 hover:bg-line"
             >
               <ExternalLink size={13} />
               Probar «{cfg.name}»
@@ -101,7 +101,7 @@ export function FitbitShortcutCard() {
           </div>
         </div>
 
-        <details className="group mt-3 rounded-2xl bg-white/[0.05] p-3.5 text-xs text-muted">
+        <details className="group mt-3 rounded-2xl border border-line bg-surface3 p-3.5 text-xs text-muted">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-fg">
             <span className="inline-flex items-center gap-1.5">
               <Watch size={14} className="shrink-0 text-accent" />

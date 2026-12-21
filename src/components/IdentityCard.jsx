@@ -42,7 +42,7 @@ export function IdentityCard({ wp, log, habits, habitDefs, setLog = null, workou
                     <span className="font-bold text-fg">{r.votes}</span> {r.votes === 1 ? "voto" : "votos"}
                   </span>
                 </div>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden="true">
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface2" aria-hidden="true">
                   <div
                     className="h-full rounded-full transition-all duration-500"
                     style={{ width: `${(r.votes / max) * 100}%`, backgroundColor: `rgb(var(--c-${r.color}))` }}

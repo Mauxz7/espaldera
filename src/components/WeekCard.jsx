@@ -17,7 +17,7 @@ export function WeekCard({ wp, log, routineVariants }) {
         aside={
           <button
             onClick={wp.shuffle}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-white/[0.08] px-3 py-1.5 text-xs font-semibold text-fg transition hover:bg-white/[0.14] hover:text-accent"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-surface2 px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:bg-line"
           >
             <Shuffle size={13} />Reacomodar
           </button>
@@ -37,7 +37,7 @@ export function WeekCard({ wp, log, routineVariants }) {
             const ring = l ? (routineById(l.r, undefined, l.v).low ? "bg-cool text-bg" : "bg-accent text-accentInk")
               : viaFitbit ? "bg-good text-bg"
               : planned ? `border border-dashed ${missed ? "border-line text-muted/60" : "border-accent text-accent"}`
-              : isToday ? "border border-line text-muted" : "bg-white/[0.07] text-muted";
+              : isToday ? "border border-line text-muted" : "bg-surface2 text-muted";
             return (
               <div key={k} className="text-center">
                 <div className={`text-[10px] ${isToday ? "font-semibold text-accent" : "text-muted"}`}>{DAYS[i]}</div>
@@ -47,11 +47,11 @@ export function WeekCard({ wp, log, routineVariants }) {
                   {fit && <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full border border-surface bg-good text-bg"><Watch size={9} strokeWidth={2.5} /></span>}
                 </div>
                 <button onClick={() => wp.toggleOffice(i)} aria-pressed={wp.office[i]} aria-label={`${DAYS_LONG[i]}: ${wp.office[i] ? "oficina" : "casa"}. Tocar para cambiar`} title={wp.office[i] ? "Oficina" : "Casa"}
-                  className={`mx-auto mt-1 grid h-7 w-7 place-items-center rounded-lg transition ${wp.office[i] ? "bg-warn/15 text-warn" : "bg-white/[0.07] text-muted hover:bg-white/[0.12]"}`}>
+                  className={`mx-auto mt-1 grid h-7 w-7 place-items-center rounded-lg transition ${wp.office[i] ? "bg-warn/12 text-warn" : "bg-surface2 text-muted hover:bg-line"}`}>
                   {wp.office[i] ? <Building2 size={13} /> : <Home size={13} />}
                 </button>
                 <button onClick={() => wp.toggleNight(i)} aria-pressed={wp.night[i]} aria-label={`${DAYS_LONG[i]}: noche ${wp.night[i] ? "libre, sin clase" : "con clase"}. Tocar para cambiar`} title={wp.night[i] ? "Noche libre" : "Noche con clase"}
-                  className={`mx-auto mt-1 grid h-7 w-7 place-items-center rounded-lg transition ${wp.night[i] ? "bg-cool/15 text-cool" : "bg-white/[0.07] text-muted/60 hover:bg-white/[0.12]"}`}>
+                  className={`mx-auto mt-1 grid h-7 w-7 place-items-center rounded-lg transition ${wp.night[i] ? "bg-cool/12 text-cool" : "bg-surface2 text-muted/60 hover:bg-line"}`}>
                   <Moon size={13} />
                 </button>
               </div>
@@ -79,7 +79,7 @@ export function WeekCard({ wp, log, routineVariants }) {
             </ul>
           </div>
         )}
-        <div className="mt-3 space-y-1 rounded-2xl bg-white/[0.05] px-3.5 py-2.5 text-xs">
+        <div className="mt-3 space-y-1 rounded-2xl bg-surface3 px-3.5 py-2.5 text-xs">
           <div><span className="text-muted">Hoy:</span> {line(t)}</div>
           <div><span className="text-muted">Mañana:</span> {line(tm)}</div>
         </div>

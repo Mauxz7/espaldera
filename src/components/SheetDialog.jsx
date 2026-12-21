@@ -76,7 +76,7 @@ export function SheetDialog({
             <button
               type="button"
               onClick={() => dialogRef.current?.close()}
-              className="grid h-11 w-11 min-h-[44px] min-w-[44px] place-items-center rounded-full bg-white/[0.07] text-muted transition hover:bg-white/[0.12] hover:text-fg"
+              className="grid h-11 w-11 min-h-[44px] min-w-[44px] place-items-center rounded-full bg-surface2 text-muted transition-colors hover:bg-line hover:text-fg"
               aria-label="Cerrar"
             >
               <X size={20} aria-hidden="true" />

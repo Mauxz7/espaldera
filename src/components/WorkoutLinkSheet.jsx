@@ -129,14 +129,14 @@ export function WorkoutLinkSheet({
                 aria-pressed={active}
                 className={`flex min-h-[44px] w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition active:scale-[0.99] ${
                   active
-                    ? "bg-accent/15 ring-1 ring-inset ring-accent/55"
-                    : "bg-white/[0.05] hover:bg-white/[0.09]"
+                    ? "bg-accent/12 ring-1 ring-inset ring-accent/55"
+                    : "bg-surface3 hover:bg-surface2"
                 }`}
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {opt.tag && (
-                      <span className="inline-flex rounded-md bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] font-bold text-accent">
+                      <span className="inline-flex rounded-md bg-surface2 px-1.5 py-0.5 font-mono text-[10px] font-bold text-accent">
                         {opt.tag}
                       </span>
                     )}
@@ -144,7 +144,7 @@ export function WorkoutLinkSheet({
                       {opt.label}
                     </span>
                     {statusText && (
-                      <span className="rounded-full bg-good/15 px-2 py-0.5 text-[10px] font-semibold text-good">
+                      <span className="rounded-full bg-good/12 px-2 py-0.5 text-[10px] font-semibold text-good">
                         {statusText}
                       </span>
                     )}
@@ -164,7 +164,7 @@ export function WorkoutLinkSheet({
             className={`rounded-2xl px-3.5 py-2.5 text-xs leading-snug ${
               activeValue === "d3"
                 ? "bg-good/12 text-good"
-                : "bg-white/[0.05] text-muted"
+                : "bg-surface3 text-muted"
             }`}
           >
             Cuenta para tu meta semanal de Cardio sin subir tu nivel de running.

@@ -109,7 +109,7 @@ export function DopamineCard() {
                         onClick={() => adjust(it.id, -1)}
                         disabled={it.today <= 0}
                         aria-label={`Deshacer último toque de ${it.label}`}
-                        className="grid min-h-[44px] min-w-[44px] place-items-center rounded-xl bg-white/[0.07] px-2.5 font-mono text-xs font-bold text-muted transition hover:bg-white/[0.12] hover:text-fg active:scale-95 disabled:pointer-events-none disabled:opacity-30"
+                        className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-surface2 px-2.5 font-mono text-xs font-bold text-muted transition hover:bg-line hover:text-fg active:scale-95 disabled:pointer-events-none disabled:opacity-30"
                       >
                         −1
                       </button>
@@ -117,7 +117,7 @@ export function DopamineCard() {
                         type="button"
                         onClick={() => adjust(it.id, 1)}
                         aria-label={`Sumar 1 a ${it.label}`}
-                        className="grid min-h-[44px] min-w-[44px] place-items-center rounded-xl bg-good/15 px-2.5 font-mono text-xs font-bold text-good transition hover:bg-good/25 active:scale-95"
+                        className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-good/12 px-2.5 font-mono text-xs font-bold text-good transition hover:bg-good/20 active:scale-95"
                       >
                         +1
                       </button>
@@ -166,7 +166,7 @@ export function DopamineCard() {
                       onClick={() => adjust(it.id, -1)}
                       disabled={it.today <= 0}
                       aria-label={`Deshacer último toque de ${it.label}`}
-                      className="grid min-h-[44px] min-w-[44px] place-items-center rounded-xl bg-white/[0.07] px-2.5 font-mono text-xs font-bold text-muted transition hover:bg-white/[0.12] hover:text-fg active:scale-95 disabled:pointer-events-none disabled:opacity-30"
+                      className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-surface2 px-2.5 font-mono text-xs font-bold text-muted transition hover:bg-line hover:text-fg active:scale-95 disabled:pointer-events-none disabled:opacity-30"
                     >
                       −1
                     </button>
@@ -174,10 +174,10 @@ export function DopamineCard() {
                       type="button"
                       onClick={() => adjust(it.id, 1)}
                       aria-label={`Sumar 1 a ${it.label}`}
-                      className={`grid min-h-[44px] min-w-[44px] place-items-center rounded-xl px-2.5 font-mono text-xs font-bold transition active:scale-95 ${
+                      className={`grid min-h-[44px] min-w-[44px] place-items-center rounded-full px-2.5 font-mono text-xs font-bold transition active:scale-95 ${
                         it.overLimit
                           ? "bg-warn/20 text-warn hover:bg-warn/30"
-                          : "bg-white/[0.07] text-fg hover:bg-warn/15 hover:text-warn"
+                          : "bg-surface2 text-fg hover:bg-warn/12 hover:text-warn"
                       }`}
                     >
                       +1

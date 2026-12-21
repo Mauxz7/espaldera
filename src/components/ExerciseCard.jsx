@@ -78,14 +78,14 @@ export function SwapModal({ ex, week, totalSets = null, current, skipped = false
     const rirNew = effRir({ rir: item.rir }, week);
     return (
       <button key={isOriginal ? "original" : item.id} type="button" onClick={() => onPick(isOriginal ? null : item.id)} aria-pressed={active}
-        className={`w-full rounded-2xl p-3.5 text-left transition ${active ? "bg-accent/12 ring-1 ring-inset ring-accent/50" : "bg-white/[0.05] hover:bg-white/[0.09]"}`}>
+        className={`w-full rounded-2xl p-3.5 text-left transition-colors ${active ? "bg-accent/12 ring-1 ring-inset ring-accent/50" : "bg-surface3 hover:bg-surface2"}`}>
         <div className="flex flex-wrap items-center gap-1.5">
           {isOriginal ? <Chip>Original</Chip> : <Chip tone={item.kind === "eq" ? "good" : "cool"}>{badgeText || SUB_KIND[item.kind]}</Chip>}
           {active && <Chip tone="accent"><Check size={11} />En uso</Chip>}
         </div>
         <div className="mt-1.5 text-[15px] font-semibold leading-snug">{item.name}</div>
         <div className="mt-1 flex flex-wrap gap-1.5">{item.eq.map((e) => <Chip key={e}>{EQ[e]}</Chip>)}</div>
-        <div className="mt-2 grid grid-cols-3 gap-2 rounded-xl bg-white/[0.05] px-3 py-2 text-center font-mono text-xs font-bold">
+        <div className="mt-2 grid grid-cols-3 gap-2 rounded-xl bg-surface2 px-3 py-2 text-center font-mono text-xs font-bold">
           <div><div className="font-sans text-[11px] font-medium text-muted">Reps</div><div className={!isOriginal && item.reps !== ex.reps ? "text-accent" : ""}>{item.reps}</div></div>
           <div><div className="font-sans text-[11px] font-medium text-muted">Tempo</div><div className={!isOriginal && item.tempo !== ex.tempo ? "text-accent" : ""}>{item.tempo}</div></div>
           <div><div className="font-sans text-[11px] font-medium text-muted">RIR</div><div className={!isOriginal && rirNew !== rirOrig ? "text-accent" : ""}>{isOriginal ? rirOrig : rirNew}</div></div>
@@ -118,7 +118,7 @@ export function SwapModal({ ex, week, totalSets = null, current, skipped = false
             <h2 id={titleId} className="mt-0.5 text-2xl font-bold leading-tight tracking-tight">{ex.name}</h2>
             <p className="mt-1 text-xs text-muted">Las series se mantienen ({totalSets != null ? totalSets : effSets(ex, week)}). Reps, tempo y RIR se ajustan solos.</p>
           </div>
-          <button type="button" onClick={() => dialogRef.current?.close()} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg" aria-label="Cerrar"><X size={20} /></button>
+          <button type="button" onClick={() => dialogRef.current?.close()} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface2 text-muted hover:bg-line hover:text-fg" aria-label="Cerrar"><X size={20} /></button>
         </div>
 
         <div role="tablist" aria-label="Opciones de sustitución" onKeyDown={handleTabKeyDown} className="mb-3 flex shrink-0 gap-2 border-b border-line pb-2">
@@ -142,12 +142,12 @@ export function SwapModal({ ex, week, totalSets = null, current, skipped = false
             <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto pb-1">
               {patternKeys.map((k) => (
                 <button key={k} type="button" onClick={() => setPatternFilter(k)} aria-pressed={patternFilter === k}
-                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition ${patternFilter === k ? "bg-accent/15 text-accent" : "bg-white/[0.07] text-muted hover:text-fg"}`}>
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${patternFilter === k ? "bg-accent/12 text-accent" : "bg-surface2 text-muted hover:text-fg"}`}>
                   {PATTERNS[k]}
                 </button>
               ))}
               <button type="button" onClick={() => setPatternFilter("all")} aria-pressed={patternFilter === "all"}
-                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition ${patternFilter === "all" ? "bg-accent/15 text-accent" : "bg-white/[0.07] text-muted hover:text-fg"}`}>
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${patternFilter === "all" ? "bg-accent/12 text-accent" : "bg-surface2 text-muted hover:text-fg"}`}>
                 Todos
               </button>
             </div>
@@ -167,7 +167,7 @@ export function SwapModal({ ex, week, totalSets = null, current, skipped = false
         {onSkip && (
           <div className="mt-3 shrink-0 border-t border-line pt-3">
             <button type="button" onClick={() => { onSkip(); dialogRef.current?.close(); }}
-              className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold transition ${skipped ? "bg-accent/15 text-accent hover:bg-accent/25" : "bg-white/[0.07] text-muted hover:bg-warn/15 hover:text-warn"}`}>
+              className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition-colors ${skipped ? "bg-accent/12 text-accent hover:bg-accent/20" : "bg-surface2 text-muted hover:bg-warn/12 hover:text-warn"}`}>
               {skipped ? <><RotateCcw size={14} />Restaurar este bloque hoy</> : <><SkipForward size={14} />Saltar este bloque hoy</>}
             </button>
           </div>
@@ -320,13 +320,13 @@ export function ExerciseCard({
     return (
       <Card as="article" className="opacity-70 border-dashed">
         <div className="flex items-center gap-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/[0.07] font-mono text-base font-bold text-muted">{ex.block}</div>
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface2 font-mono text-base font-bold text-muted">{ex.block}</div>
           <div className="min-w-0 flex-1">
             <h3 className="truncate text-base font-medium text-muted line-through">{ex.name}</h3>
             <div className="text-xs text-muted">Saltado hoy · no cuenta en el progreso</div>
           </div>
           {onSkip && (
-            <button type="button" onClick={onSkip} className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-white/[0.08] px-3 py-2 text-xs font-semibold text-fg hover:bg-white/[0.14] hover:text-accent">
+            <button type="button" onClick={onSkip} className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-surface2 px-3.5 py-2 text-xs font-semibold text-fg hover:bg-line">
               <RotateCcw size={13} />Restaurar
             </button>
           )}
@@ -434,7 +434,7 @@ export function ExerciseCard({
   return (
     <Card as="article" className={`transition-colors ${complete ? "ring-1 ring-inset ring-good/35" : alt ? "ring-1 ring-inset ring-cool/35" : ""}`}>
       <div className="flex items-start gap-3">
-        <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl font-mono text-base font-bold ${complete ? "bg-good/15 text-good" : "bg-white/[0.07] text-accent"}`}>{ex.block}</div>
+        <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl font-mono text-base font-bold ${complete ? "bg-good/12 text-good" : "bg-surface2 text-accent"}`}>{ex.block}</div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <h3 className="text-base font-semibold leading-snug text-fg">{ex.name}</h3>
@@ -466,13 +466,13 @@ export function ExerciseCard({
             </button>
           )}
           {onFocus && (
-            <button type="button" onClick={onFocus} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-white/[0.08] hover:text-accent" aria-label={`Abrir ${ex.name} en modo entreno`} title="Modo entreno desde aquí">
+            <button type="button" onClick={onFocus} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-surface2 hover:text-accent" aria-label={`Abrir ${ex.name} en modo entreno`} title="Modo entreno desde aquí">
               <Maximize2 size={18} />
             </button>
           )}
         </div>
       </div>
-      <dl className="mt-3 grid grid-cols-[0.85fr_1.55fr_0.6fr_1.2fr] gap-2 rounded-2xl bg-white/[0.05] px-3 py-2.5 text-center">
+      <dl className="mt-3 grid grid-cols-[0.85fr_1.55fr_0.6fr_1.2fr] gap-2 rounded-2xl bg-surface3 px-3 py-2.5 text-center">
         <div>
           <dt className="text-[11px] font-medium text-muted">Series</dt>
           <dd className="font-mono text-sm font-bold text-fg tabular-nums">
@@ -485,18 +485,18 @@ export function ExerciseCard({
         <div><dt className="text-[11px] font-medium text-muted">Tempo</dt><dd className="whitespace-nowrap font-mono text-sm font-bold text-fg">{ex.tempo}</dd></div>
       </dl>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onSwap} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-2 text-xs font-medium text-fg/90 transition hover:bg-white/[0.12] hover:text-cool">
+        <button type="button" onClick={onSwap} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-surface2 px-3 py-2 text-xs font-medium text-fg transition-colors hover:bg-line hover:text-cool">
           <ArrowLeftRight size={14} />Sustituir
         </button>
         {onSkip && (
-          <button type="button" onClick={onSkip} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-2 text-xs font-medium text-muted transition hover:bg-warn/15 hover:text-warn" title="Saltar este bloque hoy">
+          <button type="button" onClick={onSkip} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-surface2 px-3 py-2 text-xs font-medium text-muted transition-colors hover:bg-warn/12 hover:text-warn" title="Saltar este bloque hoy">
             <SkipForward size={14} />Saltar
           </button>
         )}
         <label className="ml-auto flex min-h-[44px] items-center gap-1.5 text-xs text-muted">
           Carga
           <input value={load || ""} onChange={(e) => onLoad(e.target.value)} placeholder={loadPlaceholder} maxLength={24}
-            className="min-h-[44px] w-28 rounded-xl border border-line bg-white/[0.06] px-2.5 py-1.5 font-mono text-xs font-bold text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none" />
+            className="min-h-[44px] w-28 rounded-xl border border-line bg-surface3 px-2.5 py-1.5 font-mono text-xs font-bold text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none" />
         </label>
       </div>
       {last && (last.v || last.reps) && (
@@ -559,12 +559,12 @@ export function ExerciseCard({
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {warmups.map((w, wi) => (
-              <div key={wi} className="inline-flex items-center overflow-hidden rounded-xl bg-white/[0.07]">
+              <div key={wi} className="inline-flex items-center overflow-hidden rounded-xl bg-surface2">
                 <button
                   type="button"
                   onClick={() => openWarmupEdit(wi)}
                   className={`inline-flex min-h-[44px] items-center gap-1 px-2.5 font-mono text-xs transition ${
-                    editingWarmupIndex === wi ? "bg-cool/20 text-cool" : "text-fg hover:bg-white/[0.08]"
+                    editingWarmupIndex === wi ? "bg-cool/20 text-cool" : "text-fg hover:bg-line"
                   }`}
                   aria-label={`Editar calentamiento ${wi + 1}`}
                 >
@@ -606,8 +606,8 @@ export function ExerciseCard({
             aria-label={`Serie ${i + 1}`}
             className={`grid h-11 w-11 select-none place-items-center rounded-full font-mono text-sm font-bold transition ${
               done[i]
-                ? "bg-accent text-accentInk shadow-[0_4px_14px_rgb(232_181_110/.28)]"
-                : "bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg"
+                ? "bg-accent text-accentInk"
+                : "bg-surface2 text-muted hover:bg-line hover:text-fg"
             }`}
           >
             {done[i] ? <Check size={16} strokeWidth={3} /> : i + 1}
@@ -626,8 +626,8 @@ export function ExerciseCard({
           }}
           className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl px-3 py-2 text-xs font-medium transition ${
             editingIndex != null
-              ? "bg-accent/15 text-accent"
-              : "bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg"
+              ? "bg-accent/12 text-accent"
+              : "bg-surface2 text-muted hover:bg-line hover:text-fg"
           }`}
           aria-label="Editar repeticiones o carga de la serie"
           title="Ajustar repeticiones y carga"
@@ -639,7 +639,7 @@ export function ExerciseCard({
           <button
             type="button"
             onClick={() => onStartRest(ex.emom ? 60 : ex.rest)}
-            className="ml-auto inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-white/[0.06] px-3 py-2 text-xs font-medium text-muted transition hover:bg-accent/15 hover:text-accent"
+            className="ml-auto inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-surface2 px-3 py-2 text-xs font-medium text-muted transition-colors hover:bg-accent/12 hover:text-accent"
             aria-label={`Iniciar descanso de ${ex.emom ? 60 : ex.rest} segundos`}
             title="Iniciar temporizador de descanso"
           >
@@ -657,7 +657,7 @@ export function ExerciseCard({
             <button
               type="button"
               onClick={onAddExtraSet}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-2 text-xs font-semibold text-fg/90 transition hover:bg-white/[0.12] hover:text-accent"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-surface2 px-3 py-2 text-xs font-semibold text-fg transition-colors hover:bg-line hover:text-accent"
             >
               <Plus size={14} />Serie
             </button>
@@ -667,7 +667,7 @@ export function ExerciseCard({
               type="button"
               onClick={onRemoveExtraSet}
               aria-label="Quitar serie extra"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-2 text-xs font-semibold text-muted transition hover:bg-warn/15 hover:text-warn"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-surface2 px-3 py-2 text-xs font-semibold text-muted transition-colors hover:bg-warn/12 hover:text-warn"
             >
               <Minus size={14} />Serie
             </button>
@@ -696,8 +696,8 @@ export function ExerciseCard({
                 onClick={() => openEdit(i)}
                 className={`inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 py-1 font-mono text-[11px] transition ${
                   editingIndex === i
-                    ? "bg-accent/15 text-accent"
-                    : "bg-white/[0.06] text-muted hover:bg-white/[0.12] hover:text-fg"
+                    ? "bg-accent/12 text-accent"
+                    : "bg-surface2 text-muted hover:bg-line hover:text-fg"
                 }`}
                 title={`Serie ${i + 1}: ${s.reps} reps${s.load ? ` · ${s.load}` : ""}. Toca para editar.`}
               >
@@ -711,7 +711,7 @@ export function ExerciseCard({
       )}
 
       {editorState !== null && (
-        <div className={`mt-3 rounded-2xl border p-3.5 text-xs ${editIsWarmup ? "border-cool/35 bg-cool/[0.08]" : "border-accent/30 bg-white/[0.06]"}`}>
+        <div className={`mt-3 rounded-2xl border p-3.5 text-xs ${editIsWarmup ? "border-cool/35 bg-cool/[0.08]" : "border-accent/30 bg-surface3"}`}>
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className={`text-[13px] font-semibold ${editIsWarmup ? "text-cool" : "text-accent"}`}>
@@ -726,7 +726,7 @@ export function ExerciseCard({
             <button
               type="button"
               onClick={() => setEditorState(null)}
-              className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-white/[0.08] hover:text-fg"
+              className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface2 hover:text-fg"
               aria-label="Cerrar editor"
             >
               <X size={16} />
@@ -738,7 +738,7 @@ export function ExerciseCard({
               <button
                 type="button"
                 onClick={() => adjustReps(-1)}
-                className="grid h-11 w-11 place-items-center rounded-xl bg-white/[0.08] font-mono text-base font-bold hover:bg-white/[0.14] active:scale-95"
+                className="grid h-11 w-11 place-items-center rounded-xl bg-surface2 font-mono text-base font-bold hover:bg-line active:scale-95"
                 aria-label="Menos repeticiones"
               >
                 -
@@ -756,7 +756,7 @@ export function ExerciseCard({
               <button
                 type="button"
                 onClick={() => adjustReps(1)}
-                className="grid h-11 w-11 place-items-center rounded-xl bg-white/[0.08] font-mono text-base font-bold hover:bg-white/[0.14] active:scale-95"
+                className="grid h-11 w-11 place-items-center rounded-xl bg-surface2 font-mono text-base font-bold hover:bg-line active:scale-95"
                 aria-label="Más repeticiones"
               >
                 +
@@ -787,7 +787,7 @@ export function ExerciseCard({
                 className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
                   editIsWarmup
                     ? "bg-cool/20 text-cool ring-1 ring-inset ring-cool/45"
-                    : "bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg"
+                    : "bg-surface2 text-muted hover:bg-line hover:text-fg"
                 }`}
               >
                 <Flame size={14} aria-hidden="true" />Calentamiento
@@ -797,7 +797,7 @@ export function ExerciseCard({
               <button
                 type="button"
                 onClick={() => { onRemoveWarmup(editorState.index); setEditorState(null); }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-2 text-xs font-semibold text-muted hover:bg-warn/15 hover:text-warn"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-surface2 px-3 py-2 text-xs font-semibold text-muted hover:bg-warn/12 hover:text-warn"
               >
                 <Trash2 size={14} />Quitar
               </button>
@@ -805,10 +805,10 @@ export function ExerciseCard({
             <button
               type="button"
               onClick={handleSaveEdit}
-              className={`ml-auto min-h-[44px] rounded-xl px-4 py-2 text-xs font-semibold transition active:scale-95 ${
+              className={`ml-auto min-h-[44px] rounded-full px-5 py-2 text-xs font-semibold transition-colors active:scale-95 ${
                 editIsWarmup
                   ? "bg-cool text-accentInk hover:brightness-105"
-                  : "bg-accent text-accentInk hover:brightness-105"
+                  : "bg-fg text-accentInk hover:bg-fg/90"
               }`}
             >
               {editIsWarmup ? "Guardar calentamiento" : "Guardar"}
@@ -829,7 +829,7 @@ export function ExerciseCard({
               type="button"
               onClick={() => setTipsOpen((o) => !o)}
               aria-expanded={tipsOpen}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-muted transition hover:bg-white/[0.07] hover:text-fg"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2.5 text-xs font-medium text-muted transition hover:bg-surface2 hover:text-fg"
             >
               <HelpCircle size={14} aria-hidden="true" />
               <span>Ver tips</span>
@@ -845,7 +845,7 @@ export function ExerciseCard({
           onChange={(e) => handleNoteChange(e.target.value)}
           onBlur={() => flushNote()}
           placeholder="Tus notas: asiento, agarre, rodilla, sensaciones…"
-          className="note-input mt-1.5 w-full rounded-xl border border-line bg-white/[0.04] px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
+          className="note-input mt-1.5 w-full rounded-xl border border-line bg-surface3 px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
         />
         {tipsOpen && (
           <ul className="mt-2 space-y-1.5 border-t border-line pt-2 text-sm text-muted">

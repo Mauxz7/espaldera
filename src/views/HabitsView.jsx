@@ -117,13 +117,13 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="px-1">
           <div className="text-[13px] font-medium text-muted">Nutrición rápida y hábitos</div>
-          <h1 className="text-[34px] font-bold leading-tight tracking-tight">Fricción cero</h1>
+          <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[36px]">Fricción cero</h1>
         </div>
 
         <div
           role="group"
           aria-label="Seleccionar día para registrar hábitos"
-          className="grid w-full grid-cols-2 gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-1.5 sm:w-auto sm:min-w-[320px]"
+          className="grid w-full grid-cols-2 gap-1.5 rounded-2xl border border-line bg-surface p-1.5 sm:w-auto sm:min-w-[320px]"
         >
           <button
             type="button"
@@ -131,8 +131,8 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
             aria-pressed={!isYesterday}
             className={`flex min-h-[48px] min-w-0 flex-col items-center justify-center rounded-xl px-2.5 py-1.5 text-center transition active:scale-[0.98] ${
               !isYesterday
-                ? "bg-white/[0.12] text-fg shadow-[inset_0_1px_0_rgb(255_255_255/.12)] ring-1 ring-inset ring-white/[0.15]"
-                : "text-muted hover:bg-white/[0.06] hover:text-fg"
+                ? "bg-surface2 text-fg ring-1 ring-inset ring-line"
+                : "text-muted hover:bg-surface3 hover:text-fg"
             }`}
           >
             <span className="text-[13px] font-semibold leading-tight">Hoy</span>
@@ -148,7 +148,7 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
             className={`flex min-h-[48px] min-w-0 flex-col items-center justify-center rounded-xl px-2.5 py-1.5 text-center transition active:scale-[0.98] ${
               isYesterday
                 ? "bg-accent/18 text-accent ring-1 ring-inset ring-accent/55"
-                : "text-muted hover:bg-white/[0.06] hover:text-fg"
+                : "text-muted hover:bg-surface3 hover:text-fg"
             }`}
           >
             <span className="flex max-w-full items-center justify-center gap-1.5">
@@ -158,8 +158,8 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
                   title={`${yesterdaySummary.doneTotal} de ${yesterdaySummary.total} hábitos marcados ayer`}
                   className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums ${
                     yesterdaySummary.reqPending > 0
-                      ? "bg-warn/20 text-warn"
-                      : "bg-white/[0.1] text-muted"
+                      ? "bg-warn/12 text-warn"
+                      : "bg-surface2 text-muted"
                   }`}
                 >
                   {yesterdaySummary.doneTotal}/{yesterdaySummary.total}
@@ -168,7 +168,7 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
                 <span
                   aria-label="Ayer completo"
                   title="Todos los hábitos de ayer marcados"
-                  className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-good/20 text-good"
+                  className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-good/12 text-good"
                 >
                   <Check size={10} strokeWidth={3} aria-hidden="true" />
                 </span>
@@ -213,7 +213,7 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
                     <button
                       type="button"
                       onClick={handleMarkAllYesterday}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-accentInk transition hover:brightness-105 active:scale-[0.98]"
+                      className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full bg-fg px-4 py-2 text-xs font-semibold text-accentInk transition hover:bg-fg/90 active:scale-[0.98]"
                     >
                       <CheckCheck size={15} aria-hidden="true" />
                       Marcar todos de ayer
@@ -223,7 +223,7 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
                     <button
                       type="button"
                       onClick={handleUndoMarkAll}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-warn/18 px-3.5 py-2 text-xs font-semibold text-warn ring-1 ring-inset ring-warn/35 transition hover:bg-warn/25 active:scale-[0.98]"
+                      className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full bg-warn/12 px-4 py-2 text-xs font-semibold text-warn ring-1 ring-inset ring-warn/35 transition hover:bg-warn/20 active:scale-[0.98]"
                     >
                       <Undo2 size={14} aria-hidden="true" />
                       Deshacer
@@ -232,7 +232,7 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
                   <button
                     type="button"
                     onClick={selectToday}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-white/[0.09] px-3.5 py-2 text-xs font-semibold text-fg transition hover:bg-white/[0.15] active:scale-[0.98]"
+                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full bg-surface2 px-4 py-2 text-xs font-semibold text-fg transition hover:bg-line active:scale-[0.98]"
                   >
                     Volver a hoy
                     <ArrowRight size={14} aria-hidden="true" />
@@ -263,7 +263,7 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
                       {dayLabel}
                     </div>
                     <div
-                      className={`mx-auto mt-1 flex h-10 w-6 flex-col-reverse overflow-hidden rounded-md bg-white/[0.07] ${
+                      className={`mx-auto mt-1 flex h-10 w-6 flex-col-reverse overflow-hidden rounded-md bg-surface2 ${
                         isSelected ? "ring-1 ring-accent/70 ring-offset-1 ring-offset-surface" : ""
                       }`}
                     >
@@ -271,7 +271,7 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
                     </div>
                     <div className="mt-1 flex justify-center gap-0.5">
                       {optDefs.map((x) => (
-                        <span key={x.id} className={`h-1.5 w-1.5 rounded-full ${isHabitDoneOrMini(x, h) ? "bg-cool" : "bg-white/[0.1]"}`} />
+                        <span key={x.id} className={`h-1.5 w-1.5 rounded-full ${isHabitDoneOrMini(x, h) ? "bg-cool" : "bg-line"}`} />
                       ))}
                     </div>
                   </>
@@ -284,7 +284,7 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
                       onClick={k === yesterdayKey ? selectYesterday : selectToday}
                       aria-pressed={isSelected}
                       aria-label={k === yesterdayKey ? `Ver hábitos de ayer (${yesterdayShort})` : `Ver hábitos de hoy (${todayShort})`}
-                      className="rounded-lg py-0.5 text-center transition hover:bg-white/[0.05]"
+                      className="rounded-lg py-0.5 text-center transition hover:bg-surface3"
                     >
                       {inner}
                     </button>
@@ -306,7 +306,7 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
             <ol className="divide-y divide-line">
               {PROTEIN_RULES.map((r, i) => (
                 <li key={i} className="flex gap-3 py-3 first:pt-0 last:pb-0">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent/15 font-mono text-sm font-bold text-accent">{i + 1}</span>
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent/12 font-mono text-sm font-bold text-accent">{i + 1}</span>
                   <div className="min-w-0"><div className="text-sm font-semibold">{r.h}</div><p className="text-sm text-muted">{r.d}</p></div>
                 </li>
               ))}
@@ -334,10 +334,10 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
               const barColor = isOpt ? "bg-cool" : "bg-good";
               const streakTone = hb.currentStreak > 0 ? (isOpt ? "text-cool" : "text-good") : "text-muted";
               return (
-                <div key={hb.id} className={hb.missedYesterday ? "bg-warn/[0.07] py-3 pl-2.5 pr-1 shadow-[inset_3px_0_0_rgb(var(--c-warn))]" : "py-3 first:pt-0 last:pb-0"}>
+                <div key={hb.id} className={hb.missedYesterday ? "bg-warn/[0.06] py-3 pl-2.5 pr-1 shadow-[inset_3px_0_0_rgb(var(--c-warn))]" : "py-3 first:pt-0 last:pb-0"}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-1 basis-full items-start gap-2 sm:basis-auto">
-                      <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/[0.07] text-muted">
+                      <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface2 text-muted">
                         <Icon size={13} />
                       </span>
                       <span className="mt-1 font-mono text-[10px] text-muted">{hb.code}</span>
@@ -361,7 +361,7 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
                       <span className="text-muted" title="Mejor racha">
                         máx {hb.bestStreak}d
                       </span>
-                      <span className="rounded-lg bg-white/[0.08] px-2 py-0.5 text-xs font-bold text-fg" title={`${hb.done30} de 30 días cumplidos`}>
+                      <span className="rounded-full bg-surface2 px-2.5 py-0.5 text-xs font-bold text-fg" title={`${hb.done30} de 30 días cumplidos`}>
                         {hb.rate30}%
                       </span>
                     </div>
@@ -373,7 +373,7 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
                   >
                     {hb.days30.map((d, idx) => {
                       const isToday = idx === hb.days30.length - 1;
-                      let cellColor = "bg-white/[0.07]";
+                      let cellColor = "bg-surface2";
                       if (d.done) {
                         cellColor = d.mini
                           ? (isOpt ? "border border-cool/80 bg-cool/25" : "border border-good/80 bg-good/25")

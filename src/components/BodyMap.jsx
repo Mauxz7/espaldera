@@ -2,9 +2,9 @@
 // Los trazos viven en src/data/bodyPaths.js (MIT, ver cabecera de ese archivo).
 import { BODY_FRONT, BODY_BACK } from "../data/bodyPaths.js";
 
-const BASE = "rgb(255 255 255 / 0.075)";
-const HAIR = "rgb(255 255 255 / 0.035)";
-const SEAM = "rgb(var(--c-bg) / 0.9)";
+const BASE = "var(--surface-2)";
+const HAIR = "var(--surface-3)";
+const SEAM = "var(--bg)";
 
 function Figure({ body, colorFor, label, onPick, showLabel = true }) {
   return (

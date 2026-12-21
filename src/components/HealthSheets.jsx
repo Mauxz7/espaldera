@@ -3,20 +3,15 @@ import { ResponsiveContainer, ComposedChart, LineChart, Bar, Line, XAxis, YAxis,
 import { X, ChevronLeft, ChevronRight, AlertTriangle, Moon, HeartPulse, Flame } from "lucide-react";
 import { dkey, fromKey, addDays, fmtShort, fmtSleep } from "../lib/dates.js";
 import { isExtraActivity, isTrainingWorkout } from "../lib/workouts.js";
-import { Chip, StatusDot } from "./ui.jsx";
-import { WorkoutIcon } from "./WorkoutIcon.jsx";
+import { Chip, StatusDot, CHART_TOOLTIP, CHART_AXIS_TICK, CHART_AXIS_LINE, CHART_GRID_PROPS } from "./ui.jsx";
+import { WorkoutIcon, workoutKindTone } from "./WorkoutIcon.jsx";
 import { formatDayLabel, recoveryTone } from "./HealthRings.jsx";
 import { MetricGuideBox } from "./MetricGuideBox.jsx";
 import { HEALTH_METRIC_GUIDES, BIOMARKER_INLINE_HINTS } from "../data/healthMetricsInfo.js";
 
-const TOOLTIP_STYLE = {
-  contentStyle: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 12, color: "var(--fg)", fontSize: 12 },
-  labelStyle: { color: "var(--muted)" },
-  itemStyle: { color: "var(--fg)" },
-  cursor: { fill: "var(--surface-2)" },
-};
+const TOOLTIP_STYLE = CHART_TOOLTIP;
 
-const AXIS_TICK = { fill: "var(--muted)", fontSize: 11 };
+const AXIS_TICK = CHART_AXIS_TICK;
 
 const METHOD_LABEL = {
   zones: "Zonas FC",
@@ -88,11 +83,11 @@ function SleepSheetBody({ day, series14 }) {
   return (
     <div className="space-y-4">
       {/* Score y cobertura */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/[0.06] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface3 p-4">
         <div>
-          <div className="text-[13px] font-medium text-muted">Sleep Score</div>
+          <div className="text-sm font-medium text-muted">Sleep Score</div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-mono text-4xl font-bold leading-none text-sleep tabular-nums">
+            <span className="num-big text-[40px] text-sleep">
               {score != null ? `${score}%` : "—"}
             </span>
             {sleep.min > 0 && (
@@ -112,7 +107,7 @@ function SleepSheetBody({ day, series14 }) {
       <MetricGuideBox guide={HEALTH_METRIC_GUIDES.sleep} />
 
       {/* Desglose de Sleep Need */}
-      <section className="rounded-2xl bg-white/[0.05] p-4">
+      <section className="rounded-2xl border border-line bg-surface3 p-4">
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h3 className="text-[15px] font-bold tracking-tight text-fg">Necesidad de sueño</h3>
           <span className="font-mono text-sm font-bold text-accent tabular-nums">
@@ -144,14 +139,14 @@ function SleepSheetBody({ day, series14 }) {
       </section>
 
       {/* Fases de sueño */}
-      <section className="rounded-2xl bg-white/[0.05] p-4">
+      <section className="rounded-2xl border border-line bg-surface3 p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="text-[15px] font-bold tracking-tight text-fg">Fases de sueño</h3>
           {hasStages && <span className="font-mono text-[11px] text-muted">{fmtHMShort(stageSum)} total</span>}
         </div>
         {hasStages && stageSum > 0 ? (
           <>
-            <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/[0.08]">
+            <div className="flex h-3 w-full overflow-hidden rounded-full bg-surface2">
               {stages.map((st) => st.min > 0 && (
                 <div
                   key={st.key}
@@ -163,7 +158,7 @@ function SleepSheetBody({ day, series14 }) {
             </div>
             <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
               {stages.map((st) => (
-                <div key={st.key} className="rounded-xl bg-white/[0.05] px-2.5 py-2">
+                <div key={st.key} className="rounded-xl bg-surface2 px-2.5 py-2">
                   <div className="flex items-center gap-1.5 text-[11px] text-muted">
                     <span className={`h-2 w-2 rounded-full ${st.dot}`} />
                     {st.label}
@@ -191,17 +186,17 @@ function SleepSheetBody({ day, series14 }) {
       {/* Eficiencia, Interrupciones y HR Dip */}
       <div className="space-y-2">
         <div className="grid grid-cols-3 gap-2">
-          <div className="min-w-0 rounded-2xl bg-white/[0.05] p-3">
+          <div className="min-w-0 rounded-2xl border border-line bg-surface3 p-3">
             <div className="text-xs font-medium text-muted">Eficiencia</div>
             <div className="mt-1 font-mono text-lg font-bold tabular-nums text-fg">{effText}</div>
             <div className="text-[11px] text-muted">Meta ≥ 92%</div>
           </div>
-          <div className="min-w-0 rounded-2xl bg-white/[0.05] p-3">
+          <div className="min-w-0 rounded-2xl border border-line bg-surface3 p-3">
             <div className="text-xs font-medium text-muted">Interrup.</div>
             <div className="mt-1 font-mono text-lg font-bold tabular-nums text-fg">{contText}</div>
             <div className="truncate text-[11px] text-muted">{contSub}</div>
           </div>
-          <div className="min-w-0 rounded-2xl bg-white/[0.05] p-3">
+          <div className="min-w-0 rounded-2xl border border-line bg-surface3 p-3">
             <div className="text-xs font-medium text-muted">HR Dip</div>
             <div className="mt-1 font-mono text-lg font-bold tabular-nums text-fg">{dipText}</div>
             <div className="text-[11px] text-muted">Ópt. 10–15%</div>
@@ -213,15 +208,15 @@ function SleepSheetBody({ day, series14 }) {
       </div>
 
       {/* Gráfica 14 noches */}
-      <section className="rounded-2xl bg-white/[0.05] p-4">
-        <div className="mb-2 text-[13px] font-medium text-muted">
+      <section className="rounded-2xl border border-line bg-surface3 p-4">
+        <div className="mb-2 text-sm font-medium text-muted">
           Últimas 14 noches · Dormido vs. necesidad
         </div>
         <div className="h-48">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={series14} margin={{ top: 8, right: 4, left: -20, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
-              <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={12} />
+              <CartesianGrid {...CHART_GRID_PROPS} />
+              <XAxis dataKey="label" tick={AXIS_TICK} axisLine={CHART_AXIS_LINE} tickLine={false} interval="preserveStartEnd" minTickGap={12} />
               <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} domain={[0, 10]} ticks={[0, 4, 6, 8, 10]} tickFormatter={(v) => `${v}h`} />
               <Tooltip
                 {...TOOLTIP_STYLE}
@@ -322,11 +317,11 @@ function RecoverySheetBody({ day, series14 }) {
   return (
     <div className="space-y-4">
       {/* Score + modo + calibración */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/[0.06] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface3 p-4">
         <div>
-          <div className="text-[13px] font-medium text-muted">Recovery Score</div>
+          <div className="text-sm font-medium text-muted">Recovery Score</div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className={`font-mono text-4xl font-bold leading-none tabular-nums ${toneTextCls}`}>
+            <span className={`num-big text-[40px] ${toneTextCls}`}>
               {score != null ? `${score}%` : "—"}
             </span>
             <span className="text-xs font-medium text-muted">{rec.label || "Sin datos"}</span>
@@ -342,7 +337,7 @@ function RecoverySheetBody({ day, series14 }) {
 
       {/* Aviso alertReasons */}
       {rec.alert === "biometrics_off" && Array.isArray(rec.alertReasons) && rec.alertReasons.length > 0 && (
-        <div role="alert" className="rounded-2xl border border-warn/35 bg-warn/10 p-3.5 text-xs">
+        <div role="alert" className="rounded-2xl border border-warn/35 bg-warn/12 p-3.5 text-xs">
           <div className="flex items-center gap-1.5 font-semibold text-warn">
             <AlertTriangle size={14} />
             Señales fuera de rango (penalización −{rec.penalty} pts)
@@ -354,7 +349,7 @@ function RecoverySheetBody({ day, series14 }) {
       )}
 
       {/* Health Monitor: 6 biomarcadores */}
-      <section className="rounded-2xl bg-white/[0.05] p-4">
+      <section className="rounded-2xl border border-line bg-surface3 p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="text-[15px] font-bold tracking-tight text-fg">Monitor biométrico</h3>
           <span className="text-[11px] text-muted">Rango personal 60d</span>
@@ -386,20 +381,20 @@ function RecoverySheetBody({ day, series14 }) {
       </section>
 
       {/* Gráfica 14 días */}
-      <section className="rounded-2xl bg-white/[0.05] p-4">
-        <div className="mb-2 text-[13px] font-medium text-muted">
+      <section className="rounded-2xl border border-line bg-surface3 p-4">
+        <div className="mb-2 text-sm font-medium text-muted">
           Tendencia de 14 días
         </div>
         <div className="h-44">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={series14} margin={{ top: 8, right: 6, left: -20, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
-              <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={12} />
+              <CartesianGrid {...CHART_GRID_PROPS} />
+              <XAxis dataKey="label" tick={AXIS_TICK} axisLine={CHART_AXIS_LINE} tickLine={false} interval="preserveStartEnd" minTickGap={12} />
               <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} domain={[0, 100]} ticks={[0, 33, 67, 100]} tickFormatter={(v) => `${v}%`} />
-              <ReferenceLine y={67} stroke="var(--good)" strokeOpacity={0.35} strokeDasharray="3 3" />
+              <ReferenceLine y={67} stroke="var(--ready)" strokeOpacity={0.35} strokeDasharray="3 3" />
               <ReferenceLine y={33} stroke="var(--warn)" strokeOpacity={0.35} strokeDasharray="3 3" />
               <Tooltip {...TOOLTIP_STYLE} cursor={{ stroke: "var(--line)" }} formatter={(v) => (v != null ? [`${v}%`, "Recuperación"] : ["—", "Recuperación"])} />
-              <Line isAnimationActive={false} type="monotone" dataKey="recovery" name="Recuperación" stroke="var(--good)" strokeWidth={2.5} dot={{ r: 2.5, fill: "var(--good)" }} connectNulls />
+              <Line isAnimationActive={false} type="monotone" dataKey="recovery" name="Recuperación" stroke="var(--ready)" strokeWidth={2.5} dot={{ r: 2.5, fill: "var(--ready)" }} connectNulls />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -437,18 +432,18 @@ function StrainSheetBody({ day, series14 }) {
   return (
     <div className="space-y-4">
       {/* Strain vs. barra de Target Strain */}
-      <section className="rounded-2xl bg-white/[0.06] p-4">
+      <section className="rounded-2xl border border-line bg-surface3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="text-[13px] font-medium text-muted">Strain diario</div>
-            <div className="mt-1 font-mono text-4xl font-bold leading-none text-strain tabular-nums">
+            <div className="text-sm font-medium text-muted">Strain diario</div>
+            <div className="mt-1 num-big text-[40px] text-strain">
               {score}%
             </div>
           </div>
           <StatusDot tone="good">Meta {target.min}–{target.max}% · {target.label}</StatusDot>
         </div>
 
-        <div className="relative mt-3 h-3.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+        <div className="relative mt-3 h-3.5 w-full overflow-hidden rounded-full bg-surface2">
           <div
             className="absolute inset-y-0 border-x border-good/70 bg-good/25"
             style={{ left: pct(target.min), width: pct(Math.max(0, target.max - target.min)) }}
@@ -467,7 +462,7 @@ function StrainSheetBody({ day, series14 }) {
       {/* Desglose Cardio + Muscular + Pasivo */}
       <div className="space-y-2">
         <div className="grid grid-cols-3 gap-2">
-          <div className="min-w-0 rounded-2xl bg-white/[0.05] p-3">
+          <div className="min-w-0 rounded-2xl border border-line bg-surface3 p-3">
             <div className="text-xs font-medium text-muted">Cardio</div>
             <div className="mt-1 font-mono text-lg font-bold tabular-nums text-fg">{strain.cardioLoad ?? 0}</div>
             <div className="text-[11px] text-muted">
@@ -475,12 +470,12 @@ function StrainSheetBody({ day, series14 }) {
               {extraWorkouts.length > 0 ? ` · +${extraWorkouts.length} extra` : ""}
             </div>
           </div>
-          <div className="min-w-0 rounded-2xl bg-white/[0.05] p-3">
+          <div className="min-w-0 rounded-2xl border border-line bg-surface3 p-3">
             <div className="text-xs font-medium text-muted">Muscular</div>
             <div className="mt-1 font-mono text-lg font-bold tabular-nums text-fg">{strain.muscularLoad ?? 0}</div>
             <div className="text-[11px] text-muted">{strain.setsCount || 0} series</div>
           </div>
-          <div className="min-w-0 rounded-2xl bg-white/[0.05] p-3">
+          <div className="min-w-0 rounded-2xl border border-line bg-surface3 p-3">
             <div className="text-xs font-medium text-muted">Pasivo</div>
             <div className="mt-1 font-mono text-lg font-bold tabular-nums text-fg">{strain.passiveLoad ?? 0}</div>
             <div className="text-[11px] text-muted">Pasos / AZM</div>
@@ -497,21 +492,21 @@ function StrainSheetBody({ day, series14 }) {
       </div>
 
       {/* Zonas de FC */}
-      <section className="rounded-2xl bg-white/[0.05] p-4">
+      <section className="rounded-2xl border border-line bg-surface3 p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className="text-[15px] font-bold tracking-tight text-fg">Zonas de frecuencia cardiaca</h3>
           {zoneTotal > 0 && <span className="font-mono text-[11px] text-muted">{Math.round(zoneTotal)} min</span>}
         </div>
         {zoneTotal > 0 ? (
           <>
-            <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/[0.08]">
+            <div className="flex h-3 w-full overflow-hidden rounded-full bg-surface2">
               {zoneRows.map((z) => z.min > 0 && (
                 <div key={z.key} className={z.cls} style={{ width: `${(z.min / zoneTotal) * 100}%` }} title={`${z.label}: ${z.min} min`} />
               ))}
             </div>
             <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
               {zoneRows.map((z) => (
-                <div key={z.key} className="rounded-xl bg-white/[0.05] px-2.5 py-2">
+                <div key={z.key} className="rounded-xl bg-surface2 px-2.5 py-2">
                   <div className="flex items-center gap-1.5 text-[11px] text-muted">
                     <span className={`h-2 w-2 rounded-full ${z.cls}`} />
                     {z.label}
@@ -527,14 +522,14 @@ function StrainSheetBody({ day, series14 }) {
       </section>
 
       {/* Entrenos del día */}
-      <section className="rounded-2xl bg-white/[0.05] p-4">
+      <section className="rounded-2xl border border-line bg-surface3 p-4">
         <h3 className="mb-2 text-[15px] font-bold tracking-tight text-fg">Entrenos del día</h3>
         {trainingWorkouts.length > 0 ? (
           <ul className="divide-y divide-line">
             {trainingWorkouts.map((w, idx) => (
               <li key={w.id || `${w.type}-${idx}`} className="flex items-center justify-between gap-2 py-2.5 text-xs">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-strain">
+                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl ${workoutKindTone(w).badgeCls}`}>
                     <WorkoutIcon workout={w} size={14} />
                   </span>
                   <div className="min-w-0">
@@ -561,7 +556,7 @@ function StrainSheetBody({ day, series14 }) {
       </section>
 
       {extraWorkouts.length > 0 && (
-        <section className="rounded-2xl bg-white/[0.05] p-4">
+        <section className="rounded-2xl border border-line bg-surface3 p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-[15px] font-bold tracking-tight text-fg">Actividad extra</h3>
             <span className="text-[11px] text-muted">Suma al Strain diario sin contar como entrenamiento</span>
@@ -570,7 +565,7 @@ function StrainSheetBody({ day, series14 }) {
             {extraWorkouts.map((w, idx) => (
               <li key={w.id || `extra-${w.type}-${idx}`} className="flex items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-cool">
+                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl ${workoutKindTone(w).badgeCls}`}>
                     <WorkoutIcon workout={w} size={14} />
                   </span>
                   <div className="min-w-0">
@@ -591,23 +586,23 @@ function StrainSheetBody({ day, series14 }) {
       )}
 
       {/* ComposedChart 14 días: Strain (barras) + Recovery (línea) */}
-      <section className="rounded-2xl bg-white/[0.05] p-4">
-        <div className="mb-2 text-[13px] font-medium text-muted">
+      <section className="rounded-2xl border border-line bg-surface3 p-4">
+        <div className="mb-2 text-sm font-medium text-muted">
           Últimos 14 días · Strain vs. Recuperación
         </div>
         <div className="h-48">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={series14} margin={{ top: 8, right: 6, left: -20, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
-              <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={12} />
+              <CartesianGrid {...CHART_GRID_PROPS} />
+              <XAxis dataKey="label" tick={AXIS_TICK} axisLine={CHART_AXIS_LINE} tickLine={false} interval="preserveStartEnd" minTickGap={12} />
               <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} domain={[0, (max) => Math.max(100, Math.ceil(max / 10) * 10)]} tickFormatter={(v) => `${v}%`} />
               <Tooltip
                 {...TOOLTIP_STYLE}
                 formatter={(v, name) => (v != null ? [`${v}%`, name] : ["—", name])}
               />
               <Legend wrapperStyle={{ fontSize: 11 }} iconType="circle" iconSize={8} />
-              <Bar isAnimationActive={false} dataKey="strain" name="Strain" fill="rgb(var(--c-strain))" radius={[4, 4, 0, 0]} />
-              <Line isAnimationActive={false} type="monotone" dataKey="recovery" name="Recuperación" stroke="var(--good)" strokeWidth={2} dot={{ r: 2.5, fill: "var(--good)" }} connectNulls />
+              <Bar isAnimationActive={false} dataKey="strain" name="Strain" fill="var(--strain)" radius={[4, 4, 0, 0]} />
+              <Line isAnimationActive={false} type="monotone" dataKey="recovery" name="Recuperación" stroke="var(--ready)" strokeWidth={2} dot={{ r: 2.5, fill: "var(--ready)" }} connectNulls />
             </ComposedChart>
           </ResponsiveContainer>
         </div>
@@ -707,7 +702,7 @@ export function HealthSheets({
               onClick={onPrev}
               disabled={!canPrev}
               aria-label="Día anterior"
-              className="grid h-8 w-8 place-items-center rounded-xl bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg disabled:opacity-30"
+              className="grid h-8 w-8 place-items-center rounded-full bg-surface2 text-muted hover:bg-line hover:text-fg disabled:opacity-30"
             >
               <ChevronLeft size={15} />
             </button>
@@ -717,14 +712,14 @@ export function HealthSheets({
               onClick={onNext}
               disabled={!canNext}
               aria-label="Día siguiente"
-              className="grid h-8 w-8 place-items-center rounded-xl bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg disabled:opacity-30"
+              className="grid h-8 w-8 place-items-center rounded-full bg-surface2 text-muted hover:bg-line hover:text-fg disabled:opacity-30"
             >
               <ChevronRight size={15} />
             </button>
             <button
               type="button"
               onClick={() => dialogRef.current?.close()}
-              className="ml-1 grid h-8 w-8 place-items-center rounded-full bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg"
+              className="ml-1 grid h-8 w-8 place-items-center rounded-full bg-surface2 text-muted hover:bg-line hover:text-fg"
               aria-label="Cerrar"
             >
               <X size={18} />

@@ -343,36 +343,38 @@ export function ReminderCard({ rem, taken }) {
   }
 
   return (
-    <section className="rounded-2xl border border-line bg-surface p-4">
-      <h2 className="mb-1 font-display text-lg font-semibold uppercase tracking-wide">Recordatorios de hábitos</h2>
-      <p className="text-sm text-muted">
-        A partir de la hora configurada en cada hábito, si sigue pendiente, Shift te manda una notificación al celular cada hora en punto. Dentro de la app no aparece ningún aviso; se detiene apenas lo marcas.
-      </p>
-      <div className={`mt-3 flex items-start gap-2 text-xs ${permText.cls}`}>
-        <Icon size={14} className="mt-0.5 shrink-0" />
-        {permText.t}
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {rem.perm === "default" && (
+    <section className="card p-4 md:p-5">
+      <div className="relative z-[2]">
+        <h2 className="mb-1 text-lg font-semibold tracking-[-0.02em] text-fg">Recordatorios de hábitos</h2>
+        <p className="text-sm text-muted">
+          A partir de la hora configurada en cada hábito, si sigue pendiente, Shift te manda una notificación al celular cada hora en punto. Dentro de la app no aparece ningún aviso; se detiene apenas lo marcas.
+        </p>
+        <div className={`mt-3 flex items-start gap-2 text-xs ${permText.cls}`}>
+          <Icon size={14} className="mt-0.5 shrink-0" />
+          {permText.t}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {rem.perm === "default" && (
+            <button
+              onClick={rem.ask}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-fg px-4 py-2 text-sm font-semibold text-accentInk transition hover:bg-fg/90 active:scale-[0.98]"
+            >
+              <Bell size={15} />
+              Activar notificaciones
+            </button>
+          )}
           <button
-            onClick={rem.ask}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-sm font-semibold text-accentInk"
+            onClick={rem.test}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-surface2 px-4 py-2 text-sm font-semibold text-fg transition hover:bg-line active:scale-[0.98]"
           >
-            <Bell size={15} />
-            Activar notificaciones
+            <BellRing size={15} />
+            Probar aviso
           </button>
-        )}
-        <button
-          onClick={rem.test}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-surface2 px-3.5 py-2 text-sm text-muted hover:text-fg"
-        >
-          <BellRing size={15} />
-          Probar aviso
-        </button>
+        </div>
+        <p className="mt-2 text-[11px] text-muted">
+          Hoy: {statusText} Funciona mientras Shift esté abierta en alguna pestaña.
+        </p>
       </div>
-      <p className="mt-2 text-[11px] text-muted">
-        Hoy: {statusText} Funciona mientras Shift esté abierta en alguna pestaña.
-      </p>
     </section>
   );
 }

@@ -33,7 +33,7 @@ export function HealthIntakeCard() {
           )}
         </div>
 
-        <details className="group mt-3 rounded-2xl bg-white/[0.05] p-3.5 text-xs text-muted">
+        <details className="group mt-3 rounded-2xl border border-line bg-surface3 p-3.5 text-xs text-muted">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-fg">
             Cómo conectarlo (una vez)
             <ChevronDown size={15} className="shrink-0 transition group-open:rotate-180" />

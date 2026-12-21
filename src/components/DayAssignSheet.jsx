@@ -9,7 +9,7 @@ import {
   plannedFitbitShortLabel,
 } from "../lib/workouts.js";
 import { SheetDialog } from "./SheetDialog.jsx";
-import { WorkoutIcon } from "./WorkoutIcon.jsx";
+import { WorkoutIcon, workoutKindTone } from "./WorkoutIcon.jsx";
 import { btnCls } from "./ui.jsx";
 
 const DAYS_SHORT_LOWER = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
@@ -190,14 +190,14 @@ export function DayAssignSheet({
                   aria-pressed={active}
                   className={`flex min-h-[44px] w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition active:scale-[0.99] ${
                     active
-                      ? "bg-accent/15 ring-1 ring-inset ring-accent/55"
-                      : "bg-white/[0.05] hover:bg-white/[0.09]"
+                      ? "bg-accent/12 ring-1 ring-inset ring-accent/55"
+                      : "bg-surface3 hover:bg-surface2"
                   }`}
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {opt.tag ? (
-                        <span className="inline-flex rounded-md bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] font-bold text-accent">
+                        <span className="inline-flex rounded-md bg-surface2 px-1.5 py-0.5 font-mono text-[10px] font-bold text-accent">
                           {opt.tag}
                         </span>
                       ) : (
@@ -217,7 +217,7 @@ export function DayAssignSheet({
         </div>
 
         {/* Bloque 2: Planear deporte de Fitbit en este día */}
-        <form onSubmit={handleSaveFitbit} className="space-y-3 rounded-2xl bg-white/[0.05] p-3.5">
+        <form onSubmit={handleSaveFitbit} className="space-y-3 rounded-2xl bg-surface3 p-3.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-good">
             <Watch size={14} aria-hidden="true" />
             <span>Planear deporte de Fitbit en este día</span>
@@ -267,7 +267,7 @@ export function DayAssignSheet({
 
           <div className="flex flex-wrap gap-2 pt-0.5">
             <button type="submit" className={btnCls("primary", "min-h-[44px] flex-1 px-4 text-sm")}>
-              <WorkoutIcon workout={{ exerciseType: selectedType }} size={16} />
+              <WorkoutIcon workout={{ exerciseType: selectedType }} size={16} className={workoutKindTone({ exerciseType: selectedType }).textCls} />
               Guardar deporte
             </button>
             {currentFitbit && (
@@ -318,10 +318,10 @@ export function DayAssignSheet({
                   }
                   className={`flex min-h-[44px] flex-col items-center justify-center rounded-xl px-1 py-1 text-center transition ${
                     isSelf
-                      ? "bg-accent/20 text-accent ring-1 ring-inset ring-accent/50"
+                      ? "bg-accent/18 text-accent ring-1 ring-inset ring-accent/50"
                       : isFixed
-                        ? "bg-white/[0.03] text-muted/40"
-                        : "bg-white/[0.06] text-fg hover:bg-white/[0.12] active:scale-[0.97]"
+                        ? "bg-surface3 text-muted/40"
+                        : "bg-surface2 text-fg hover:bg-line active:scale-[0.97]"
                   } disabled:cursor-not-allowed`}
                 >
                   <span className="text-[10px] font-semibold leading-none">{dayLetter}</span>

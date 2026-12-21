@@ -181,14 +181,14 @@ export function ExercisePickerSheet({
                 autoCapitalize="none"
                 spellCheck={false}
                 enterKeyHint="search"
-                className="min-h-[48px] w-full rounded-2xl border border-line bg-white/[0.06] pl-10 pr-10 text-base text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                className="min-h-[48px] w-full rounded-2xl border border-line bg-surface3 pl-10 pr-10 text-base text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery("")}
                   aria-label="Limpiar búsqueda"
-                  className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-white/[0.1] hover:text-fg"
+                  className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-surface2 hover:text-fg"
                 >
                   <X size={15} />
                 </button>
@@ -202,7 +202,7 @@ export function ExercisePickerSheet({
               onClick={() => setGroupFilter("all")}
               aria-pressed={groupFilter === "all"}
               className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                groupFilter === "all" ? "bg-accent/18 text-accent ring-1 ring-inset ring-accent/45" : "bg-white/[0.06] text-muted hover:text-fg"
+                groupFilter === "all" ? "bg-accent/18 text-accent ring-1 ring-inset ring-accent/45" : "bg-surface2 text-muted hover:text-fg"
               }`}
             >
               Todos
@@ -213,8 +213,8 @@ export function ExercisePickerSheet({
                 type="button"
                 onClick={() => setGroupFilter(g)}
                 aria-pressed={groupFilter === g}
-                className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  groupFilter === g ? "bg-accent/18 text-accent ring-1 ring-inset ring-accent/45" : "bg-white/[0.06] text-muted hover:text-fg"
+                className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  groupFilter === g ? "bg-accent/18 text-accent ring-1 ring-inset ring-accent/45" : "bg-surface2 text-muted hover:text-fg"
                 }`}
               >
                 {MUSCLE_GROUPS[g]}
@@ -245,10 +245,10 @@ export function ExercisePickerSheet({
                     <label
                       className={`flex min-h-[52px] cursor-pointer items-start gap-3 rounded-2xl p-3.5 transition ${
                         alreadyAdded
-                          ? "cursor-default bg-white/[0.03] opacity-55"
+                          ? "cursor-default bg-bg/40 opacity-55"
                           : checked
-                            ? "bg-accent/15 ring-1 ring-inset ring-accent/55"
-                            : "bg-white/[0.05] hover:bg-white/[0.09]"
+                            ? "bg-accent/12 ring-1 ring-inset ring-accent/55"
+                            : "bg-surface3 hover:bg-surface2"
                       }`}
                     >
                       <input
@@ -262,10 +262,10 @@ export function ExercisePickerSheet({
                         aria-hidden="true"
                         className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg border transition ${
                           alreadyAdded
-                            ? "border-line bg-white/[0.06] text-muted"
+                            ? "border-line bg-surface2 text-muted"
                             : checked
                               ? "border-accent bg-accent text-accentInk"
-                              : "border-white/20 bg-white/[0.04] text-transparent"
+                              : "border-faint bg-surface3 text-transparent"
                         }`}
                       >
                         <Check size={14} strokeWidth={3} />
@@ -280,7 +280,7 @@ export function ExercisePickerSheet({
                           {primaryLabel && <span className="font-medium text-fg/85">{primaryLabel}</span>}
                           {secondaryLabel && <span className="text-faint">+ {secondaryLabel}</span>}
                           {(ex.eq || []).map((e) => EQ[e]).filter(Boolean).map((lbl) => (
-                            <span key={lbl} className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px]">{lbl}</span>
+                            <span key={lbl} className="rounded-full bg-surface2 px-2 py-0.5 text-[11px]">{lbl}</span>
                           ))}
                         </div>
                       </div>
@@ -333,7 +333,7 @@ export function ExercisePickerSheet({
               aria-invalid={nameTouched && Boolean(nameError)}
               aria-describedby={nameError ? nameErrorId : undefined}
               autoFocus
-              className={`min-h-[48px] w-full rounded-2xl border bg-white/[0.06] px-3.5 py-2.5 text-base text-fg placeholder:text-muted/60 focus:outline-none ${
+              className={`min-h-[48px] w-full rounded-2xl border bg-surface3 px-3.5 py-2.5 text-base text-fg placeholder:text-muted/60 focus:outline-none ${
                 nameTouched && nameError ? "border-warn focus:border-warn" : "border-line focus:border-accent"
               }`}
             />
@@ -357,7 +357,7 @@ export function ExercisePickerSheet({
                     className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl px-2.5 py-2 text-center text-xs font-semibold transition ${
                       active
                         ? "bg-accent/20 text-accent ring-1 ring-inset ring-accent/55"
-                        : "bg-white/[0.06] text-muted hover:bg-white/[0.1] hover:text-fg"
+                        : "bg-surface2 text-muted hover:bg-line hover:text-fg"
                     }`}
                   >
                     <input
@@ -388,7 +388,7 @@ export function ExercisePickerSheet({
                     className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
                       active
                         ? "bg-cool/18 text-cool ring-1 ring-inset ring-cool/45"
-                        : "bg-white/[0.06] text-muted hover:bg-white/[0.1] hover:text-fg"
+                        : "bg-surface2 text-muted hover:bg-line hover:text-fg"
                     }`}
                   >
                     <input

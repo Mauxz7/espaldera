@@ -12,7 +12,7 @@ export function BlockCard({ block, setBlock }) {
         <div className="grid grid-cols-4 gap-1.5">
           {BLOCK_WEEKS.map((b) => (
             <button key={b.n} onClick={() => setBlock({ week: b.n })} aria-pressed={b.n === week}
-              className={`rounded-xl py-2.5 text-center transition ${b.n === week ? "bg-accent/18 text-accent ring-1 ring-inset ring-accent/45" : b.n < week ? "bg-white/[0.06] text-fg/75 hover:bg-white/[0.1]" : "bg-white/[0.05] text-muted hover:bg-white/[0.09]"}`}>
+              className={`rounded-xl py-2.5 text-center transition-colors ${b.n === week ? "bg-accent/12 text-accent ring-1 ring-inset ring-accent/45" : b.n < week ? "bg-surface2 text-fg/80 hover:bg-line" : "bg-surface3 text-muted hover:bg-surface2"}`}>
               <div className="font-mono text-sm font-bold">S{b.n}</div>
               <div className="text-[10px]">{b.label}</div>
             </button>

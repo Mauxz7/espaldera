@@ -19,8 +19,8 @@ function SetsBar({ sets, min, max, status }) {
   const scale = Math.max(max * 1.25, sets, 1);
   const pct = (v) => `${Math.min(100, (v / scale) * 100)}%`;
   return (
-    <div className="relative h-2 w-full rounded-full bg-white/[0.07]" aria-hidden="true">
-      <span className="absolute inset-y-0 rounded-full bg-white/[0.12]" style={{ left: pct(min), width: `calc(${pct(max)} - ${pct(min)})` }} />
+    <div className="relative h-2 w-full rounded-full bg-surface2" aria-hidden="true">
+      <span className="absolute inset-y-0 rounded-full bg-line" style={{ left: pct(min), width: `calc(${pct(max)} - ${pct(min)})` }} />
       <span className={`absolute inset-y-0 left-0 rounded-full ${STATUS[status].bar}`} style={{ width: pct(sets) }} />
     </div>
   );
@@ -47,7 +47,7 @@ export function WeeklyProgressCard({ setLog, customExercises, bodyKg, today }) {
     <Card>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-[13px] font-medium text-muted">Progreso semanal · lunes a domingo</div>
+          <div className="text-sm font-medium text-muted">Progreso semanal · lunes a domingo</div>
           <h2 className="mt-0.5 text-xl font-bold tracking-tight">
             {current.hardSets ? `${current.hardSets} series esta semana` : "Sin series esta semana"}
           </h2>
@@ -56,7 +56,7 @@ export function WeeklyProgressCard({ setLog, customExercises, bodyKg, today }) {
           </p>
           {prevLine && <p className="mt-0.5 text-[12px] text-faint">{prevLine}</p>}
         </div>
-        <TrendingUp size={20} className="mt-1 shrink-0 text-accent" aria-hidden="true" />
+        <TrendingUp size={20} className="mt-1 shrink-0 text-str" aria-hidden="true" />
       </div>
 
       <div className="mt-3" aria-label="Volumen de las últimas 6 semanas">
@@ -67,9 +67,9 @@ export function WeeklyProgressCard({ setLog, customExercises, bodyKg, today }) {
             return (
               <div key={w.mk} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${w.mk}: ${w.hardSets} series · ${fmtKg(w.tonnageKg)}`}>
                 <div className="flex h-12 w-full items-end">
-                  <span className={`w-full rounded-md ${isCur ? "bg-accent" : "bg-white/[0.16]"}`} style={{ height: `${Math.max(4, (w.tonnageKg / max) * 100)}%` }} />
+                  <span className={`w-full rounded-md ${isCur ? "bg-str" : "bg-str/35"}`} style={{ height: `${Math.max(4, (w.tonnageKg / max) * 100)}%` }} />
                 </div>
-                <span className={`font-mono text-[10px] tabular-nums ${isCur ? "text-accent" : "text-faint"}`}>{w.hardSets}</span>
+                <span className={`font-mono text-[10px] tabular-nums ${isCur ? "text-str" : "text-faint"}`}>{w.hardSets}</span>
               </div>
             );
           })}
@@ -103,8 +103,8 @@ export function WeeklyProgressCard({ setLog, customExercises, bodyKg, today }) {
       </div>
       <p className="mt-1 text-[11px] text-faint">Las series indirectas cuentan a medias (un remo suma 0,5 a bíceps).</p>
 
-      <div className="mt-4 border-t border-white/[0.07] pt-3">
-        <div className="mb-2 text-[13px] font-medium text-muted">1RM estimado · 6 semanas</div>
+      <div className="mt-4 border-t border-line pt-3">
+        <div className="mb-2 text-sm font-medium text-muted">1RM estimado · 6 semanas</div>
         {liftsWithData.length === 0 ? (
           <p className="text-sm text-muted">Aparece cuando registres reps y carga en los levantamientos clave.</p>
         ) : (
@@ -113,7 +113,7 @@ export function WeeklyProgressCard({ setLog, customExercises, bodyKg, today }) {
               <li key={l.id} className="flex items-center gap-3">
                 <span className="min-w-0 flex-1 truncate text-sm">{l.label}</span>
                 <span className="w-14 shrink-0">
-                  <MiniSparkline spark={l.points.map((value) => ({ value }))} height={22} ariaLabel={`Tendencia de ${l.label}`} />
+                  <MiniSparkline spark={l.points.map((value) => ({ value }))} stroke="var(--str)" height={22} ariaLabel={`Tendencia de ${l.label}`} />
                 </span>
                 <span className="w-14 shrink-0 text-right font-mono text-sm tabular-nums">{Math.round(l.last)} kg</span>
                 <span className={`w-9 shrink-0 text-right font-mono text-[12px] tabular-nums ${l.change > 0 ? "text-good" : l.change < 0 ? "text-warn" : "text-faint"}`}>

@@ -75,7 +75,7 @@ export function DopamineEditor({ defs, setDefs, identities }) {
         </div>
 
         {editingId !== null && (
-          <div className="mt-4 space-y-3 rounded-2xl border border-accent/30 bg-white/[0.05] p-4">
+          <div className="mt-4 space-y-3 rounded-2xl border border-accent/30 bg-surface3 p-4">
             <div className="flex items-center justify-between">
               <h3 className="text-[15px] font-bold tracking-tight text-accent">
                 {editingId === "new" ? "Nuevo elemento" : "Editar elemento"}
@@ -97,13 +97,13 @@ export function DopamineEditor({ defs, setDefs, identities }) {
                 value={form.label}
                 onChange={(e) => setForm({ ...form, label: e.target.value })}
                 placeholder="ej. Leer por gusto"
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-white/[0.06] px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
               />
             </label>
 
             <div>
               <span className="mb-1 block text-xs text-muted">Tipo</span>
-              <div className="grid grid-cols-2 gap-1 rounded-xl bg-white/[0.06] p-1 text-xs">
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-surface p-1 text-xs">
                 <button
                   type="button"
                   onClick={() => setForm({ ...form, kind: "good" })}
@@ -134,7 +134,7 @@ export function DopamineEditor({ defs, setDefs, identities }) {
                   min="0"
                   value={form.limit}
                   onChange={(e) => setForm({ ...form, limit: e.target.value })}
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-white/[0.06] px-3 py-2 font-mono text-sm font-bold text-fg focus:border-accent focus:outline-none"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 py-2 font-mono text-sm font-bold text-fg focus:border-accent focus:outline-none"
                 />
                 <span className="mt-1 block">
                   {parseDopamineCount(form.limit, 1) === 0
@@ -152,7 +152,7 @@ export function DopamineEditor({ defs, setDefs, identities }) {
                   min="0"
                   value={form.goal}
                   onChange={(e) => setForm({ ...form, goal: e.target.value })}
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-white/[0.06] px-3 py-2 font-mono text-sm font-bold text-fg focus:border-accent focus:outline-none"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 py-2 font-mono text-sm font-bold text-fg focus:border-accent focus:outline-none"
                 />
                 <span className="mt-1 block">
                   {parseDopamineCount(form.goal, 0) === 0
@@ -165,7 +165,7 @@ export function DopamineEditor({ defs, setDefs, identities }) {
                 <select
                   value={form.identity}
                   onChange={(e) => setForm({ ...form, identity: e.target.value })}
-                  className="mt-1 h-11 w-full rounded-xl border border-line bg-white/[0.06] px-3 text-sm text-fg focus:border-accent focus:outline-none"
+                  className="mt-1 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-fg focus:border-accent focus:outline-none"
                 >
                   <option value="">Sin identidad (no vota)</option>
                   {idList.map((it) => (
@@ -233,7 +233,7 @@ export function DopamineEditor({ defs, setDefs, identities }) {
                       type="button"
                       onClick={() => startEdit(it)}
                       aria-label={`Editar ${it.label}`}
-                      className="grid h-10 w-10 place-items-center rounded-xl bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg"
+                      className="grid h-10 w-10 place-items-center rounded-xl bg-surface2 text-muted hover:bg-line hover:text-fg"
                     >
                       <Pencil size={15} />
                     </button>
@@ -242,7 +242,7 @@ export function DopamineEditor({ defs, setDefs, identities }) {
                       onClick={() => setConfirmId(confirmId === it.id ? null : it.id)}
                       aria-label={`Quitar ${it.label}`}
                       aria-expanded={confirmId === it.id}
-                      className="grid h-10 w-10 place-items-center rounded-xl bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-warn"
+                      className="grid h-10 w-10 place-items-center rounded-xl bg-surface2 text-muted hover:bg-line hover:text-warn"
                     >
                       <Trash2 size={15} />
                     </button>

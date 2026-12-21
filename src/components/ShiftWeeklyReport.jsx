@@ -25,17 +25,12 @@ import {
   pickDefaultReportWeek,
 } from "../lib/weeklyReport.js";
 import { currentWeekMonday } from "../lib/review.js";
-import { Card, SectionTitle, Chip } from "./ui.jsx";
-import { WorkoutIcon } from "./WorkoutIcon.jsx";
+import { Card, SectionTitle, Chip, CHART_TOOLTIP, CHART_AXIS_TICK, CHART_AXIS_LINE, CHART_GRID_PROPS } from "./ui.jsx";
+import { WorkoutIcon, workoutKindTone } from "./WorkoutIcon.jsx";
 
-const TOOLTIP_STYLE = {
-  contentStyle: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 12, color: "var(--fg)", fontSize: 12 },
-  labelStyle: { color: "var(--muted)" },
-  itemStyle: { color: "var(--fg)" },
-  cursor: { fill: "var(--surface-2)" },
-};
+const TOOLTIP_STYLE = CHART_TOOLTIP;
 
-const AXIS_TICK = { fill: "var(--muted)", fontSize: 11 };
+const AXIS_TICK = CHART_AXIS_TICK;
 
 function relativeWeekLabel(mondayKey, currentMk) {
   if (mondayKey === currentMk) return "Esta semana";
@@ -54,11 +49,11 @@ function ReportKpi({ label, value, sub, icon: Icon, deltaText = null, deltaGood 
   return (
     <div className="card min-w-0 p-3.5 sm:p-4">
       <div className="flex items-center justify-between gap-1 text-muted">
-        <span className="truncate text-[13px] font-medium">{label}</span>
+        <span className="truncate text-sm font-medium">{label}</span>
         <Icon size={15} className="shrink-0" aria-hidden="true" />
       </div>
       <div className="mt-2 flex flex-wrap items-baseline gap-1.5">
-        <span className={`font-mono text-2xl font-bold leading-none tabular-nums sm:text-[26px] ${toneCls}`}>{value}</span>
+        <span className={`num-big text-[26px] sm:text-[30px] ${toneCls}`}>{value}</span>
         {deltaText && (
           <span className={`font-mono text-[11px] font-semibold tabular-nums ${deltaGood ? "text-good" : "text-warn"}`}>
             {deltaText}
@@ -201,7 +196,7 @@ export function ShiftWeeklyReport({
             <button
               type="button"
               onClick={onOpenReview}
-              className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-xl bg-white/[0.08] px-3 py-1.5 text-xs font-semibold text-fg transition hover:bg-white/[0.14] hover:text-accent"
+              className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full bg-surface2 px-3.5 py-1.5 text-xs font-semibold text-fg transition hover:bg-line hover:text-accent"
             >
               <BookOpen size={13} />Abrir revisión semanal
             </button>
@@ -214,7 +209,7 @@ export function ShiftWeeklyReport({
             onClick={() => canPrev && setSelectedMk(reports[selIdx - 1].mondayKey)}
             disabled={!canPrev}
             aria-label="Semana anterior"
-            className="grid min-h-[42px] min-w-[42px] shrink-0 place-items-center rounded-xl bg-white/[0.07] text-fg transition hover:bg-white/[0.12] hover:text-accent disabled:pointer-events-none disabled:opacity-30"
+            className="grid min-h-[42px] min-w-[42px] shrink-0 place-items-center rounded-full bg-surface2 text-fg transition hover:bg-line hover:text-accent disabled:pointer-events-none disabled:opacity-30"
           >
             <ChevronLeft size={18} />
           </button>
@@ -227,7 +222,7 @@ export function ShiftWeeklyReport({
                 <button
                   type="button"
                   onClick={() => setSelectedMk(currentMk)}
-                  className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent hover:bg-accent/25"
+                  className="rounded-full bg-accent/12 px-2 py-0.5 text-[11px] font-semibold text-accent hover:bg-accent/20"
                 >
                   Ir a esta semana
                 </button>
@@ -240,7 +235,7 @@ export function ShiftWeeklyReport({
             onClick={() => canNext && setSelectedMk(reports[selIdx + 1].mondayKey)}
             disabled={!canNext}
             aria-label="Semana siguiente"
-            className="grid min-h-[42px] min-w-[42px] shrink-0 place-items-center rounded-xl bg-white/[0.07] text-fg transition hover:bg-white/[0.12] hover:text-accent disabled:pointer-events-none disabled:opacity-30"
+            className="grid min-h-[42px] min-w-[42px] shrink-0 place-items-center rounded-full bg-surface2 text-fg transition hover:bg-line hover:text-accent disabled:pointer-events-none disabled:opacity-30"
           >
             <ChevronRight size={18} />
           </button>
@@ -256,10 +251,10 @@ export function ShiftWeeklyReport({
                 type="button"
                 onClick={() => setSelectedMk(r.mondayKey)}
                 aria-pressed={active}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 font-mono text-xs font-semibold transition ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-xs font-semibold transition ${
                   active
-                    ? "bg-accent/15 text-accent ring-1 ring-inset ring-accent/40"
-                    : "bg-white/[0.06] text-muted hover:bg-white/[0.1] hover:text-fg"
+                    ? "bg-accent/12 text-accent ring-1 ring-inset ring-accent/40"
+                    : "bg-surface2 text-muted hover:bg-line hover:text-fg"
                 }`}
               >
                 {r.hasAnyActivity && (
@@ -341,10 +336,10 @@ export function ShiftWeeklyReport({
           <div className="grid grid-cols-7 gap-1.5" aria-label="Resumen de actividad por día">
             {cur.sessionAudit.map((d) => {
               const cls = d.counted
-                ? "border-accent/45 bg-accent/15 text-accent"
+                ? "border-accent/45 bg-accent/12 text-accent"
                 : d.hasActivity
-                  ? "border-cool/35 bg-cool/10 text-cool"
-                  : "border-line bg-white/[0.03] text-muted/70";
+                  ? "border-cool/35 bg-cool/12 text-cool"
+                  : "border-line bg-surface3 text-muted/70";
               return (
                 <div
                   key={d.date}
@@ -396,13 +391,13 @@ export function ShiftWeeklyReport({
                       {d.workouts.map((w) => (
                         <li
                           key={w.id}
-                          className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-xl bg-white/[0.04] px-2.5 py-1.5 text-xs"
+                          className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-xl border border-line bg-surface3 px-2.5 py-1.5 text-xs"
                         >
                           <div className="flex min-w-0 items-center gap-1.5">
                             <WorkoutIcon
                               workout={w}
                               size={13}
-                              className={w.extraActivity ? "shrink-0 text-cool" : "shrink-0 text-accent"}
+                              className={`shrink-0 ${workoutKindTone(w).textCls}`}
                             />
                             <div className="min-w-0 truncate">
                               <span className="font-medium text-fg">{w.type}</span>
@@ -410,7 +405,7 @@ export function ShiftWeeklyReport({
                               {w.min > 0 && <span className="font-mono text-fg/90"> · {w.min} min</span>}
                               {w.avgHr != null && (
                                 <span className="ml-1.5 inline-flex items-center gap-0.5 font-mono text-[11px] text-muted">
-                                  <HeartPulse size={10} className="text-warn" />{w.avgHr} lpm
+                                  <HeartPulse size={10} className="text-hr" />{w.avgHr} lpm
                                 </span>
                               )}
                             </div>
@@ -442,7 +437,7 @@ export function ShiftWeeklyReport({
             </div>
           )}
 
-          <p className="rounded-xl bg-white/[0.04] px-3 py-2 text-[11px] leading-relaxed text-muted">
+          <p className="rounded-xl border border-line bg-surface3 px-3 py-2 text-[11px] leading-relaxed text-muted">
             Cómo se cuentan las sesiones ({cur.sessions.value}/{cur.sessions.goal}): suman las rutinas principales registradas en Shift, entrenos libres y entrenos de fuerza, running, bici, deporte o cardio de Fitbit ≥ 20 min (máximo 1 sesión principal por día, salvo que cambies su asociación). Movilidad suma a tus entrenos y minutos activos; las caminatas cotidianas aparecen aparte como actividad extra.
           </p>
         </Card>
@@ -465,7 +460,7 @@ export function ShiftWeeklyReport({
                         <span className="font-bold text-fg">{h.doneDays}</span>/{h.totalDays} d
                       </span>
                     </div>
-                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden="true">
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface2" aria-hidden="true">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${h.pct >= 80 ? "bg-good" : h.pct >= 50 ? "bg-accent" : "bg-warn"}`}
                         style={{ width: `${h.pct}%` }}
@@ -500,7 +495,7 @@ export function ShiftWeeklyReport({
                         <span className="font-bold text-fg">{r.votes}</span> {r.votes === 1 ? "voto" : "votos"}
                       </span>
                     </div>
-                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden="true">
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface2" aria-hidden="true">
                       <div
                         className="h-full rounded-full transition-all duration-500"
                         style={{ width: `${(r.votes / maxVotes) * 100}%`, backgroundColor: `rgb(var(--c-${r.color}))` }}
@@ -552,8 +547,8 @@ export function ShiftWeeklyReport({
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={trend.rows} margin={{ top: 8, right: 0, left: -18, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
-                <XAxis dataKey="week" tick={AXIS_TICK} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={8} />
+                <CartesianGrid {...CHART_GRID_PROPS} />
+                <XAxis dataKey="week" tick={AXIS_TICK} axisLine={CHART_AXIS_LINE} tickLine={false} interval="preserveStartEnd" minTickGap={8} />
                 <YAxis yAxisId="l" tick={AXIS_TICK} axisLine={false} tickLine={false} allowDecimals={false} />
                 <YAxis yAxisId="r" orientation="right" tick={AXIS_TICK} axisLine={false} tickLine={false} width={34} />
                 <Tooltip
@@ -584,9 +579,9 @@ export function ShiftWeeklyReport({
                   type="monotone"
                   dataKey="minutos"
                   name="Minutos"
-                  stroke="var(--good)"
+                  stroke="var(--run)"
                   strokeWidth={2}
-                  dot={{ r: 2.5, fill: "var(--good)" }}
+                  dot={{ r: 2.5, fill: "var(--run)" }}
                 />
               </ComposedChart>
             </ResponsiveContainer>

@@ -106,16 +106,16 @@ export function WarmupSheet({ onClose }) {
               className={`grid h-9 w-9 place-items-center rounded-full transition ${
                 soundEnabled
                   ? "bg-accent/15 text-accent hover:bg-accent/25"
-                  : "bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg"
+                  : "bg-surface2 text-muted hover:bg-line hover:text-fg"
               }`}
             >
               {soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
             </button>
-            <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg" aria-label="Cerrar"><X size={20} /></button>
+            <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full bg-surface2 text-muted hover:bg-line hover:text-fg" aria-label="Cerrar"><X size={20} /></button>
           </div>
         </div>
         <div className="mb-4 flex gap-1.5">
-          {WARMUP.map((_, i) => <div key={i} className={`h-1.5 flex-1 rounded-full ${i < idx || finished ? "bg-accent" : i === idx ? "bg-accent/50" : "bg-white/[0.08]"}`} />)}
+          {WARMUP.map((_, i) => <div key={i} className={`h-1.5 flex-1 rounded-full ${i < idx || finished ? "bg-accent" : i === idx ? "bg-accent/50" : "bg-surface2"}`} />)}
         </div>
         {finished ? (
           <div className="py-6 text-center">
@@ -126,12 +126,12 @@ export function WarmupSheet({ onClose }) {
           </div>
         ) : (
           <>
-            <div className="rounded-2xl bg-white/[0.06] p-4">
+            <div className="rounded-2xl bg-surface3 p-4">
               <div className="mb-1 flex items-center justify-between text-xs text-muted"><span>Ejercicio {idx + 1} de {WARMUP.length}</span><span>{step.eq}</span></div>
               <div className="text-lg font-bold tracking-tight">{step.name}</div>
               <p className="mt-1 text-sm text-muted">{step.detail}</p>
             </div>
-            <div className="my-5 text-center font-mono text-6xl font-bold tabular-nums">0:{pad(s)}</div>
+            <div className="num-big my-5 text-center text-6xl text-fg">0:{pad(s)}</div>
             <div className="flex gap-2">
               <button type="button" onClick={() => { unlockTimerAudio(); if (idx > 0) { setIdx(idx - 1); setLeft(60000); setEndAt(endAt ? Date.now() + 60000 : null); } }} className={btnCls("ghost", "px-4")} aria-label="Anterior"><Minus size={16} /></button>
               <button type="button" onClick={run} className={btnCls("primary", "flex-1")}>{endAt ? <Pause size={18} /> : <Play size={18} />}{endAt ? "Pausa" : idx === 0 && left === 60000 ? "Arrancar" : "Seguir"}</button>

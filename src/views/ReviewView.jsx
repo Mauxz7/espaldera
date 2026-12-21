@@ -221,7 +221,7 @@ export function ReviewView({
         <div className="text-[13px] font-medium text-muted">
           {isCurrent ? "Esta semana" : "Semana anterior"}
         </div>
-        <h1 className="text-[34px] font-bold leading-tight tracking-tight">Revisión semanal</h1>
+        <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[36px]">Revisión semanal</h1>
       </div>
 
       {/* Selector de semana */}
@@ -231,7 +231,7 @@ export function ReviewView({
           onClick={() => weekIdx > 0 && selectWeek(weeks[weekIdx - 1])}
           disabled={weekIdx <= 0}
           aria-label="Semana anterior"
-          className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-xl bg-white/[0.07] text-fg transition hover:bg-white/[0.12] hover:text-accent disabled:pointer-events-none disabled:opacity-30"
+          className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full bg-surface2 text-fg transition hover:bg-line hover:text-accent disabled:pointer-events-none disabled:opacity-30"
         >
           <ChevronLeft size={18} />
         </button>
@@ -241,7 +241,7 @@ export function ReviewView({
           onClick={() => weekIdx < weeks.length - 1 && selectWeek(weeks[weekIdx + 1])}
           disabled={weekIdx < 0 || weekIdx >= weeks.length - 1}
           aria-label="Semana siguiente"
-          className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-xl bg-white/[0.07] text-fg transition hover:bg-white/[0.12] hover:text-accent disabled:pointer-events-none disabled:opacity-30"
+          className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full bg-surface2 text-fg transition hover:bg-line hover:text-accent disabled:pointer-events-none disabled:opacity-30"
         >
           <ChevronRight size={18} />
         </button>
@@ -270,7 +270,7 @@ export function ReviewView({
                       <span className="font-bold text-fg">{r.votes}</span> {r.votes === 1 ? "voto" : "votos"}
                     </span>
                   </div>
-                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden="true">
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface2" aria-hidden="true">
                     <div
                       className="h-full rounded-full transition-all duration-500"
                       style={{ width: `${(r.votes / maxVotes) * 100}%`, backgroundColor: `rgb(var(--c-${r.color}))` }}
@@ -286,33 +286,33 @@ export function ReviewView({
       {/* Bloques del resumen: entrenos, hábitos, dopamina y sueño */}
       <section className="grid grid-cols-2 gap-3">
         <Card className="p-4 md:p-4">
-          <div className="text-[13px] font-medium text-muted">Sesiones</div>
-          <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-accent">
+          <div className="text-sm font-medium text-muted">Sesiones</div>
+          <div className="mt-1 num-big text-[28px] text-accent">
             {weekSessions.value}
-            <span className="text-sm font-normal text-muted"> / {weekSessions.goal}</span>
+            <span className="text-sm font-normal tracking-normal text-muted"> / {weekSessions.goal}</span>
           </div>
           <div className="mt-0.5 text-xs text-muted">Fitbit: {summary.minutes.value} min</div>
         </Card>
 
         <Card className="p-4 md:p-4">
-          <div className="text-[13px] font-medium text-muted">Hábitos</div>
-          <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-good">
+          <div className="text-sm font-medium text-muted">Hábitos</div>
+          <div className="mt-1 num-big text-[28px] text-good">
             {summary.habits.value}
-            <span className="text-sm font-normal text-muted"> / {summary.habits.goal}</span>
+            <span className="text-sm font-normal tracking-normal text-muted"> / {summary.habits.goal}</span>
           </div>
           <div className="mt-0.5 text-xs text-muted">días obligatorios</div>
         </Card>
 
         <Card className="p-4 md:p-4">
-          <div className="text-[13px] font-medium text-muted">Dopamina</div>
+          <div className="text-sm font-medium text-muted">Dopamina</div>
           <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
             <span>
-              <span className="font-mono text-xl font-bold tabular-nums text-good">{summary.dopamine.good}</span>{" "}
+              <span className="num-big text-[24px] text-good">{summary.dopamine.good}</span>{" "}
               <span className="text-xs text-muted">{summary.dopamine.good === 1 ? "buena" : "buenas"}</span>
             </span>
             <span className="text-muted">·</span>
             <span>
-              <span className="font-mono text-xl font-bold tabular-nums text-warn">{summary.dopamine.cheap}</span>{" "}
+              <span className="num-big text-[24px] text-warn">{summary.dopamine.cheap}</span>{" "}
               <span className="text-xs text-muted">{summary.dopamine.cheap === 1 ? "barata" : "baratas"}</span>
             </span>
           </div>
@@ -327,10 +327,10 @@ export function ReviewView({
         </Card>
 
         <Card className="p-4 md:p-4">
-          <div className="text-[13px] font-medium text-muted">Sueño</div>
-          <div className="mt-1 font-mono text-xl font-bold tabular-nums text-sleep">
+          <div className="text-sm font-medium text-muted">Sueño</div>
+          <div className="mt-1 num-big text-[28px] text-sleep">
             {summary.sleep.nights7h}
-            <span className="text-sm font-normal text-muted"> {summary.sleep.nights7h === 1 ? "noche" : "noches"} ≥ 7 h</span>
+            <span className="text-sm font-normal tracking-normal text-muted"> {summary.sleep.nights7h === 1 ? "noche" : "noches"} ≥ 7 h</span>
           </div>
           <div className="mt-0.5 text-xs text-muted">
             Promedio: {summary.sleep.avgMin != null ? fmtSleep(summary.sleep.avgMin) : "Sin datos"}
@@ -349,7 +349,7 @@ export function ReviewView({
               onChange={(e) => setWinText(e.target.value)}
               placeholder="Anotar un logro"
               aria-label="Anotar un logro"
-              className="min-h-[48px] min-w-0 flex-1 rounded-2xl border border-line bg-white/[0.06] px-3.5 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
+              className="min-h-[48px] min-w-0 flex-1 rounded-2xl border border-line bg-surface3 px-3.5 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
             />
             <button
               type="submit"
@@ -377,7 +377,7 @@ export function ReviewView({
                     type="button"
                     onClick={() => setWins((all) => removeWin(all, w.id))}
                     aria-label={`Quitar logro: ${w.text}`}
-                    className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-xl text-muted transition hover:bg-white/[0.08] hover:text-warn"
+                    className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-xl text-muted transition hover:bg-surface2 hover:text-warn"
                   >
                     <Trash2 size={16} />
                   </button>
@@ -415,7 +415,7 @@ export function ReviewView({
                 onChange={(e) => onFieldChange("good", e.target.value)}
                 onBlur={flushSave}
                 placeholder="Qué te funcionó esta semana, qué quieres repetir…"
-                className="min-h-[96px] w-full rounded-2xl border border-line bg-white/[0.06] p-3.5 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                className="min-h-[96px] w-full rounded-2xl border border-line bg-surface3 p-3.5 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
               />
             </div>
 
@@ -430,7 +430,7 @@ export function ReviewView({
                 onChange={(e) => onFieldChange("adjust", e.target.value)}
                 onBlur={flushSave}
                 placeholder="Un ajuste pequeño para la próxima semana…"
-                className="min-h-[96px] w-full rounded-2xl border border-line bg-white/[0.06] p-3.5 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                className="min-h-[96px] w-full rounded-2xl border border-line bg-surface3 p-3.5 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
               />
             </div>
           </div>
@@ -450,7 +450,7 @@ export function ReviewView({
               <div
                 role="group"
                 aria-label="Semana del resumen por correo"
-                className="grid grid-cols-2 gap-1 rounded-xl bg-white/[0.06] p-1 text-xs"
+                className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-surface3 p-1 text-xs"
               >
                 <button
                   type="button"
@@ -509,13 +509,13 @@ export function ReviewView({
             </div>
 
             {!hasSyncConfig && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/[0.05] px-3.5 py-2.5 text-xs text-muted">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface3 px-3.5 py-2.5 text-xs text-muted">
                 <span>Conecta GitHub en Ajustes para enviar el resumen por correo.</span>
                 {onOpenSettings && (
                   <button
                     type="button"
                     onClick={onOpenSettings}
-                    className="shrink-0 rounded-lg bg-white/[0.08] px-2.5 py-1 font-semibold text-fg transition hover:bg-white/[0.14] hover:text-accent"
+                    className="shrink-0 rounded-full bg-surface2 px-3 py-1.5 font-semibold text-fg transition hover:bg-line hover:text-accent"
                   >
                     Abrir Ajustes
                   </button>
