@@ -5,7 +5,7 @@ import { SUBS } from "../src/data/subs.js";
 import { exerciseMuscles } from "../src/lib/metrics.js";
 import { getAlternativesForExercise } from "../src/lib/routines.js";
 import { suggestProgression } from "../src/lib/progression.js";
-import { weeklyStrengthProgress, setLoadKg, epley, WEEKLY_SET_TARGETS } from "../src/lib/weeklyProgress.js";
+import { weeklyStrengthProgress, normalizeE1rmSeries, setLoadKg, epley, WEEKLY_SET_TARGETS } from "../src/lib/weeklyProgress.js";
 
 const PROGRAM = ["d1", "d5", "d2", "d4"];
 const UPPER = ["chest", "lats", "upperBack", "shoulders", "biceps", "triceps"];
@@ -130,4 +130,29 @@ test("setLoadKg: en la Torre Marcy un número suelto ≤ 15 son placas; con unid
   assert.equal(setLoadKg("20 kg", { loadUnit: "kg" }), 20);
   assert.equal(setLoadKg("", marcy), null);
   assert.equal(epley(40, 20), null, "más de 15 reps no estima 1RM");
+});
+
+test("normalizeE1rmSeries: 8 semanas normalizadas al primer valor conservando kg reales y mejor %", () => {
+  const setLog = {
+    "2026-11-02": { d1: { ps1: [{ reps: 8, load: "5" }] }, d2: { lg1: [{ reps: 8, load: "40 kg" }] } },
+    "2026-11-16": { d1: { ps1: [{ reps: 9, load: "5" }] }, d2: { lg1: [{ reps: 8, load: "45 kg" }] } },
+    "2026-12-07": { d1: { ps1: [{ reps: 10, load: "6" }] }, d2: { lg1: [{ reps: 8, load: "47.5 kg" }] } },
+    "2026-12-21": { d1: { ps1: [{ reps: 10, load: "6" }] }, d2: { lg1: [{ reps: 10, load: "50 kg" }] } },
+  };
+  const prog = weeklyStrengthProgress(setLog, { today: "2026-12-21", weeks: 8 });
+  assert.equal(prog.weeks.length, 8);
+  const norm = normalizeE1rmSeries(prog);
+  assert.equal(norm.weekCount, 8);
+  assert.equal(norm.rows.length, 8);
+  // Primera semana con datos (2026-11-02) está en 100 %.
+  const wStart = norm.rows.find((r) => r.mk === "2026-11-02");
+  assert.equal(wStart.ps1, 100);
+  assert.equal(wStart.lg1, 100);
+  assert.ok(wStart.lg1_kg > 40, "conserva el 1RM real en kg");
+  // Última semana: sentadilla subió más en porcentaje.
+  const wEnd = norm.rows[norm.rows.length - 1];
+  assert.ok(wEnd.lg1 > 120);
+  assert.ok(wEnd.lg1_kg > wStart.lg1_kg);
+  assert.equal(norm.bestLift.id, "lg1");
+  assert.ok(norm.bestLift.pctChange > 20);
 });

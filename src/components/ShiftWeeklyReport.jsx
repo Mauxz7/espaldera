@@ -81,6 +81,7 @@ export function ShiftWeeklyReport({
   reviews = {},
   onOpenReview = null,
   workoutLinks: workoutLinksProp = undefined,
+  onInspectWorkout = null,
 }) {
   const [weekPlan] = usePersisted("weekPlan", {});
   const [identities] = usePersisted("identities", DEFAULT_IDENTITIES);
@@ -388,33 +389,49 @@ export function ShiftWeeklyReport({
 
                   {d.workouts.length > 0 && (
                     <ul className="space-y-1 pl-2">
-                      {d.workouts.map((w) => (
-                        <li
-                          key={w.id}
-                          className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-xl border border-line bg-surface3 px-2.5 py-1.5 text-xs"
-                        >
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <WorkoutIcon
-                              workout={w}
-                              size={13}
-                              className={`shrink-0 ${workoutKindTone(w).textCls}`}
-                            />
-                            <div className="min-w-0 truncate">
-                              <span className="font-medium text-fg">{w.type}</span>
-                              <span className="text-muted"> · {w.extraActivity ? "Actividad extra" : w.kindLabel}</span>
-                              {w.min > 0 && <span className="font-mono text-fg/90"> · {w.min} min</span>}
-                              {w.avgHr != null && (
-                                <span className="ml-1.5 inline-flex items-center gap-0.5 font-mono text-[11px] text-muted">
-                                  <HeartPulse size={10} className="text-hr" />{w.avgHr} lpm
-                                </span>
-                              )}
+                      {d.workouts.map((w) => {
+                        const rowBody = (
+                          <>
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <WorkoutIcon
+                                workout={w}
+                                size={13}
+                                className={`shrink-0 ${workoutKindTone(w).textCls}`}
+                              />
+                              <div className="min-w-0 truncate">
+                                <span className="font-medium text-fg">{w.type}</span>
+                                <span className="text-muted"> · {w.extraActivity ? "Actividad extra" : w.kindLabel}</span>
+                                {w.min > 0 && <span className="font-mono text-fg/90"> · {w.min} min</span>}
+                                {w.avgHr != null && (
+                                  <span className="ml-1.5 inline-flex items-center gap-0.5 font-mono text-[11px] text-muted">
+                                    <HeartPulse size={10} className="text-hr" />{w.avgHr} lpm
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                          <span className={`text-[11px] font-medium ${w.countedAsSession ? "text-good" : "text-muted"}`}>
-                            {w.note}
-                          </span>
-                        </li>
-                      ))}
+                            <span className={`text-[11px] font-medium ${w.countedAsSession ? "text-good" : "text-muted"}`}>
+                              {w.note}
+                            </span>
+                          </>
+                        );
+                        return (
+                          <li key={w.id}>
+                            {onInspectWorkout ? (
+                              <button
+                                type="button"
+                                onClick={() => onInspectWorkout(w)}
+                                className="flex min-h-[40px] w-full flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-xl border border-line bg-surface3 px-2.5 py-1.5 text-left text-xs transition hover:bg-surface2"
+                              >
+                                {rowBody}
+                              </button>
+                            ) : (
+                              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-xl border border-line bg-surface3 px-2.5 py-1.5 text-xs">
+                                {rowBody}
+                              </div>
+                            )}
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
                 </li>

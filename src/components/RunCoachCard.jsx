@@ -1,4 +1,4 @@
-import { HeartPulse, Droplets, AlertTriangle } from "lucide-react";
+import { HeartPulse, Droplets, AlertTriangle, ChevronRight } from "lucide-react";
 import { Card, CardHeader, Chip, StatusDot, ProgressBar } from "./ui.jsx";
 import { MAX_RUN_STEP, HR_TARGET, HR_CAP, GOAL_KM, runPrescription } from "../lib/runCoach.js";
 
@@ -18,7 +18,7 @@ const fmtDay = (k) => {
  * Plan 10K: la carrera que toca (por tiempo), el veredicto de la última según la FC que
  * sincronizó Google Health, los electrolitos y el botón para marcar síntomas.
  */
-export function RunCoachCard({ coach, symptoms, onToggleSymptoms }) {
+export function RunCoachCard({ coach, symptoms, onToggleSymptoms, onInspectRun = null }) {
   if (!coach) return null;
   const { next, last, step, history, bestKm, reached10k, electrolytes, idle } = coach;
   const goalLong = runPrescription(MAX_RUN_STEP, "long").totalMin;
@@ -58,19 +58,37 @@ export function RunCoachCard({ coach, symptoms, onToggleSymptoms }) {
       {last && (
         <div className="mt-3">
           <div className="mb-1.5 text-[13px] font-medium text-muted">Últimas carreras</div>
-          <ul className="space-y-2">
+          <ul className="space-y-1">
             {recent.map((h) => {
               const v = VERDICT[h.verdict] || VERDICT.nohr;
-              return (
-                <li key={h.date} className="text-sm">
+              const inner = (
+                <>
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="min-w-0 truncate">
                       <span className="font-medium capitalize">{fmtDay(h.date)}</span>
                       <span className="text-muted"> · {h.kind === "long" ? "larga" : "base"} · {h.min} min{h.km ? ` · ${h.km} km` : ""}</span>
                     </span>
-                    <StatusDot tone={v.tone}>{v.label}</StatusDot>
+                    <span className="inline-flex shrink-0 items-center gap-1">
+                      <StatusDot tone={v.tone}>{v.label}</StatusDot>
+                      {onInspectRun && <ChevronRight size={14} className="text-muted" aria-hidden="true" />}
+                    </span>
                   </div>
                   <p className="text-[12px] text-faint">{h.reason}</p>
+                </>
+              );
+              return (
+                <li key={h.date} className="text-sm">
+                  {onInspectRun ? (
+                    <button
+                      type="button"
+                      onClick={() => onInspectRun(h.date)}
+                      className="-mx-2 w-[calc(100%+1rem)] rounded-xl px-2 py-2 text-left transition hover:bg-surface2"
+                    >
+                      {inner}
+                    </button>
+                  ) : (
+                    <div className="py-1">{inner}</div>
+                  )}
                 </li>
               );
             })}

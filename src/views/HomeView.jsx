@@ -430,7 +430,7 @@ function Hrow({ label, value, pct, color }) {
   );
 }
 
-function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOpenDayAssign }) {
+function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOpenDayAssign, onInspectWorkout = null }) {
   const today = dkey();
   const t = wp.info(today);
   const tm = wp.info(dkey(addDays(new Date(), 1)));
@@ -625,12 +625,12 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
                   const slotLabel = entry.resolvedSlot ? fitSlotLabel(entry.resolvedSlot, w) : null;
                   const hasShiftLog = Boolean(log[wp.keys[i]]);
                   return (
-                    <li key={w.id || `${i}-${w.type}-${idx}`}>
+                    <li key={w.id || `${i}-${w.type}-${idx}`} className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => onOpenLink?.(w.id, i, entry)}
-                        aria-label={`${DAYS_LONG[i]}: ${w.type} ${w.min} min${slotLabel ? `, asociado a ${slotLabel}` : ", actividad extra"}. Tocar para cambiar`}
-                        className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left transition hover:bg-surface2 active:scale-[0.99]"
+                        onClick={() => (onInspectWorkout ? onInspectWorkout(w, { onOpenLink: () => onOpenLink?.(w.id, i, entry) }) : onOpenLink?.(w.id, i, entry))}
+                        aria-label={`${DAYS_LONG[i]}: ${w.type} ${w.min} min${slotLabel ? `, asociado a ${slotLabel}` : ", actividad extra"}. Tocar para ver análisis`}
+                        className="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left transition hover:bg-surface2 active:scale-[0.99]"
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-2">
                           <span className="shrink-0 text-muted">{DAYS[i]}:</span>
@@ -655,6 +655,17 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
                           <ChevronRight size={14} aria-hidden="true" />
                         </span>
                       </button>
+                      {onOpenLink && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenLink(w.id, i, entry)}
+                          aria-label={`Asociar ${w.type}`}
+                          title="Cambiar asociación"
+                          className="grid h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 place-items-center rounded-xl text-muted transition hover:bg-surface2 hover:text-fg"
+                        >
+                          <SlidersHorizontal size={14} aria-hidden="true" />
+                        </button>
+                      )}
                     </li>
                   );
                 });
@@ -669,7 +680,22 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
               {extraDays.map(({ i, f }) => (
                 <li key={i} className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                   <span className="text-muted">{DAYS[i]}:</span>
-                  <span>{f.extra.map((w) => `${w.type} ${w.min} min`).join(" · ")}</span>
+                  {f.extra.map((w, idx) => (
+                    onInspectWorkout ? (
+                      <button
+                        key={w.id || `${i}-ex-${idx}`}
+                        type="button"
+                        onClick={() => onInspectWorkout(w)}
+                        className="rounded-lg px-1.5 py-0.5 text-left transition hover:bg-surface2 hover:text-fg"
+                      >
+                        {w.type} {w.min} min
+                      </button>
+                    ) : (
+                      <span key={w.id || `${i}-ex-${idx}`}>
+                        {idx > 0 ? "· " : ""}{w.type} {w.min} min
+                      </span>
+                    )
+                  ))}
                 </li>
               ))}
             </ul>
@@ -689,7 +715,7 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
   );
 }
 
-export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs, block, setBlock, goTrain, goHealth, goNutrition = null, wins, setWins, reviews, openReview, routineVariants, bevelHistory, vitals = {}, workoutLinks = {}, onChangeWorkoutLink = null, customExercises = [], soreness = {}, setSoreness = null, layoutPrefs = DEFAULT_LAYOUT_PREFS, setLayoutPrefs = null, meals = {}, health = [], nutritionPrefs = {}, onOpenMealSheet = null }) {
+export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs, block, setBlock, goTrain, goHealth, goNutrition = null, wins, setWins, reviews, openReview, routineVariants, bevelHistory, vitals = {}, workoutLinks = {}, onChangeWorkoutLink = null, customExercises = [], soreness = {}, setSoreness = null, layoutPrefs = DEFAULT_LAYOUT_PREFS, setLayoutPrefs = null, meals = {}, health = [], nutritionPrefs = {}, onOpenMealSheet = null, onInspectWorkout = null }) {
   const today = dkey();
   const [targetsOpen, setTargetsOpen] = useState(false);
   const [assignDayIdx, setAssignDayIdx] = useState(null);
@@ -835,6 +861,7 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
         min: lastFit.min != null && lastFit.min > 0 ? Math.round(lastFit.min) : null,
         metrics,
         source: alsoShift ? "Google Health + Shift" : "Google Health",
+        workout: lastFit,
       };
     }
 
@@ -1116,6 +1143,16 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
                 ) : (
                   <p className="mt-3 text-xs text-faint">Sin métricas de FC o calorías en esta sesión.</p>
                 )}
+                {lastWorkoutInfo.workout && onInspectWorkout && (
+                  <button
+                    type="button"
+                    onClick={() => onInspectWorkout(lastWorkoutInfo.workout)}
+                    className={btnCls("ghost", "mt-3 min-h-[40px] w-full px-3 text-xs")}
+                  >
+                    Ver análisis
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </button>
+                )}
               </>
             ) : (
               <p className="mt-2 text-sm text-muted">Todavía no hay entrenos registrados.</p>
@@ -1223,6 +1260,7 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
             onOpenTargets={() => setTargetsOpen(true)}
             onOpenDayAssign={(dayIdx) => setAssignDayIdx(dayIdx)}
             onOpenLink={(workoutId, dayIdx, fallbackEntry) => setLinkingWorkout({ workoutId, dayIdx, fallbackEntry })}
+            onInspectWorkout={onInspectWorkout}
           />
         );
 

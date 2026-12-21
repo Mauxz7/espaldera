@@ -1,13 +1,14 @@
 import { useState, useMemo, useEffect } from "react";
 import { ResponsiveContainer, ComposedChart, BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Cell } from "recharts";
-import { Dumbbell, Activity, X, Zap, Trophy, Footprints, ClipboardPaste, Save, Trash2, Moon, Flame, TrendingUp, TrendingDown, CalendarDays, HeartPulse, SlidersHorizontal } from "lucide-react";
+import { Dumbbell, Activity, X, Zap, Trophy, Footprints, ClipboardPaste, Save, Trash2, Moon, Flame, TrendingUp, TrendingDown, CalendarDays, HeartPulse, SlidersHorizontal, ChevronRight } from "lucide-react";
 import { pad, dkey, fromKey, addDays, mondayOf, DAYS, DAYS_LONG, fmtShort, fmtInt, fmtSleep, hhmm } from "../lib/dates.js";
 import { GH_SEED, SAMPLE_EMAIL, parseHealth, deriveWeek, fmtRange, hideHealthWeek, findWorkoutStrain } from "../lib/health.js";
 import { computeStreak } from "../lib/planner.js";
 import { DEFAULT_LAYOUT_PREFS, getVisibleOrder, isCustomLayout, normalizeLayoutPrefs } from "../lib/layoutPrefs.js";
 import { routineById } from "../data/program.js";
 import { hasFreeWorkout, seriesOf, trendCard, dailyStress } from "../lib/metrics.js";
-import { healthHeadline } from "../lib/headlines.js";
+import { healthHeadline, yearHeadline } from "../lib/headlines.js";
+import { computeYearStats } from "../lib/yearStats.js";
 import { WORKOUT_KINDS, KIND_LABELS, validWorkouts, lastWeeks, isExtraActivity, isTrainingWorkout } from "../lib/workouts.js";
 import { Card, CardHeader, ScreenHeadline, SectionTitle, Chip, btnCls, CHART_TOOLTIP, CHART_AXIS_TICK, CHART_AXIS_LINE, CHART_GRID_PROPS } from "../components/ui.jsx";
 import { WorkoutIcon, workoutKindTone } from "../components/WorkoutIcon.jsx";
@@ -20,6 +21,7 @@ import { HealthSheets } from "../components/HealthSheets.jsx";
 import { LayoutSheet } from "../components/LayoutSheet.jsx";
 import { ShiftWeeklyReport } from "../components/ShiftWeeklyReport.jsx";
 import { NutritionTab } from "../components/NutritionTab.jsx";
+import { YearTab } from "../components/YearTab.jsx";
 
 const KIND_COLOR = {
   run: "var(--run)",
@@ -207,7 +209,7 @@ export function ImportPanel({ onSave, onClose, initial }) {
   );
 }
 
-export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null }) {
+export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null, onInspectWorkout = null }) {
   const list = useMemo(() => validWorkouts(workouts), [workouts]);
   const trainingList = useMemo(() => list.filter(isTrainingWorkout), [list]);
   const extraList = useMemo(() => list.filter(isExtraActivity), [list]);
@@ -271,8 +273,8 @@ export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null }) 
                   const bevelW = findWorkoutStrain(bevelHistory, w);
                   const avgHr = w.avgHr ?? bevelW?.avgHr ?? null;
                   const strainPct = bevelW && typeof bevelW.strainPct === "number" ? bevelW.strainPct : null;
-                  return (
-                    <li key={w.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
+                  const rowInner = (
+                    <>
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${workoutKindTone(w).badgeCls}`}>
                           <WorkoutIcon workout={w} size={16} />
@@ -294,12 +296,32 @@ export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null }) 
                           </div>
                         </div>
                       </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <span className="font-mono text-xs font-bold text-fg tabular-nums">
-                          {w.min != null ? `${fmtInt(w.min)} min` : "—"}
-                        </span>
-                        {strainPct != null && <Chip tone="warn">Strain {strainPct}%</Chip>}
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="flex flex-col items-end gap-1">
+                          <span className="font-mono text-xs font-bold text-fg tabular-nums">
+                            {w.min != null ? `${fmtInt(w.min)} min` : "—"}
+                          </span>
+                          {strainPct != null && <Chip tone="warn">Strain {strainPct}%</Chip>}
+                        </div>
+                        {onInspectWorkout && <ChevronRight size={15} className="text-muted" aria-hidden="true" />}
                       </div>
+                    </>
+                  );
+                  return (
+                    <li key={w.id}>
+                      {onInspectWorkout ? (
+                        <button
+                          type="button"
+                          onClick={() => onInspectWorkout(w)}
+                          className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-1 py-2.5 text-left text-sm transition hover:bg-surface2"
+                        >
+                          {rowInner}
+                        </button>
+                      ) : (
+                        <div className="flex items-center justify-between gap-2 py-2.5 text-sm">
+                          {rowInner}
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -326,8 +348,8 @@ export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null }) 
               {recentExtra.map((w) => {
                 const bevelW = findWorkoutStrain(bevelHistory, w);
                 const avgHr = w.avgHr ?? bevelW?.avgHr ?? null;
-                return (
-                  <li key={w.id} className="flex items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0">
+                const extraInner = (
+                  <>
                     <div className="flex min-w-0 items-center gap-2">
                       <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${workoutKindTone(w).badgeCls}`}>
                         <WorkoutIcon workout={w} size={15} />
@@ -344,9 +366,27 @@ export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null }) 
                         </div>
                       </div>
                     </div>
-                    <span className="shrink-0 font-mono font-bold text-fg tabular-nums">
+                    <span className="flex shrink-0 items-center gap-1 font-mono font-bold text-fg tabular-nums">
                       {w.min != null ? `${fmtInt(w.min)} min` : "—"}
+                      {onInspectWorkout && <ChevronRight size={14} className="text-muted" aria-hidden="true" />}
                     </span>
+                  </>
+                );
+                return (
+                  <li key={w.id} className="first:pt-0 last:pb-0">
+                    {onInspectWorkout ? (
+                      <button
+                        type="button"
+                        onClick={() => onInspectWorkout(w)}
+                        className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-1 py-2 text-left text-xs transition hover:bg-surface2"
+                      >
+                        {extraInner}
+                      </button>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2 py-2 text-xs">
+                        {extraInner}
+                      </div>
+                    )}
                   </li>
                 );
               })}
@@ -393,8 +433,9 @@ export function DashboardView({
   onLogFood = null,
   onRemoveMeal = null,
   onToggleCreatine = null,
+  onInspectWorkout = null,
 }) {
-  const [localSubTab, setLocalSubTab] = useState("daily"); // "daily" | "nutrition" | "weekly"
+  const [localSubTab, setLocalSubTab] = useState("daily"); // "daily" | "nutrition" | "year" | "weekly"
   const subTab = controlledSubTab ?? localSubTab;
   const setSubTab = onChangeSubTab || setLocalSubTab;
   const [activeSheet, setActiveSheet] = useState(null); // null | "recovery" | "sleep" | "strain"
@@ -459,9 +500,15 @@ export function DashboardView({
     }),
     [sleep, vitals, bevelHistory, selectedDate, hrvCard, rhrCard, healthStress],
   );
+  const yearStats = useMemo(
+    () => computeYearStats({ workouts, log, today: todayKey }),
+    [workouts, log, todayKey],
+  );
+  const yearHead = useMemo(() => yearHeadline(yearStats), [yearStats]);
+  const activeHead = subTab === "year" ? yearHead : healthHead;
 
   const handleSubTabKeyDown = (e) => {
-    const order = ["daily", "nutrition", "weekly"];
+    const order = ["daily", "nutrition", "year", "weekly"];
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
     e.preventDefault();
     const curIdx = Math.max(0, order.indexOf(subTab));
@@ -583,7 +630,7 @@ export function DashboardView({
           />
         );
       case "workouts":
-        return <WorkoutsSection workouts={workouts} log={log} setLog={setLog} bevelHistory={bevelHistory} />;
+        return <WorkoutsSection workouts={workouts} log={log} setLog={setLog} bevelHistory={bevelHistory} onInspectWorkout={onInspectWorkout} />;
       default:
         return null;
     }
@@ -617,15 +664,15 @@ export function DashboardView({
   return (
     <div className="space-y-5">
       <ScreenHeadline
-        eyebrow="Salud · seguimiento diario y semanal"
-        lead={healthHead.lead}
-        accent={healthHead.accent}
-        facts={healthHead.facts}
-        emptyNote={healthHead.emptyNote}
+        eyebrow={subTab === "year" ? "Salud · tu año" : "Salud · seguimiento diario y semanal"}
+        lead={activeHead.lead}
+        accent={activeHead.accent}
+        facts={activeHead.facts}
+        emptyNote={activeHead.emptyNote}
         aside={orderBtn}
       />
 
-      {/* Sub-pestañas: Resumen diario (por defecto) / Nutrición / Reportes semanales */}
+      {/* Sub-pestañas: Resumen diario / Nutrición / Tu año / Reportes semanales */}
       <div role="tablist" aria-label="Vistas de salud" onKeyDown={handleSubTabKeyDown} className="no-scrollbar flex gap-0.5 overflow-x-auto border-b border-line sm:gap-1">
         <button
           type="button"
@@ -650,6 +697,18 @@ export function DashboardView({
           className={`shrink-0 whitespace-nowrap px-2.5 py-2.5 text-[13px] font-semibold transition sm:px-3.5 sm:text-sm ${subTab === "nutrition" ? "text-accent" : "text-muted hover:text-fg"}`}
         >
           Nutrición
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="health-tab-year"
+          data-health-tab="year"
+          aria-selected={subTab === "year"}
+          tabIndex={subTab === "year" ? 0 : -1}
+          onClick={() => setSubTab("year")}
+          className={`shrink-0 whitespace-nowrap px-2.5 py-2.5 text-[13px] font-semibold transition sm:px-3.5 sm:text-sm ${subTab === "year" ? "text-accent" : "text-muted hover:text-fg"}`}
+        >
+          Tu año
         </button>
         <button
           type="button"
@@ -721,6 +780,12 @@ export function DashboardView({
         )}
       </div>
 
+      <div role="tabpanel" aria-labelledby="health-tab-year" hidden={subTab !== "year"}>
+        {subTab === "year" && (
+          <YearTab stats={yearStats} onInspectWorkout={onInspectWorkout} />
+        )}
+      </div>
+
       <div role="tabpanel" aria-labelledby="health-tab-weekly" hidden={subTab !== "weekly"}>
         {subTab === "weekly" && (
           <div className="space-y-6">
@@ -736,6 +801,7 @@ export function DashboardView({
               reviews={reviews}
               onOpenReview={onOpenReview}
               workoutLinks={workoutLinks}
+              onInspectWorkout={onInspectWorkout}
             />
 
             {/* Historial importado de correos de Google Health (sáb–vie) */}

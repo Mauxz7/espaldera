@@ -45,7 +45,10 @@ import { WeeklySetsCard, WeeklyE1rmCard, WeeklyVolumeCard } from "../components/
 import { RunCoachCard } from "../components/RunCoachCard.jsx";
 import { computeRunCoach } from "../lib/runCoach.js";
 import { weeklyStrengthProgress } from "../lib/weeklyProgress.js";
-import { trainHeadline } from "../lib/headlines.js";
+import { trainHeadline, calendarHeadline } from "../lib/headlines.js";
+import { buildCalendarMonth, shiftMonth } from "../lib/calendarMonth.js";
+import { fromKey } from "../lib/dates.js";
+import { CalendarTab } from "../components/CalendarTab.jsx";
 import { muscleGroups, recommendTraining, effectiveWeekDone, hasFreeWorkout } from "../lib/metrics.js";
 import {
   getFreeExIds,
@@ -94,8 +97,29 @@ export function TrainView({
   wp,
   initialRid,
   bevelHistory,
+  subTab: controlledSubTab = null,
+  onChangeSubTab = null,
+  calBusy: calBusyProp = undefined,
+  workoutLinks: workoutLinksProp = undefined,
+  runSymptoms: runSymptomsProp = undefined,
+  setRunSymptoms: setRunSymptomsProp = null,
+  onInspectWorkout = null,
 }) {
   const today = dkey();
+  const [localSubTab, setLocalSubTab] = useState("routine"); // "routine" | "calendar"
+  const subTab = controlledSubTab ?? localSubTab;
+  const setSubTab = onChangeSubTab || setLocalSubTab;
+  const [calMonth, setCalMonth] = useState(() => {
+    const d = fromKey(today);
+    return { year: d.getFullYear(), month: d.getMonth() };
+  });
+  // Se lee aquí y no en App: usePersisted no avisa a otras copias de los cambios locales, y una copia
+  // siempre montada dejaría el calendario viejo tras mover sesiones en Inicio. Esta vista se monta al abrirla.
+  const [weekPlan] = usePersisted("weekPlan", {});
+  const [localCalBusy] = usePersisted("calBusy", null);
+  const [localWorkoutLinks] = usePersisted("workoutLinks", {});
+  const calBusy = calBusyProp !== undefined ? calBusyProp : localCalBusy;
+  const workoutLinks = workoutLinksProp !== undefined ? workoutLinksProp : localWorkoutLinks;
   const [localSeriesLog, setLocalSeriesLog] = usePersisted("setLog", {});
   const seriesLog = seriesLogProp !== undefined ? seriesLogProp : localSeriesLog;
   const setSeriesLog = setSeriesLogProp || setLocalSeriesLog;
@@ -153,7 +177,9 @@ export function TrainView({
   const [summaryOpen, setSummaryOpen] = useState(false);
   const isFree = rid === "free";
   // Plan 10K: la carrera que toca sale de las carreras sincronizadas y su FC (lib/runCoach.js).
-  const [runSymptoms, setRunSymptoms] = usePersisted("runSymptoms", {});
+  const [localRunSymptoms, setLocalRunSymptoms] = usePersisted("runSymptoms", {});
+  const runSymptoms = runSymptomsProp !== undefined ? runSymptomsProp : localRunSymptoms;
+  const setRunSymptoms = setRunSymptomsProp || setLocalRunSymptoms;
   const runCoach = useMemo(() => computeRunCoach(workouts, { today, symptoms: runSymptoms }), [workouts, today, runSymptoms]);
   const activeRunLevel = runCoach.next;
   const toggleRunSymptoms = (date) => setRunSymptoms((prev) => {
@@ -696,10 +722,48 @@ export function TrainView({
 
   const bw = BLOCK_WEEKS[week - 1];
   const weeklyProg = useMemo(
-    () => weeklyStrengthProgress(seriesLog, { today, weeks: 6, customExercises, bodyKg }),
+    () => weeklyStrengthProgress(seriesLog, { today, weeks: 8, customExercises, bodyKg }),
     [seriesLog, today, customExercises, bodyKg],
   );
   const trainHead = useMemo(() => trainHeadline(weeklyProg), [weeklyProg]);
+  const todayDateObj = fromKey(today);
+  const canNextCalMonth = calMonth.year < todayDateObj.getFullYear()
+    || (calMonth.year === todayDateObj.getFullYear() && calMonth.month < todayDateObj.getMonth() + 1);
+  const calendarData = useMemo(
+    () => buildCalendarMonth({
+      year: calMonth.year,
+      month: calMonth.month,
+      weekPlan,
+      log,
+      workouts,
+      calBusy,
+      workoutLinks,
+      setLog: seriesLog,
+      block,
+      today,
+    }),
+    [calMonth.year, calMonth.month, weekPlan, log, workouts, calBusy, workoutLinks, seriesLog, block, today],
+  );
+  const calendarHead = useMemo(() => calendarHeadline(calendarData), [calendarData]);
+  const handleTrainSubTabKeyDown = (e) => {
+    const order = ["routine", "calendar"];
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    const curIdx = Math.max(0, order.indexOf(subTab));
+    let nextIdx = curIdx;
+    if (e.key === "ArrowRight") nextIdx = (curIdx + 1) % order.length;
+    else if (e.key === "ArrowLeft") nextIdx = (curIdx - 1 + order.length) % order.length;
+    else if (e.key === "Home") nextIdx = 0;
+    else if (e.key === "End") nextIdx = order.length - 1;
+    const next = order[nextIdx];
+    setSubTab(next);
+    const btn = e.currentTarget.querySelector(`[data-train-tab="${next}"]`);
+    if (btn) {
+      btn.focus();
+      if (typeof btn.scrollIntoView === "function") btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  };
+  const activeHead = subTab === "calendar" ? calendarHead : trainHead;
   // La rutina elegida siempre queda a la vista en la tira de rutinas (en el teléfono se sale por la derecha).
   useEffect(() => {
     const el = document.querySelector('[data-routine-chip][aria-pressed="true"]');
@@ -715,12 +779,59 @@ export function TrainView({
     <div>
       <div className="min-w-0 space-y-5">
         <ScreenHeadline
-          eyebrow={`Entreno · Semana ${week} · ${bw.label}`}
-          lead={trainHead.lead}
-          accent={trainHead.accent}
-          facts={trainHead.facts}
-          emptyNote={trainHead.emptyNote}
+          eyebrow={subTab === "calendar" ? "Entreno · calendario" : `Entreno · Semana ${week} · ${bw.label}`}
+          lead={activeHead.lead}
+          accent={activeHead.accent}
+          facts={activeHead.facts}
+          emptyNote={activeHead.emptyNote}
         />
+
+        <div role="tablist" aria-label="Vistas de entreno" onKeyDown={handleTrainSubTabKeyDown} className="no-scrollbar flex gap-0.5 overflow-x-auto border-b border-line sm:gap-1">
+          <button
+            type="button"
+            role="tab"
+            id="train-tab-routine"
+            data-train-tab="routine"
+            aria-selected={subTab === "routine"}
+            tabIndex={subTab === "routine" ? 0 : -1}
+            onClick={() => setSubTab("routine")}
+            className={`shrink-0 whitespace-nowrap px-2.5 py-2.5 text-[13px] font-semibold transition sm:px-3.5 sm:text-sm ${subTab === "routine" ? "text-accent" : "text-muted hover:text-fg"}`}
+          >
+            Rutina
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="train-tab-calendar"
+            data-train-tab="calendar"
+            aria-selected={subTab === "calendar"}
+            tabIndex={subTab === "calendar" ? 0 : -1}
+            onClick={() => setSubTab("calendar")}
+            className={`shrink-0 whitespace-nowrap px-2.5 py-2.5 text-[13px] font-semibold transition sm:px-3.5 sm:text-sm ${subTab === "calendar" ? "text-accent" : "text-muted hover:text-fg"}`}
+          >
+            Calendario
+          </button>
+        </div>
+
+        <div role="tabpanel" aria-labelledby="train-tab-calendar" hidden={subTab !== "calendar"}>
+          {subTab === "calendar" && (
+            <CalendarTab
+              monthData={calendarData}
+              canNextMonth={canNextCalMonth}
+              onPrevMonth={() => setCalMonth((cur) => shiftMonth(cur.year, cur.month, -1))}
+              onNextMonth={() => { if (canNextCalMonth) setCalMonth((cur) => shiftMonth(cur.year, cur.month, 1)); }}
+              onTodayMonth={() => {
+                const d = fromKey(today);
+                setCalMonth({ year: d.getFullYear(), month: d.getMonth() });
+              }}
+              onInspectWorkout={onInspectWorkout}
+            />
+          )}
+        </div>
+
+        <div role="tabpanel" aria-labelledby="train-tab-routine" hidden={subTab !== "routine"}>
+          {subTab === "routine" && (
+          <div className="space-y-5">
 
         <TrainRecommendation rec={rec} rid={rid} plannedRid={plannedRid} routineVariants={routineVariants} runLevel={activeRunLevel} onPick={setRid} />
 
@@ -982,23 +1093,31 @@ export function TrainView({
               </button>
             </div>
             <div className="bento-grid">
-              <div className="c2 r2 min-w-0">
-                <WeeklySetsCard progress={weeklyProg} />
-              </div>
               <div className="c2 min-w-0">
-                <WeeklyE1rmCard progress={weeklyProg} bodyKg={bodyKg} />
+                <WeeklySetsCard progress={weeklyProg} />
               </div>
               <div className="c2 min-w-0">
                 <WeeklyVolumeCard progress={weeklyProg} />
               </div>
+              <div className="c4 min-w-0">
+                <WeeklyE1rmCard progress={weeklyProg} bodyKg={bodyKg} />
+              </div>
               {rid === "d3" && (
                 <div className="c4 min-w-0">
-                  <RunCoachCard coach={runCoach} symptoms={runSymptoms} onToggleSymptoms={toggleRunSymptoms} />
+                  <RunCoachCard
+                    coach={runCoach}
+                    symptoms={runSymptoms}
+                    onToggleSymptoms={toggleRunSymptoms}
+                    onInspectRun={onInspectWorkout ? (date) => onInspectWorkout({ date, kind: "run" }) : null}
+                  />
                 </div>
               )}
             </div>
           </>
         )}
+          </div>
+          )}
+        </div>
         {mode && !isFree && activeItems.length > 0 && (
           <WorkoutMode
             key={`${rid}:${activeVariantId || "base"}`}

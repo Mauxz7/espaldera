@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   Cloud,
   RefreshCw,
@@ -19,7 +19,9 @@ import {
   Loader2,
   Utensils,
 } from "lucide-react";
-import { DEFAULT_REPO, Sync, useSyncStatus, usePersisted } from "../lib/storage.js";
+import { DEFAULT_REPO, LS, SYNC_KEYS, Sync, useSyncStatus, usePersisted } from "../lib/storage.js";
+import { readFitbitSyncMeta } from "../lib/fitbitSync.js";
+import { buildSourcesStatus, sourcesHeadline } from "../lib/sourcesStatus.js";
 import { hhmm, fmtInt, fmtShort } from "../lib/dates.js";
 import { nutritionTargets } from "../lib/nutrition.js";
 import { DEFAULT_HABIT_DEFS, getHabitIcon } from "../data/habits.js";
@@ -33,7 +35,8 @@ import { PushCard } from "../components/PushCard.jsx";
 import { HealthIntakeCard } from "../components/HealthIntakeCard.jsx";
 import { FitbitShortcutCard } from "../components/FitbitShortcutCard.jsx";
 import { WeeklyEmailFeedback } from "../components/WeeklyEmailFeedback.jsx";
-import { Card, SectionTitle, StatusDot, btnCls } from "../components/ui.jsx";
+import { Card, ScreenHeadline, SectionTitle, StatusDot, btnCls } from "../components/ui.jsx";
+import { SourcesTab } from "../components/SourcesTab.jsx";
 
 export const SYNC_ERRORS = {
   401: "GitHub rechazó la clave: está mal copiada o venció. Pega una nueva.",
@@ -367,9 +370,59 @@ export function SettingsView({
   weeklyEmail = null,
   onSendWeeklyEmail = null,
   onDismissWeeklyEmailMessage = null,
+  workouts = [],
+  sleep = {},
+  vitals = {},
+  calBusy = null,
 }) {
+  const [subTab, setSubTab] = useState("general"); // "general" | "sources"
   const st = useSyncStatus();
   const cfg = Sync.cfg();
+  const sourcesStatus = useMemo(() => {
+    const timestamps = {
+      workouts: LS.get("@at:workouts"),
+      sleep: LS.get("@at:sleep"),
+      vitals: LS.get("@at:vitals"),
+      calBusy: LS.get("@at:calBusy"),
+      health: LS.get("@at:health"),
+    };
+    const fitbitMeta = readFitbitSyncMeta();
+    const syncedKeyCount = SYNC_KEYS.filter((k) => LS.get(k) !== undefined).length;
+    return buildSourcesStatus({
+      workouts,
+      sleep,
+      vitals,
+      calBusy,
+      health,
+      syncStatus: st,
+      hasSyncConfig: Boolean(cfg),
+      timestamps,
+      fitbitLastSuccessMs: fitbitMeta.lastSuccessMs,
+      weeklyEmailSentAt: weeklyEmail?.sentAt || null,
+      syncedKeyCount,
+      totalSyncKeys: SYNC_KEYS.length,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workouts, sleep, vitals, calBusy, health, st, cfg, weeklyEmail?.sentAt, subTab]);
+  const sourcesHead = useMemo(() => sourcesHeadline(sourcesStatus), [sourcesStatus]);
+  const handleSettingsSubTabKeyDown = (e) => {
+    const order = ["general", "sources"];
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    const curIdx = Math.max(0, order.indexOf(subTab));
+    let nextIdx = curIdx;
+    if (e.key === "ArrowRight") nextIdx = (curIdx + 1) % order.length;
+    else if (e.key === "ArrowLeft") nextIdx = (curIdx - 1 + order.length) % order.length;
+    else if (e.key === "Home") nextIdx = 0;
+    else if (e.key === "End") nextIdx = order.length - 1;
+    const next = order[nextIdx];
+    setSubTab(next);
+    const btn = e.currentTarget.querySelector(`[data-settings-tab="${next}"]`);
+    if (btn) {
+      btn.focus();
+      if (typeof btn.scrollIntoView === "function") btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  };
   const emailSending = Boolean(weeklyEmail?.sending);
   const [token, setToken] = useState("");
   const [repo, setRepo] = useState((cfg && cfg.repo) || DEFAULT_REPO);
@@ -595,10 +648,55 @@ export function SettingsView({
 
   return (
     <div className="space-y-5">
-      <div className="px-1">
-        <div className="text-[13px] font-medium text-muted">Este dispositivo</div>
-        <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[36px]">Ajustes</h1>
+      {subTab === "sources" ? (
+        <ScreenHeadline
+          eyebrow="Ajustes · fuentes"
+          lead={sourcesHead.lead}
+          accent={sourcesHead.accent}
+          facts={sourcesHead.facts}
+          emptyNote={sourcesHead.emptyNote}
+        />
+      ) : (
+        <div className="px-1">
+          <div className="text-[13px] font-medium text-muted">Este dispositivo</div>
+          <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[36px]">Ajustes</h1>
+        </div>
+      )}
+
+      <div role="tablist" aria-label="Vistas de ajustes" onKeyDown={handleSettingsSubTabKeyDown} className="no-scrollbar flex gap-0.5 overflow-x-auto border-b border-line sm:gap-1">
+        <button
+          type="button"
+          role="tab"
+          id="settings-tab-general"
+          data-settings-tab="general"
+          aria-selected={subTab === "general"}
+          tabIndex={subTab === "general" ? 0 : -1}
+          onClick={() => setSubTab("general")}
+          className={`shrink-0 whitespace-nowrap px-2.5 py-2.5 text-[13px] font-semibold transition sm:px-3.5 sm:text-sm ${subTab === "general" ? "text-accent" : "text-muted hover:text-fg"}`}
+        >
+          General
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="settings-tab-sources"
+          data-settings-tab="sources"
+          aria-selected={subTab === "sources"}
+          tabIndex={subTab === "sources" ? 0 : -1}
+          onClick={() => setSubTab("sources")}
+          className={`shrink-0 whitespace-nowrap px-2.5 py-2.5 text-[13px] font-semibold transition sm:px-3.5 sm:text-sm ${subTab === "sources" ? "text-accent" : "text-muted hover:text-fg"}`}
+        >
+          Fuentes
+        </button>
       </div>
+
+      <div role="tabpanel" aria-labelledby="settings-tab-sources" hidden={subTab !== "sources"}>
+        {subTab === "sources" && <SourcesTab status={sourcesStatus} />}
+      </div>
+
+      <div role="tabpanel" aria-labelledby="settings-tab-general" hidden={subTab !== "general"}>
+        {subTab === "general" && (
+        <div className="space-y-5">
 
       {/* Sección Hábitos */}
       <div>
@@ -962,6 +1060,9 @@ export function SettingsView({
             {checking && <p className="mt-2 text-xs text-muted" role="status">{checking}</p>}
           </Card>
         </div>
+      </div>
+        </div>
+        )}
       </div>
     </div>
   );
