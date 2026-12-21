@@ -716,12 +716,12 @@ export function TrainView({
             const doneCount = MAIN.includes(r.id) ? (weekDoneCounts[r.id] || 0) : 0;
             return (
               <button key={r.id} data-routine-chip onClick={() => setRid(r.id)} aria-pressed={r.id === rid}
-                className={`shrink-0 rounded-2xl px-3.5 py-2.5 text-left transition ${r.id === rid ? (r.low ? "bg-cool/15 ring-1 ring-inset ring-cool/45" : "bg-accent/15 ring-1 ring-inset ring-accent/45") : "bg-white/[0.06] hover:bg-white/[0.1]"}`}>
+                className={`shrink-0 rounded-2xl px-3.5 py-2.5 text-left transition-colors ${r.id === rid ? (r.low ? "bg-cool/12 ring-1 ring-inset ring-cool/45" : "bg-accent/12 ring-1 ring-inset ring-accent/45") : "border border-line bg-surface hover:border-[var(--line-hover)]"}`}>
                 <div className={`flex items-center gap-1 text-xs font-medium ${r.id === rid ? (r.low ? "text-cool" : "text-accent") : "text-muted"}`}>
                   {r.low && <BatteryLow size={12} />}
                   {r.short}
                   {targetCount > 1 && (
-                    <span className={`ml-0.5 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${doneCount >= targetCount ? "bg-good/20 text-good" : "bg-white/[0.1] text-fg/85"}`}>
+                    <span className={`ml-0.5 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${doneCount >= targetCount ? "bg-good/12 text-good" : "bg-surface2 text-fg/85"}`}>
                       {doneCount}/{targetCount}
                     </span>
                   )}
@@ -744,8 +744,8 @@ export function TrainView({
             data-routine-chip
             onClick={() => setRid("free")}
             aria-pressed={isFree}
-            className={`shrink-0 rounded-2xl px-3.5 py-2.5 text-left transition ${
-              isFree ? "bg-accent/15 ring-1 ring-inset ring-accent/45" : "bg-white/[0.06] hover:bg-white/[0.1]"
+            className={`shrink-0 rounded-2xl px-3.5 py-2.5 text-left transition-colors ${
+              isFree ? "bg-accent/12 ring-1 ring-inset ring-accent/45" : "border border-line bg-surface hover:border-[var(--line-hover)]"
             }`}
           >
             <div className={`flex items-center gap-1 text-xs font-medium ${isFree ? "text-accent" : "text-muted"}`}>
@@ -784,10 +784,10 @@ export function TrainView({
                 {routine.short} · ~{routine.minutes} min · Semana {week} {bw.label} · {weekDoneCount}/{weekTotalTarget} sesiones
                 {MAIN.includes(rid) && (weekTargets[rid] || 0) > 1 ? ` · ${weekDoneCounts[rid] || 0}/${weekTargets[rid]} de esta rutina` : ""}
               </div>
-              <h1 className="mt-0.5 text-[30px] font-bold leading-tight tracking-tight sm:text-[34px]">{routine.name}</h1>
+              <h1 className="mt-0.5 text-[30px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[34px]">{routine.name}</h1>
               <p className="mt-1 max-w-prose text-sm text-muted">{routine.focus}</p>
               {rid === "d3" && (
-                <p className="mt-1.5 text-[13px] font-medium text-accent">
+                <p className="mt-1.5 text-[13px] font-medium text-run">
                   Escalón {runCoach.next.step} · {runCoach.next.kind === "long" ? "larga" : "base"} de {runCoach.next.totalMin} min · pulso ≈ 140, máx. 150
                 </p>
               )}
@@ -827,8 +827,8 @@ export function TrainView({
                     onClick={() => pickVariant(v.id)}
                     className={`shrink-0 rounded-xl px-3.5 py-2 text-left text-xs transition ${
                       active
-                        ? "bg-accent/15 text-fg"
-                        : "bg-white/[0.06] text-muted hover:bg-white/[0.1] hover:text-fg"
+                        ? "bg-accent/12 text-fg"
+                        : "bg-surface2 text-muted hover:bg-line hover:text-fg"
                     }`}
                   >
                     <div className={`whitespace-nowrap font-semibold ${active ? "text-accent" : ""}`}>{v.label}</div>
@@ -849,17 +849,17 @@ export function TrainView({
             </div>
           )}
           {done > 0 && (
-            <button onClick={finish} className="mt-2.5 mr-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-1.5 text-xs font-medium text-fg/90 transition hover:bg-white/[0.12] hover:text-accent">
+            <button onClick={finish} className="mt-2.5 mr-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-surface2 px-4 py-1.5 text-xs font-semibold text-fg transition-colors hover:bg-line">
               <Flag size={14} />Terminar y ver resumen
             </button>
           )}
           {logged ? (
             <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
               <StatusDot tone="good">Sesión registrada hoy: {routineById(logged.r, undefined, logged.v).name}</StatusDot>
-              <button onClick={() => { if (logged.r === "d3") setRunLevel((prev) => undoRunSession(prev, today)); setLog((l) => { const n = { ...l }; delete n[today]; return n; }); }} className="rounded-xl px-2.5 py-1.5 text-xs text-muted hover:bg-white/[0.08] hover:text-fg">Quitar registro</button>
+              <button onClick={() => { if (logged.r === "d3") setRunLevel((prev) => undoRunSession(prev, today)); setLog((l) => { const n = { ...l }; delete n[today]; return n; }); }} className="rounded-full px-3 py-1.5 text-xs text-muted hover:bg-surface2 hover:text-fg">Quitar registro</button>
             </div>
           ) : (
-            <button onClick={registerSession} className="mt-2.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-good/15 px-3 py-1.5 text-xs font-semibold text-good transition hover:bg-good/25">
+            <button onClick={registerSession} className="mt-2.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-good/12 px-4 py-1.5 text-xs font-semibold text-good transition-colors hover:bg-good/20">
               <Check size={14} />Ya la hice: registrar sesión de hoy
             </button>
           )}
@@ -873,14 +873,14 @@ export function TrainView({
                   return (
                     <section
                       key={`ss-${group.key}-${group.items.map((it) => it.ex.id).join("-")}`}
-                      className="min-w-0 rounded-3xl border border-accent/20 bg-white/[0.025] p-2.5 sm:p-3 2xl:col-span-2"
+                      className="min-w-0 rounded-3xl border border-accent/25 bg-surface3/70 p-2.5 sm:p-3 2xl:col-span-2"
                     >
                       <div className="mb-2.5 flex items-center justify-between gap-2 px-1">
                         <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-accent">
                           <Link2 size={14} className="shrink-0" />
                           <span className="truncate">Superset {group.key} · Alterna {blocksLabel}</span>
                         </span>
-                        <span className="shrink-0 rounded-full bg-white/[0.07] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-fg/85">
+                        <span className="shrink-0 rounded-full bg-surface2 px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-fg/85">
                           Ronda {group.roundDone}/{group.roundTotal}
                         </span>
                       </div>

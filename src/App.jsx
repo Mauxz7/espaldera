@@ -393,24 +393,54 @@ export default function App() {
     }
   }, []);
 
+  // Brillo radial que sigue al cursor en tarjetas planas (solo puntero fino).
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const fine = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onMove = (e) => {
+      if (e.pointerType === "touch" || !fine.matches || reduced.matches) return;
+      const card = e.target && e.target.closest ? e.target.closest(".card") : null;
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      card.style.setProperty("--mx", `${((e.clientX - r.left) / r.width) * 100}%`);
+      card.style.setProperty("--my", `${((e.clientY - r.top) / r.height) * 100}%`);
+    };
+    document.addEventListener("pointermove", onMove, { passive: true });
+    return () => document.removeEventListener("pointermove", onMove);
+  }, []);
+
   const rem = useHabitReminders(habitDefs, habits[today] || {});
 
   return (
     <div className="min-h-full md:flex">
-      <nav className="side-nav hidden md:flex md:w-56 md:shrink-0 md:flex-col md:gap-1 md:border-r md:border-line md:bg-white/[0.02] md:p-4 lg:w-64">
-        <div className="mb-6 px-2">
-          <div className="text-2xl font-bold leading-none tracking-tight">Shift</div>
-          <div className="text-xs text-muted">Hábitos e identidad</div>
+      <nav aria-label="Navegación principal" className="side-nav hidden md:flex md:shrink-0 md:flex-col md:items-center md:gap-1.5 md:border-r md:border-line md:bg-nav">
+        <div
+          className="mb-3 grid h-10 w-10 place-items-center rounded-[14px] bg-accent text-sm font-bold text-accentInk"
+          aria-hidden="true"
+          title="Shift"
+        >
+          S
         </div>
         {TABS.map((t) => {
           const Icon = t.icon;
+          const on = tab === t.id;
           return (
-            <button key={t.id} onClick={() => { if (t.id === "train") setTrainRid(null); setTab(t.id); }} aria-current={tab === t.id ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${tab === t.id ? "bg-white/[0.08] text-fg [&>svg]:text-accent" : "text-muted hover:bg-white/[0.05] hover:text-fg"}`}>
-              <Icon size={18} />{t.label}
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => { if (t.id === "train") setTrainRid(null); setTab(t.id); }}
+              aria-label={t.label}
+              aria-current={on ? "page" : undefined}
+              className={`nav-item relative grid h-11 w-11 place-items-center rounded-full transition-colors ${on ? "bg-fg text-accentInk" : "text-muted hover:bg-surface hover:text-fg"}`}
+            >
+              <Icon size={20} aria-hidden="true" />
+              <span className="nav-tip" aria-hidden="true">{t.label}</span>
             </button>
           );
         })}
-        <div className="mt-auto px-2"><SyncBadge /></div>
+        <div className="mt-auto"><SyncBadge compact /></div>
       </nav>
 
       <main className="page-main min-w-0 flex-1">
@@ -428,14 +458,23 @@ export default function App() {
         </div>
       </main>
 
-      <nav className="bottom-nav fixed inset-x-0 bottom-0 z-30 md:hidden">
-        <div className="mx-3 mb-2 grid grid-cols-5 rounded-[30px] border border-white/[0.08] bg-[rgb(30_35_46/.78)] px-1 py-1.5 shadow-[0_12px_40px_rgb(0_0_0/.5)] backdrop-blur-xl">
+      <nav aria-label="Navegación principal" className="bottom-nav fixed inset-x-0 bottom-0 z-30 border-t border-line bg-nav md:hidden">
+        <div className="grid grid-cols-5 px-1.5 py-1.5">
           {TABS.map((t) => {
             const Icon = t.icon;
             const on = tab === t.id;
             return (
-              <button key={t.id} onClick={() => { if (t.id === "train") setTrainRid(null); setTab(t.id); }} aria-current={on ? "page" : undefined} className={`flex flex-col items-center gap-0.5 rounded-[22px] py-1.5 text-[10.5px] font-semibold transition ${on ? "text-fg" : "text-faint"}`}>
-                <Icon size={21} className={on ? "text-accent" : ""} />{t.label}
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => { if (t.id === "train") setTrainRid(null); setTab(t.id); }}
+                aria-current={on ? "page" : undefined}
+                className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 py-0.5 text-[10.5px] transition-colors ${on ? "font-semibold text-fg" : "font-medium text-muted"}`}
+              >
+                <span className={`grid h-9 w-9 place-items-center rounded-full transition-colors ${on ? "bg-fg text-accentInk" : ""}`}>
+                  <Icon size={20} aria-hidden="true" />
+                </span>
+                <span>{t.label}</span>
               </button>
             );
           })}

@@ -26,7 +26,7 @@ export function TrainRecommendation({ rec, rid, plannedRid, routineVariants, run
   const isLow = rec.kind === "low";
   return (
     <Card glow={isLow ? "cool" : "good"}>
-      <div className={`inline-flex items-center gap-1.5 text-[13px] font-medium ${isLow ? "text-cool" : "text-good"}`}>
+      <div className={`inline-flex items-center gap-1.5 text-sm font-medium ${isLow ? "text-cool" : "text-good"}`}>
         {isLow ? <BatteryLow size={14} /> : <Sparkles size={14} />}Recomendado hoy
         {plannedRid && plannedRid !== rec.rid && <span className="font-normal text-faint">· tu plan decía {routineById(plannedRid).short}</span>}
       </div>
@@ -37,13 +37,13 @@ export function TrainRecommendation({ rec, rid, plannedRid, routineVariants, run
         </div>
         {rec.readiness != null && !isLow && (
           <div className="shrink-0 text-right">
-            <div className="font-mono text-[26px] font-bold leading-none text-good">{rec.readiness}%</div>
-            <div className="mt-0.5 text-[11px] text-muted">listos</div>
+            <div className="num-big text-[30px] text-ready">{rec.readiness}%</div>
+            <div className="mt-1 text-[11px] text-muted">listos</div>
           </div>
         )}
       </div>
       {rec.fresh.length > 0 && !isLow && (
-        <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
+        <div className="mt-3 flex flex-wrap gap-1.5">
           {rec.fresh.map((g) => <StatusDot key={g.group} tone={TONE[g.status]}>{g.label} {g.pct}%</StatusDot>)}
         </div>
       )}

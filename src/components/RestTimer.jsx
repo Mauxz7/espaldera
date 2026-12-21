@@ -157,7 +157,7 @@ export function RestTimer({ timer, setTimer }) {
         <button
           type="button"
           onClick={clearFlash}
-          className="flash max-w-[calc(100vw-32px)] rounded-2xl bg-gradient-to-b from-[#f3c582] to-[#e2a95a] px-4 py-3 text-left text-accentInk shadow-[0_8px_24px_rgb(232_181_110/.35)]"
+          className="flash max-w-[calc(100vw-32px)] rounded-2xl bg-accent px-4 py-3 text-left text-accentInk"
           role="status"
           aria-live="assertive"
         >
@@ -166,20 +166,20 @@ export function RestTimer({ timer, setTimer }) {
         </button>
       )}
       {open && (
-        <div className="w-64 max-w-[calc(100vw-32px)] rounded-[22px] border border-white/[0.1] bg-[rgb(30_36_48/.94)] p-4 shadow-2xl backdrop-blur-xl">
+        <div className="w-64 max-w-[calc(100vw-32px)] rounded-[22px] border border-line bg-surface p-4 shadow-2xl">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <span className="text-base font-bold tracking-tight">Descanso</span>
+            <span className="text-base font-semibold tracking-tight">Descanso</span>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="grid h-8 w-8 place-items-center rounded-full bg-white/[0.07] text-muted hover:text-fg"
+              className="grid h-8 w-8 place-items-center rounded-full bg-surface2 text-muted hover:bg-line hover:text-fg"
               aria-label="Cerrar temporizador"
             >
               <X size={16} />
             </button>
           </div>
           <div
-            className={`mb-3 text-center font-mono font-bold tabular-nums ${
+            className={`num-big mb-3 text-center ${
               !timer && doneFlash ? "text-4xl text-good" : "text-5xl text-fg"
             }`}
           >
@@ -191,7 +191,7 @@ export function RestTimer({ timer, setTimer }) {
                 key={s}
                 type="button"
                 onClick={() => start(s)}
-                className="rounded-xl bg-white/[0.07] py-2 font-mono text-sm font-bold text-fg transition hover:bg-accent/15 hover:text-accent"
+                className="rounded-xl bg-surface2 py-2 font-mono text-sm font-bold text-fg transition-colors hover:bg-accent/12 hover:text-accent"
               >
                 {s < 120 ? `${s}s` : "2m"}
               </button>
@@ -202,7 +202,7 @@ export function RestTimer({ timer, setTimer }) {
               type="button"
               onClick={togglePause}
               disabled={!timer}
-              className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-white/[0.08] py-2 text-sm font-semibold text-fg transition hover:bg-white/[0.14] disabled:opacity-40"
+              className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-full bg-surface2 py-2 text-sm font-semibold text-fg transition-colors hover:bg-line disabled:opacity-40"
             >
               {timer?.paused ? <Play size={15} /> : <Pause size={15} />}
               {timer?.paused ? "Seguir" : "Pausa"}
@@ -211,21 +211,21 @@ export function RestTimer({ timer, setTimer }) {
               type="button"
               onClick={() => { clearFlash(); setTimer(null); }}
               disabled={!timer}
-              className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-white/[0.08] py-2 text-sm font-semibold text-fg transition hover:bg-white/[0.14] disabled:opacity-40"
+              className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-full bg-surface2 py-2 text-sm font-semibold text-fg transition-colors hover:bg-line disabled:opacity-40"
             >
               <RotateCcw size={15} />Reset
             </button>
           </div>
-          <div className="mt-3 flex items-center gap-2 border-t border-white/[0.08] pt-3">
+          <div className="mt-3 flex items-center gap-2 border-t border-line pt-3">
             <button
               type="button"
               onClick={toggleSound}
               aria-pressed={soundEnabled}
               aria-label={soundEnabled ? "Silenciar sonido del temporizador" : "Activar sonido del temporizador"}
-              className={`flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition ${
+              className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                 soundEnabled
-                  ? "bg-accent/15 text-accent hover:bg-accent/25"
-                  : "bg-white/[0.06] text-muted hover:bg-white/[0.12] hover:text-fg"
+                  ? "bg-accent/12 text-accent hover:bg-accent/20"
+                  : "bg-surface2 text-muted hover:bg-line hover:text-fg"
               }`}
             >
               {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
@@ -235,10 +235,10 @@ export function RestTimer({ timer, setTimer }) {
               type="button"
               onClick={testSound}
               aria-label="Probar sonido del temporizador"
-              className={`inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                 testingSound
-                  ? "bg-good/20 text-good"
-                  : "bg-white/[0.08] text-fg hover:bg-white/[0.14]"
+                  ? "bg-good/12 text-good"
+                  : "bg-surface2 text-fg hover:bg-line"
               }`}
             >
               <BellRing size={14} className={testingSound ? "text-good" : "text-accent"} />
@@ -250,11 +250,11 @@ export function RestTimer({ timer, setTimer }) {
       <button
         type="button"
         onClick={() => { unlockTimerAudio(); setOpen((o) => !o); }}
-        className="relative grid h-16 w-16 place-items-center rounded-full border border-white/[0.1] bg-[rgb(30_36_48/.88)] shadow-[0_12px_32px_rgb(0_0_0/.45)] backdrop-blur-xl"
+        className="relative grid h-16 w-16 place-items-center rounded-full border border-line bg-surface shadow-lg transition-colors hover:border-[var(--line-hover)]"
         aria-label="Abrir temporizador de descanso"
       >
         <svg width="56" height="56" className="absolute -rotate-90">
-          <circle cx="28" cy="28" r={R} fill="none" stroke="rgb(255 255 255 / .1)" strokeWidth="4" />
+          <circle cx="28" cy="28" r={R} fill="none" stroke="var(--surface-2)" strokeWidth="4" />
           <circle
             cx="28"
             cy="28"
@@ -265,16 +265,13 @@ export function RestTimer({ timer, setTimer }) {
             strokeLinecap="round"
             strokeDasharray={C}
             strokeDashoffset={C * (1 - frac)}
-            style={{
-              transition: "stroke-dashoffset .2s linear",
-              filter: "drop-shadow(0 0 6px rgb(var(--c-accent) / .45))",
-            }}
+            style={{ transition: "stroke-dashoffset .2s linear" }}
           />
         </svg>
         {timer ? <span className="relative font-mono text-sm font-bold tabular-nums">{secs}</span> : <Timer size={22} className="relative text-accent" />}
         {!soundEnabled && (
           <span
-            className="absolute -left-0.5 -top-0.5 grid h-5 w-5 place-items-center rounded-full border border-white/[0.12] bg-[rgb(30_36_48)] text-muted shadow"
+            className="absolute -left-0.5 -top-0.5 grid h-5 w-5 place-items-center rounded-full border border-line bg-surface text-muted shadow"
             aria-hidden="true"
             title="Sonido silenciado"
           >

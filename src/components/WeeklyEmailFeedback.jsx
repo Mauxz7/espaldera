@@ -36,7 +36,7 @@ export function WeeklyEmailFeedback({
     const { code, message, runUrl } = weeklyEmail.error;
     const needsSettings = code === "forbidden" || code === "unauthorized" || code === "no_config";
     return (
-      <div role="alert" className="mt-3 rounded-2xl border border-warn/30 bg-warn/10 px-3.5 py-3 text-xs">
+      <div role="alert" className="mt-3 rounded-2xl border border-warn/30 bg-warn/12 px-3.5 py-3 text-xs">
         <div className="flex items-start gap-2.5">
           <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warn" />
           <div className="min-w-0 flex-1 space-y-1.5">
@@ -47,7 +47,7 @@ export function WeeklyEmailFeedback({
                   <button
                     type="button"
                     onClick={onOpenSettings}
-                    className="rounded-lg bg-warn/20 px-2.5 py-1 text-[11px] font-semibold text-warn transition hover:bg-warn/30"
+                    className="rounded-full bg-warn/20 px-2.5 py-1 text-[11px] font-semibold text-warn transition hover:bg-warn/30"
                   >
                     Abrir Ajustes
                   </button>
@@ -57,7 +57,7 @@ export function WeeklyEmailFeedback({
                     href={runUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg bg-white/[0.08] px-2.5 py-1 text-[11px] font-semibold text-fg/90 hover:bg-white/[0.14]"
+                    className="inline-flex items-center gap-1 rounded-full bg-surface2 px-2.5 py-1 text-[11px] font-semibold text-fg/90 hover:bg-line"
                   >
                     <ExternalLink size={11} />Ver corrida en GitHub
                   </a>
@@ -70,7 +70,7 @@ export function WeeklyEmailFeedback({
               type="button"
               onClick={onDismiss}
               aria-label="Cerrar aviso"
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-white/[0.08] hover:text-fg"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface2 hover:text-fg"
             >
               <X size={14} />
             </button>
@@ -82,7 +82,7 @@ export function WeeklyEmailFeedback({
 
   if (weeklyEmail.notice) {
     return (
-      <div role="status" aria-live="polite" className="mt-3 flex items-start gap-2.5 rounded-2xl bg-white/[0.05] px-3.5 py-3 text-xs text-muted">
+      <div role="status" aria-live="polite" className="mt-3 flex items-start gap-2.5 rounded-2xl border border-line bg-surface3 px-3.5 py-3 text-xs text-muted">
         <Info size={15} className="mt-0.5 shrink-0 text-cool" />
         <p className="min-w-0 flex-1 leading-relaxed text-fg/90">{weeklyEmail.notice.message}</p>
         {onDismiss && (
@@ -90,7 +90,7 @@ export function WeeklyEmailFeedback({
             type="button"
             onClick={onDismiss}
             aria-label="Cerrar aviso"
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-white/[0.08] hover:text-fg"
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface2 hover:text-fg"
           >
             <X size={14} />
           </button>
@@ -101,7 +101,7 @@ export function WeeklyEmailFeedback({
 
   if (weeklyEmail.stage === "sent") {
     return (
-      <div role="status" aria-live="polite" className="mt-3 rounded-2xl border border-good/30 bg-good/10 px-3.5 py-2.5 text-xs">
+      <div role="status" aria-live="polite" className="mt-3 rounded-2xl border border-good/30 bg-good/12 px-3.5 py-2.5 text-xs">
         <div className="flex items-start gap-2.5">
           <Check size={15} className="mt-0.5 shrink-0 text-good" />
           <div className="min-w-0 flex-1 space-y-1">
@@ -125,7 +125,7 @@ export function WeeklyEmailFeedback({
               type="button"
               onClick={onDismiss}
               aria-label="Cerrar confirmación"
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-white/[0.08] hover:text-fg"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface2 hover:text-fg"
             >
               <X size={14} />
             </button>

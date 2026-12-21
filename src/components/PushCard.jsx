@@ -65,7 +65,7 @@ export function PushCard() {
               <button
                 onClick={() => run(enablePush, "on")}
                 disabled={state !== "off" || sync.state === "off"}
-                className={btnCls("ghost", "min-h-[44px] bg-accent/15 px-4 text-sm text-accent hover:bg-accent/25")}
+                className={btnCls("ghost", "min-h-[44px] bg-accent/12 px-4 text-sm text-accent hover:bg-accent/20")}
               >
                 {state === "busy" || state === "checking" ? <Loader2 size={15} className="animate-spin" /> : <BellRing size={15} />}
                 Activar en este dispositivo

@@ -2,7 +2,7 @@ import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, Cartesian
 import { Flame, Dumbbell } from "lucide-react";
 import { LOAD_STATUS } from "../lib/metrics.js";
 import { fmtShort } from "../lib/dates.js";
-import { StatusDot } from "./ui.jsx";
+import { StatusDot, CHART_AXIS_TICK, CHART_AXIS_LINE, CHART_GRID_PROPS } from "./ui.jsx";
 import { SheetDialog } from "./SheetDialog.jsx";
 import { formatDayLabel } from "./HealthRings.jsx";
 import { MetricGuideBox } from "./MetricGuideBox.jsx";
@@ -18,7 +18,7 @@ export const LOAD_STATUS_META = Object.freeze({
   overtraining: { label: "Sobreentrenando", tone: "warn", barCls: "bg-warn", dotCls: "bg-warn", stroke: "var(--warn)", textCls: "text-warn" },
 });
 
-const AXIS_TICK = { fill: "var(--muted)", fontSize: 11 };
+const AXIS_TICK = CHART_AXIS_TICK;
 
 function LoadTooltip({ active, payload, todayKey }) {
   if (!active || !payload || !payload.length) return null;
@@ -26,7 +26,7 @@ function LoadTooltip({ active, payload, todayKey }) {
   if (!pt) return null;
   const st = LOAD_STATUS_META[pt.status] || LOAD_STATUS_META.calibrating;
   return (
-    <div className="rounded-xl border border-line bg-surface px-3 py-2 text-xs shadow-lg">
+    <div className="rounded-[10px] border border-[var(--tooltip-border)] bg-surface2 px-3 py-2 text-xs shadow-lg">
       <div className="font-mono text-[11px] text-muted">{formatDayLabel(pt.date, todayKey)}</div>
       <div className="mt-1 font-mono font-semibold text-fg tabular-nums">Carga 7 d: {pt.value}</div>
       <div className="font-mono text-[11px] text-good tabular-nums">Óptimo: {pt.low}–{pt.high}</div>
@@ -65,21 +65,21 @@ export function TrainingLoadSheet({ kind, load, selectedDate, todayKey, onClose 
     <SheetDialog
       eyebrow="Fitness · últimos 30 días"
       icon={Icon}
-      accent={isCardio ? "text-strain" : "text-accent"}
+      accent={isCardio ? "text-strain" : "text-str"}
       title={title}
       subtitle={formatDayLabel(selectedDate, todayKey)}
       onClose={onClose}
     >
       <div className="space-y-4">
         {/* Resumen de carga actual */}
-        <section className="rounded-2xl bg-white/[0.06] p-4">
+        <section className="rounded-2xl border border-line bg-surface3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-[13px] font-medium text-muted">
+              <div className="text-sm font-medium text-muted">
                 Carga aguda (7 d)
               </div>
               <div className="mt-1 flex items-baseline gap-2">
-                <span className={`font-mono text-4xl font-bold leading-none tabular-nums ${meta.textCls}`}>
+                <span className={`num-big text-[40px] ${meta.textCls}`}>
                   {load.value}
                 </span>
                 {load.ratio != null && (
@@ -97,7 +97,7 @@ export function TrainingLoadSheet({ kind, load, selectedDate, todayKey, onClose 
         <MetricGuideBox guide={isCardio ? HEALTH_METRIC_GUIDES.loadCardio : HEALTH_METRIC_GUIDES.loadMuscular} />
 
         {/* Gráfico de 30 días: línea + banda óptima */}
-        <section className="rounded-2xl bg-white/[0.05] p-4">
+        <section className="rounded-2xl border border-line bg-surface3 p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-[15px] font-bold tracking-tight text-fg">
               Evolución 30 días
@@ -116,11 +116,11 @@ export function TrainingLoadSheet({ kind, load, selectedDate, todayKey, onClose 
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={chartData} margin={{ top: 8, right: 6, left: -18, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
+                <CartesianGrid {...CHART_GRID_PROPS} />
                 <XAxis
                   dataKey="label"
                   tick={AXIS_TICK}
-                  axisLine={false}
+                  axisLine={CHART_AXIS_LINE}
                   tickLine={false}
                   interval="preserveStartEnd"
                   minTickGap={16}
@@ -168,7 +168,7 @@ export function TrainingLoadSheet({ kind, load, selectedDate, todayKey, onClose 
         </section>
 
         {/* Desglose de días por estado */}
-        <section className="rounded-2xl bg-white/[0.05] p-4">
+        <section className="rounded-2xl border border-line bg-surface3 p-4">
           <div className="mb-2.5 flex items-baseline justify-between gap-2">
             <h3 className="text-[15px] font-bold tracking-tight text-fg">
               Días por estado
@@ -176,7 +176,7 @@ export function TrainingLoadSheet({ kind, load, selectedDate, todayKey, onClose 
             <span className="font-mono text-[11px] text-muted">{totalDays} días</span>
           </div>
 
-          <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
+          <div className="flex h-3 w-full overflow-hidden rounded-full bg-surface2" aria-hidden="true">
             {LOAD_STATUS.map((key) => {
               const days = breakdown[key] || 0;
               if (days <= 0) return null;
@@ -203,7 +203,7 @@ export function TrainingLoadSheet({ kind, load, selectedDate, todayKey, onClose 
                     <span className={`h-2 w-2 shrink-0 rounded-full ${itemMeta.dotCls}`} aria-hidden="true" />
                     <span className="truncate text-fg">{itemMeta.label}</span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface2" aria-hidden="true">
                     <div
                       className={`h-full rounded-full ${itemMeta.barCls}`}
                       style={{ width: `${(days / totalDays) * 100}%` }}

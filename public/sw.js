@@ -2,7 +2,21 @@
 // __BUILD__ cambia en cada publicación, y eso es lo que dispara la actualización en cada dispositivo.
 const VERSION = "__BUILD__";
 const CACHE = "espaldera-" + VERSION;
-const CORE = ["./", "./index.html", "./app.js", "./app.css", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png", "./marco.html", "./marco.js"];
+const CORE = [
+  "./",
+  "./index.html",
+  "./app.js",
+  "./app.css",
+  "./manifest.webmanifest",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./icon-maskable-512.png",
+  "./apple-touch-icon.png",
+  "./marco.html",
+  "./marco.js",
+  "./fonts/manrope-latin-wght-normal.woff2",
+  "./fonts/manrope-latin-ext-wght-normal.woff2",
+];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
@@ -12,7 +26,7 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin) return; // GitHub y las fuentes van directo a la red
+  if (e.request.method !== "GET" || url.origin !== location.origin) return; // GitHub va directo a la red
   e.respondWith(caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true })).then((hit) => hit || fetch(e.request)));
 });
 

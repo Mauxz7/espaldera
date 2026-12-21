@@ -36,7 +36,7 @@ function Segments({ frac, tone }) {
   return (
     <div className="flex shrink-0 gap-1" aria-hidden="true">
       {Array.from({ length: 5 }, (_, i) => (
-        <span key={i} className={`h-6 w-2.5 rounded-full ${i < n ? SEG[tone] : "bg-white/[0.08]"} ${i < n && i < n - 1 ? "opacity-70" : ""}`} />
+        <span key={i} className={`h-6 w-2.5 rounded-full ${i < n ? SEG[tone] : "bg-surface2"} ${i < n && i < n - 1 ? "opacity-70" : ""}`} />
       ))}
     </div>
   );
@@ -131,11 +131,11 @@ export function MuscleGroupsSheet({
     if (!g) return null;
     const dim = !visible(g) || (picked && picked !== group);
     if (tab === "fresh") {
-      if (!g.trained && !g.manual) return { fill: "rgb(255 255 255)", opacity: dim ? 0.04 : 0.1, title: `${g.label}: sin entrenar en 7 días` };
+      if (!g.trained && !g.manual) return { fill: "var(--line)", opacity: dim ? 0.3 : 0.85, title: `${g.label}: sin entrenar en 7 días` };
       return { fill: TONE_RGB[FRESH_STATUS[g.status].tone], opacity: dim ? 0.15 : 0.35 + 0.6 * (g.pct / 100), title: `${g.label}: ${g.pct} %` };
     }
     const f = fracOf(g);
-    if (f <= 0) return { fill: "rgb(255 255 255)", opacity: dim ? 0.04 : 0.1, title: `${g.label}: 0` };
+    if (f <= 0) return { fill: "var(--line)", opacity: dim ? 0.3 : 0.85, title: `${g.label}: 0` };
     return { fill: TONE_RGB[toneOf(g)], opacity: dim ? 0.12 : 0.25 + 0.75 * f, title: `${g.label}: ${valueOf(g)}` };
   };
 
@@ -162,7 +162,7 @@ export function MuscleGroupsSheet({
     <SheetDialog eyebrow="Fitness" icon={Dumbbell} accent="text-good" title="Grupos musculares" onClose={onClose}>
       <div className="space-y-4">
         {/* Pestañas */}
-        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-white/[0.05] p-1" role="tablist" aria-label="Métrica">
+        <div className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-surface3 p-1" role="tablist" aria-label="Métrica">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -170,7 +170,7 @@ export function MuscleGroupsSheet({
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => { setTab(t.id); setPicked(null); }}
-              className={`min-h-[40px] rounded-xl text-sm font-semibold transition ${tab === t.id ? "bg-white/[0.12] text-fg" : "text-muted hover:text-fg"}`}
+              className={`min-h-[40px] rounded-xl text-sm font-semibold transition ${tab === t.id ? "bg-surface2 text-fg" : "text-muted hover:text-fg"}`}
             >
               {t.label}
             </button>
@@ -190,7 +190,7 @@ export function MuscleGroupsSheet({
                 type="button"
                 aria-pressed={filter === f.id}
                 onClick={() => { setFilter(f.id); setPicked(null); }}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold transition ${filter === f.id ? "bg-white/[0.14] text-fg" : "bg-white/[0.05] text-muted hover:text-fg"}`}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold transition ${filter === f.id ? "bg-surface2 text-fg ring-1 ring-inset ring-line" : "bg-surface3 text-muted hover:text-fg"}`}
               >
                 {f.tone && <span className={`h-2 w-2 rounded-full ${DOT[f.tone]}`} aria-hidden="true" />}
                 {f.label}
@@ -202,17 +202,17 @@ export function MuscleGroupsSheet({
 
         {/* Día */}
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setDate((d) => shiftKey(d, -1))} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/[0.07] text-muted hover:text-fg" aria-label="Día anterior">
+          <button type="button" onClick={() => setDate((d) => shiftKey(d, -1))} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface2 text-muted hover:bg-line hover:text-fg" aria-label="Día anterior">
             <ChevronLeft size={18} />
           </button>
-          <div className="flex min-h-[44px] min-w-0 flex-1 items-center justify-center rounded-full bg-white/[0.05] px-3 text-center text-sm font-semibold">{dayLabel(date, today, tomorrowKey)}</div>
-          <button type="button" disabled={date >= tomorrowKey} onClick={() => setDate((d) => shiftKey(d, 1))} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/[0.07] text-muted hover:text-fg disabled:opacity-30" aria-label="Día siguiente">
+          <div className="flex min-h-[44px] min-w-0 flex-1 items-center justify-center rounded-full border border-line bg-surface3 px-3 text-center text-sm font-semibold">{dayLabel(date, today, tomorrowKey)}</div>
+          <button type="button" disabled={date >= tomorrowKey} onClick={() => setDate((d) => shiftKey(d, 1))} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface2 text-muted hover:bg-line hover:text-fg disabled:opacity-30" aria-label="Día siguiente">
             <ChevronRight size={18} />
           </button>
         </div>
 
         {isTomorrow && (
-          <p className="rounded-2xl bg-white/[0.05] px-3.5 py-2.5 text-xs leading-snug text-muted">
+          <p className="rounded-2xl border border-line bg-surface3 px-3.5 py-2.5 text-xs leading-snug text-muted">
             {projection?.assumedToday
               ? `Proyección teórica (+24 h) simulando que hoy haces ${projection.assumedToday.label}.`
               : "Proyección teórica (+24 h) asumiendo la recuperación esperada y sin carga extra hoy."}
@@ -231,25 +231,25 @@ export function MuscleGroupsSheet({
                 <button
                   type="button"
                   onClick={() => setPicked(null)}
-                  className="min-h-[36px] rounded-full bg-white/[0.07] px-3 text-xs font-semibold text-muted hover:text-fg"
+                  className="min-h-[36px] rounded-full bg-surface2 px-3 text-xs font-semibold text-muted hover:bg-line hover:text-fg"
                 >
                   Ver todos
                 </button>
               )}
-              <button type="button" onClick={() => setAsc((v) => !v)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/[0.07] text-muted hover:text-fg" aria-label={asc ? "Ordenar de mayor a menor" : "Ordenar de menor a mayor"}>
+              <button type="button" onClick={() => setAsc((v) => !v)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface2 text-muted hover:bg-line hover:text-fg" aria-label={asc ? "Ordenar de mayor a menor" : "Ordenar de menor a mayor"}>
                 <ArrowUpDown size={16} />
               </button>
             </div>
           </div>
 
           {pickedGroup && setSoreness && !isTomorrow && (
-            <div className="mb-3 rounded-2xl bg-white/[0.05] p-3.5">
+            <div className="mb-3 rounded-2xl border border-line bg-surface3 p-3.5">
               <button
                 type="button"
                 aria-pressed={isMarked}
                 aria-describedby="soreness-hint"
                 onClick={handleToggleSoreness}
-                className={btnCls(isMarked ? "soft-warn" : "ghost", `w-full ${isMarked ? "!bg-accent/15 !text-accent hover:!bg-accent/25" : ""}`)}
+                className={btnCls(isMarked ? "soft-warn" : "ghost", `w-full ${isMarked ? "!bg-accent/12 !text-accent hover:!bg-accent/20" : ""}`)}
               >
                 <Flame size={16} aria-hidden="true" />
                 {date === today ? "Lo siento cargado" : "Lo sentí cargado este día"}
@@ -271,7 +271,7 @@ export function MuscleGroupsSheet({
                     type="button"
                     aria-pressed={picked === g.group}
                     onClick={() => setPicked((p) => (p === g.group ? null : g.group))}
-                    className="flex w-full items-center gap-3 rounded-2xl bg-white/[0.05] px-4 py-3 text-left transition hover:bg-white/[0.08]"
+                    className="flex w-full items-center gap-3 rounded-2xl border border-line bg-surface3 px-4 py-3 text-left transition hover:bg-surface2"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
@@ -305,7 +305,7 @@ export function MuscleGroupsSheet({
                 </li>
               );
             })}
-            {!rows.length && <li className="rounded-2xl bg-white/[0.05] px-4 py-6 text-center text-sm text-muted">Ningún grupo en este estado.</li>}
+            {!rows.length && <li className="rounded-2xl border border-line bg-surface3 px-4 py-6 text-center text-sm text-muted">Ningún grupo en este estado.</li>}
           </ul>
           <p className="mt-3 px-1 text-xs leading-snug text-faint">
             Frescura: pondera músculos por ejercicio, RIR, excéntricas lentas y novedad. Se recuperan entre 48 y 72 h. El punto ámbar indica marca manual.

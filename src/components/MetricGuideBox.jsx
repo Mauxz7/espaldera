@@ -7,7 +7,7 @@ import { Info } from "lucide-react";
 export function MetricGuideBox({ guide, title = "¿Qué mide y por qué importa?" }) {
   if (!guide || (!guide.what && !guide.why)) return null;
   return (
-    <section className="rounded-2xl border border-white/[0.06] bg-white/[0.04] px-3.5 py-3 text-xs leading-relaxed">
+    <section className="rounded-2xl border border-line bg-surface3 px-3.5 py-3 text-xs leading-relaxed">
       <div className="flex items-start gap-2">
         <Info size={14} className="mt-0.5 shrink-0 text-cool" aria-hidden="true" />
         <div className="min-w-0 flex-1 space-y-1">

@@ -20,8 +20,8 @@ const BIOMARKER_DEFS = {
     unit: "ms",
     polarity: "higherGood",
     icon: Activity,
-    accent: "text-good",
-    stroke: "var(--good)",
+    accent: "text-hrv",
+    stroke: "var(--hrv)",
     fmtValue: (v) => (typeof v === "number" && Number.isFinite(v) ? String(Math.round(v)) : "—"),
     fmtRange: (r) => (r ? `${r.low}–${r.high} ms` : "—"),
     fmtDelta: (d) => fmtSigned(d, 1, "ms"),
@@ -33,8 +33,8 @@ const BIOMARKER_DEFS = {
     unit: "lpm",
     polarity: "lowerGood",
     icon: HeartPulse,
-    accent: "text-warn",
-    stroke: "var(--warn)",
+    accent: "text-hr",
+    stroke: "var(--hr)",
     fmtValue: (v) => (typeof v === "number" && Number.isFinite(v) ? String(Math.round(v)) : "—"),
     fmtRange: (r) => (r ? `${r.low}–${r.high} lpm` : "—"),
     fmtDelta: (d) => fmtSigned(d, 1, "lpm"),
@@ -90,14 +90,14 @@ export function BiomarkersSection({ vitals, health, selectedDate, todayKey }) {
       title: "Línea base HRV",
       metric: BIOMARKER_DEFS.hrv,
       card: hrv90,
-      iconBg: "text-good",
+      iconBg: "text-hrv",
     },
     {
       key: "rhr",
       title: "Línea base FC en reposo",
       metric: BIOMARKER_DEFS.rhr,
       card: rhr90,
-      iconBg: "text-warn",
+      iconBg: "text-hr",
     },
   ];
 
@@ -109,7 +109,7 @@ export function BiomarkersSection({ vitals, health, selectedDate, todayKey }) {
           {/* Peso */}
           <li className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-accent">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-surface2 text-accent">
                 <Scale size={16} aria-hidden="true" />
               </span>
               <div className="min-w-0">
@@ -150,11 +150,11 @@ export function BiomarkersSection({ vitals, health, selectedDate, todayKey }) {
                 <button
                   type="button"
                   onClick={() => setOpenDetail({ metric, card })}
-                  className="flex w-full min-w-0 flex-col gap-2 rounded-xl px-1 py-1 text-left transition hover:bg-white/[0.05] sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                  className="flex w-full min-w-0 flex-col gap-2 rounded-xl px-1 py-1 text-left transition hover:bg-surface3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                 >
                   <div className="flex min-w-0 items-center justify-between gap-2 sm:flex-1">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.07] ${iconBg}`}>
+                      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-surface2 ${iconBg}`}>
                         <Icon size={16} aria-hidden="true" />
                       </span>
                       <div className="min-w-0">

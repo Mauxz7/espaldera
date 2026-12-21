@@ -115,7 +115,7 @@ export function LayoutSheet({ section, layoutPrefs, onChangeLayout, onClose }) {
       <ol
         role="list"
         aria-label={section === "home" ? "Bloques de Inicio" : "Bloques de Salud"}
-        className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white/[0.04]"
+        className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface3"
       >
         {sec.order.map((id, index) => {
           const meta = metaById[id];
@@ -170,7 +170,7 @@ export function LayoutSheet({ section, layoutPrefs, onChangeLayout, onClose }) {
                 isDropTarget
                   ? "bg-accent/10 ring-1 ring-inset ring-accent/70"
                   : isHidden
-                    ? "bg-white/[0.02]"
+                    ? "bg-bg/40"
                     : ""
               } ${isDragging ? "opacity-55" : ""}`}
             >
@@ -188,7 +188,7 @@ export function LayoutSheet({ section, layoutPrefs, onChangeLayout, onClose }) {
                     {meta.label}
                   </span>
                   {isHidden && (
-                    <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] font-semibold text-muted">
+                    <span className="rounded-full bg-surface2 px-2 py-0.5 text-[11px] font-semibold text-muted">
                       Oculto
                     </span>
                   )}
@@ -205,7 +205,7 @@ export function LayoutSheet({ section, layoutPrefs, onChangeLayout, onClose }) {
                   onClick={() => handleMove(id, -1, index)}
                   disabled={index === 0}
                   aria-label={`Subir ${meta.label}`}
-                  className="grid h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-xl bg-white/[0.07] text-fg transition hover:bg-white/[0.13] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-30"
+                  className="grid h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-xl bg-surface2 text-fg transition hover:bg-line active:scale-[0.97] disabled:pointer-events-none disabled:opacity-30"
                 >
                   <ChevronUp size={17} aria-hidden="true" />
                 </button>
@@ -215,7 +215,7 @@ export function LayoutSheet({ section, layoutPrefs, onChangeLayout, onClose }) {
                   onClick={() => handleMove(id, 1, index)}
                   disabled={index === sec.order.length - 1}
                   aria-label={`Bajar ${meta.label}`}
-                  className="grid h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-xl bg-white/[0.07] text-fg transition hover:bg-white/[0.13] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-30"
+                  className="grid h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-xl bg-surface2 text-fg transition hover:bg-line active:scale-[0.97] disabled:pointer-events-none disabled:opacity-30"
                 >
                   <ChevronDown size={17} aria-hidden="true" />
                 </button>
@@ -227,8 +227,8 @@ export function LayoutSheet({ section, layoutPrefs, onChangeLayout, onClose }) {
                   aria-pressed={!isHidden}
                   className={`grid h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-xl transition active:scale-[0.97] disabled:pointer-events-none disabled:opacity-30 ${
                     isHidden
-                      ? "bg-white/[0.05] text-muted hover:bg-white/[0.11] hover:text-fg"
-                      : "bg-white/[0.08] text-fg hover:bg-white/[0.14]"
+                      ? "bg-surface3 text-muted hover:bg-surface2 hover:text-fg"
+                      : "bg-surface2 text-fg hover:bg-line"
                   }`}
                 >
                   {isHidden ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}

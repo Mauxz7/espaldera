@@ -57,16 +57,16 @@ function SetEditor({
         <div className="shrink-0">
           <div className="mb-1 text-[13px] font-medium text-muted">Reps</div>
           <div className="flex items-center gap-1.5">
-            <button type="button" onClick={() => step(-1)} className="grid h-12 w-12 place-items-center rounded-2xl bg-white/[0.08] text-fg hover:bg-white/[0.14] active:scale-95" aria-label="Menos repeticiones"><Minus size={20} /></button>
+            <button type="button" onClick={() => step(-1)} className="grid h-12 w-12 place-items-center rounded-2xl bg-surface2 text-fg hover:bg-line active:scale-95" aria-label="Menos repeticiones"><Minus size={20} /></button>
             <input value={reps} onChange={(e) => setReps(e.target.value)} inputMode="numeric" aria-label="Repeticiones"
-              className="h-12 w-14 rounded-2xl border border-line bg-white/[0.06] text-center font-mono text-xl font-bold tabular-nums text-fg focus:border-accent focus:outline-none" />
-            <button type="button" onClick={() => step(1)} className="grid h-12 w-12 place-items-center rounded-2xl bg-white/[0.08] text-fg hover:bg-white/[0.14] active:scale-95" aria-label="Más repeticiones"><Plus size={20} /></button>
+              className="h-12 w-14 rounded-2xl border border-line bg-surface3 text-center font-mono text-xl font-bold tabular-nums text-fg focus:border-accent focus:outline-none" />
+            <button type="button" onClick={() => step(1)} className="grid h-12 w-12 place-items-center rounded-2xl bg-surface2 text-fg hover:bg-line active:scale-95" aria-label="Más repeticiones"><Plus size={20} /></button>
           </div>
         </div>
         <label className="min-w-0 flex-1">
           <div className="mb-1 text-[13px] font-medium text-muted">Carga</div>
           <input value={load} onChange={(e) => setLoad(e.target.value)} placeholder={loadPlaceholder} maxLength={24}
-            className="h-12 w-full rounded-2xl border border-line bg-white/[0.06] px-3 font-mono text-lg font-bold text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none" />
+            className="h-12 w-full rounded-2xl border border-line bg-surface3 px-3 font-mono text-lg font-bold text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none" />
         </label>
       </div>
       {canToggleWarmup && (
@@ -78,7 +78,7 @@ function SetEditor({
             className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl px-3.5 text-xs font-semibold transition ${
               asWarmup
                 ? "bg-cool/20 text-cool ring-1 ring-inset ring-cool/45"
-                : "bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg"
+                : "bg-surface2 text-muted hover:bg-line hover:text-fg"
             }`}
           >
             <Flame size={15} aria-hidden="true" />
@@ -88,7 +88,7 @@ function SetEditor({
             <button
               type="button"
               onClick={onCancel}
-              className="inline-flex min-h-[44px] items-center rounded-2xl bg-white/[0.07] px-3.5 text-xs font-semibold text-muted hover:text-fg"
+              className="inline-flex min-h-[44px] items-center rounded-full bg-surface2 px-3.5 text-xs font-semibold text-muted hover:bg-line hover:text-fg"
             >
               Cancelar
             </button>
@@ -99,7 +99,7 @@ function SetEditor({
         type="button"
         onClick={save}
         className={asWarmup
-          ? "inline-flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-cool px-5 text-lg font-bold text-accentInk transition hover:brightness-105 active:scale-[0.98]"
+          ? "inline-flex h-16 w-full items-center justify-center gap-2 rounded-full bg-cool px-5 text-lg font-bold text-accentInk transition hover:brightness-105 active:scale-[0.98]"
           : btnCls("primary", "h-16 w-full text-lg font-bold")}
       >
         {asWarmup ? (
@@ -434,12 +434,11 @@ export function WorkoutMode({
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col bg-bg pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))] pt-[max(12px,env(safe-area-inset-top))]"
-      style={{ background: "radial-gradient(120% 50% at 50% -8%, rgb(54 68 104 / .55) 0%, transparent 60%), linear-gradient(180deg, rgb(27 33 48) 0%, var(--bg) 60%)" }}
       role="dialog" aria-modal="true" aria-label={`Modo entreno: ${routine.name}`}>
       <div className="mx-auto flex w-full max-w-xl min-h-0 flex-1 flex-col">
         {/* Encabezado */}
         <div className="flex items-center gap-2">
-          <button type="button" onClick={handleClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/[0.08] text-muted hover:bg-white/[0.12] hover:text-fg" aria-label="Cerrar modo entreno"><X size={22} /></button>
+          <button type="button" onClick={handleClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface2 text-muted hover:bg-line hover:text-fg" aria-label="Cerrar modo entreno"><X size={22} /></button>
           <div className="min-w-0 flex-1 text-center">
             <div className="truncate text-[13px] font-medium text-muted">{routine.short} · {routine.name}</div>
             <div className="font-mono text-lg font-bold tabular-nums">{elapsedMs != null ? formatClock(elapsedMs) : "—"}</div>
@@ -450,15 +449,15 @@ export function WorkoutMode({
             aria-pressed={soundEnabled}
             aria-label={soundEnabled ? "Silenciar sonido del temporizador" : "Activar sonido del temporizador"}
             title={soundEnabled ? "Sonido activo" : "Sonido silenciado"}
-            className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl transition ${
+            className={`grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors ${
               soundEnabled
-                ? "bg-accent/15 text-accent hover:bg-accent/25"
-                : "bg-white/[0.08] text-muted hover:bg-white/[0.12] hover:text-fg"
+                ? "bg-accent/12 text-accent hover:bg-accent/20"
+                : "bg-surface2 text-muted hover:bg-line hover:text-fg"
             }`}
           >
             {soundEnabled ? <Volume2 size={19} /> : <VolumeX size={19} />}
           </button>
-          <button type="button" onClick={handleFinish} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-2xl bg-good/15 px-3.5 text-sm font-semibold text-good hover:bg-good/25"><Flag size={16} />Terminar</button>
+          <button type="button" onClick={handleFinish} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-good/12 px-4 text-sm font-semibold text-good hover:bg-good/20"><Flag size={16} />Terminar</button>
         </div>
 
         {/* Tira de ejercicios */}
@@ -467,7 +466,7 @@ export function WorkoutMode({
             const complete = nextPendingSet(it.done) < 0;
             return (
               <button key={it.ex.id} type="button" onClick={() => goTo(i)} aria-current={i === idx ? "step" : undefined} aria-label={`${it.view.name}${complete ? " (completo)" : ""}`}
-                className={`grid h-12 min-w-12 shrink-0 place-items-center rounded-2xl px-2.5 font-mono text-sm font-bold transition ${i === idx ? "bg-accent/18 text-accent ring-1 ring-inset ring-accent/50" : complete ? "bg-good/15 text-good" : "bg-white/[0.06] text-muted"}`}>
+                className={`grid h-12 min-w-12 shrink-0 place-items-center rounded-2xl px-2.5 font-mono text-sm font-bold transition-colors ${i === idx ? "bg-accent/18 text-accent ring-1 ring-inset ring-accent/50" : complete ? "bg-good/12 text-good" : "bg-surface text-muted border border-line"}`}>
                 {complete ? <span className="inline-flex items-center gap-0.5"><Check size={13} strokeWidth={3} />{it.ex.block}</span> : it.ex.block}
               </button>
             );
@@ -478,7 +477,7 @@ export function WorkoutMode({
         <div className="min-h-0 flex-1 overflow-y-auto pb-4 pt-3">
           {supersetMembers && (
             <div className="mb-2 flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-1 text-[11px] font-semibold text-accent">
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent/12 px-2.5 py-1 text-[11px] font-semibold text-accent">
                 <Link2 size={12} />
                 Superset {ssKey} · {supersetMembers.map((m) => m.block).join(" ↔ ")}
               </span>
@@ -487,7 +486,7 @@ export function WorkoutMode({
                   key={partner.index}
                   type="button"
                   onClick={() => goTo(partner.index)}
-                  className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2.5 py-1 text-[11px] font-medium text-fg transition hover:bg-accent/15 hover:text-accent"
+                  className="inline-flex items-center gap-1 rounded-full bg-surface2 px-2.5 py-1 text-[11px] font-medium text-fg transition-colors hover:bg-accent/12 hover:text-accent"
                 >
                   Ir a {partner.block}: <span className="max-w-[11rem] truncate">{partner.name}</span>
                 </button>
@@ -496,7 +495,7 @@ export function WorkoutMode({
           )}
           <div className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-accent">
             <span>Ejercicio {idx + 1} de {items.length} · {ex.block}</span>
-            {view.loadUnit === "lb" && <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] text-muted">Torre 150 lb</span>}
+            {view.loadUnit === "lb" && <span className="rounded-full bg-surface2 px-2 py-0.5 text-[11px] text-muted">Torre 150 lb</span>}
           </div>
           <h2 className="mt-0.5 text-[28px] font-bold leading-tight tracking-tight sm:text-[32px]">{view.name}</h2>
           {alt && <div className="mt-1 text-xs text-cool">Sustituye a: {ex.name}</div>}
@@ -520,7 +519,7 @@ export function WorkoutMode({
               <button
                 type="button"
                 onClick={() => triggerManualRest(restSec)}
-                className="inline-flex items-center gap-1 rounded-lg bg-white/[0.06] px-2 py-0.5 text-xs font-medium text-muted transition hover:bg-accent/15 hover:text-accent"
+                className="inline-flex items-center gap-1 rounded-lg bg-surface2 px-2 py-0.5 text-xs font-medium text-muted transition-colors hover:bg-accent/12 hover:text-accent"
                 aria-label={`Iniciar descanso de ${restSec} segundos`}
               >
                 <Timer size={12} />{ex.emom ? "EMOM · 60 s" : `Descanso ${restSec} s`}
@@ -577,7 +576,7 @@ export function WorkoutMode({
               const sel = !isWarmupPicked && i === setIndex;
               return (
                 <button key={i} type="button" onClick={() => setPicked({ kind: "work", index: i })} aria-pressed={sel} aria-label={`Serie ${i + 1}${done[i] ? ", hecha" : ""}`}
-                  className={`flex h-12 min-w-12 items-center justify-center gap-1 rounded-2xl px-3 font-mono text-sm font-bold transition ${done[i] ? "bg-accent text-accentInk" : "bg-white/[0.07] text-muted"} ${sel ? "ring-2 ring-fg ring-offset-2 ring-offset-bg" : ""}`}>
+                  className={`flex h-12 min-w-12 items-center justify-center gap-1 rounded-2xl px-3 font-mono text-sm font-bold transition-colors ${done[i] ? "bg-accent text-accentInk" : "bg-surface2 text-muted"} ${sel ? "ring-2 ring-fg ring-offset-2 ring-offset-bg" : ""}`}>
                   {done[i] ? <><Check size={15} strokeWidth={3} />{s && s.reps != null ? s.reps : ""}{s && s.load ? <span className="text-[11px] opacity-80">·{s.load}</span> : null}</> : i + 1}
                 </button>
               );
@@ -586,7 +585,7 @@ export function WorkoutMode({
               <button
                 type="button"
                 onClick={() => onAddExtraSet(item)}
-                className="inline-flex h-12 items-center gap-1 rounded-2xl bg-white/[0.07] px-3 text-xs font-semibold text-fg hover:bg-white/[0.12] hover:text-accent"
+                className="inline-flex h-12 items-center gap-1 rounded-2xl bg-surface2 px-3 text-xs font-semibold text-fg hover:bg-line hover:text-accent"
               >
                 <Plus size={14} />Serie
               </button>
@@ -596,7 +595,7 @@ export function WorkoutMode({
                 type="button"
                 onClick={() => onRemoveExtraSet(item)}
                 aria-label="Quitar serie extra"
-                className="inline-flex h-12 items-center gap-1 rounded-2xl bg-white/[0.07] px-3 text-xs font-semibold text-muted hover:bg-warn/15 hover:text-warn"
+                className="inline-flex h-12 items-center gap-1 rounded-2xl bg-surface2 px-3 text-xs font-semibold text-muted hover:bg-warn/12 hover:text-warn"
               >
                 <Minus size={14} />Serie
               </button>
@@ -622,14 +621,14 @@ export function WorkoutMode({
                       <Timer size={16} />{activeRest?.paused ? "Descanso en pausa" : "Descanso"}
                     </span>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-3xl font-bold tabular-nums">{formatClock(restLeft + 999)}</span>
+                      <span className="num-big text-3xl text-fg">{formatClock(restLeft + 999)}</span>
                       <button
                         type="button"
                         onClick={testSound}
                         aria-label="Probar sonido del temporizador"
                         title="Probar sonido"
-                        className={`grid h-9 w-9 place-items-center rounded-xl transition ${
-                          testingSound ? "bg-good/20 text-good" : "bg-white/[0.08] text-accent hover:bg-white/[0.14]"
+                        className={`grid h-9 w-9 place-items-center rounded-xl transition-colors ${
+                          testingSound ? "bg-good/12 text-good" : "bg-surface2 text-accent hover:bg-line"
                         }`}
                       >
                         <BellRing size={15} />
@@ -639,13 +638,13 @@ export function WorkoutMode({
                         onClick={dismissRest}
                         aria-label="Omitir descanso"
                         title="Omitir descanso"
-                        className="grid h-9 w-9 place-items-center rounded-xl bg-white/[0.08] text-muted hover:bg-white/[0.14] hover:text-fg"
+                        className="grid h-9 w-9 place-items-center rounded-xl bg-surface2 text-muted hover:bg-line hover:text-fg"
                       >
                         <X size={15} />
                       </button>
                     </div>
                   </div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.1]">
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface2">
                     <div
                       className="h-full rounded-full bg-cool"
                       style={{ width: `${Math.max(0, Math.min(100, activeRest?.total ? (restLeft / activeRest.total) * 100 : 0))}%` }}
@@ -661,7 +660,7 @@ export function WorkoutMode({
                     type="button"
                     onClick={dismissRest}
                     aria-label="Cerrar aviso de descanso"
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.08] text-good hover:bg-white/[0.14]"
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-surface2 text-good hover:bg-line"
                   >
                     <X size={15} />
                   </button>
@@ -680,7 +679,7 @@ export function WorkoutMode({
           {tips && <ul className="mt-2 space-y-1.5 text-sm text-muted">{(view.tips || []).map((t, i) => <li key={i} className="flex gap-2"><span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-accent" />{t}</li>)}</ul>}
 
           {onSaveNote && (
-            <div className="mt-3 rounded-2xl border border-line bg-white/[0.04] p-3">
+            <div className="mt-3 rounded-2xl border border-line bg-surface p-3">
               <label htmlFor={noteInputId} className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
                 <StickyNote size={13} className="text-accent" aria-hidden="true" />
                 <span>Notas</span>

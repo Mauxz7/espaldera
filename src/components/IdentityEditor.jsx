@@ -42,7 +42,7 @@ export function IdentityEditor({ identities, setIdentities }) {
                   onFocus={(e) => e.target.select()}
                   aria-label={`Emoji de ${it.label || "la identidad"}`}
                   placeholder="🙂"
-                  className="h-11 w-11 shrink-0 rounded-xl border border-line bg-white/[0.06] text-center text-lg focus:border-accent focus:outline-none"
+                  className="h-11 w-11 shrink-0 rounded-xl border border-line bg-surface3 text-center text-lg focus:border-accent focus:outline-none"
                 />
                 <input
                   type="text"
@@ -50,13 +50,13 @@ export function IdentityEditor({ identities, setIdentities }) {
                   onChange={(e) => update(it.id, { label: e.target.value })}
                   onBlur={(e) => { if (!e.target.value.trim()) update(it.id, { label: "Identidad" }); }}
                   aria-label="Nombre de la identidad"
-                  className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-white/[0.06] px-3 text-sm text-fg focus:border-accent focus:outline-none"
+                  className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface3 px-3 text-sm text-fg focus:border-accent focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => update(it.id, { color: nextColor(it.color) })}
                   aria-label={`Color de ${it.label}: ${COLOR_NAMES[it.color] || "sin color"}. Toca para cambiarlo`}
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/[0.07] hover:bg-white/[0.12]"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-surface2 hover:bg-line"
                 >
                   <span className="h-5 w-5 rounded-full" style={{ backgroundColor: `rgb(var(--c-${IDENTITY_COLORS.includes(it.color) ? it.color : "muted"}))` }} />
                 </button>
@@ -65,7 +65,7 @@ export function IdentityEditor({ identities, setIdentities }) {
                   onClick={() => setConfirmId(confirmId === it.id ? null : it.id)}
                   aria-label={`Quitar ${it.label}`}
                   aria-expanded={confirmId === it.id}
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-warn"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-surface2 text-muted hover:bg-line hover:text-warn"
                 >
                   <Trash2 size={16} />
                 </button>

@@ -8,8 +8,8 @@ import { DEFAULT_LAYOUT_PREFS, getVisibleOrder, isCustomLayout, normalizeLayoutP
 import { routineById } from "../data/program.js";
 import { hasFreeWorkout } from "../lib/metrics.js";
 import { WORKOUT_KINDS, KIND_LABELS, validWorkouts, lastWeeks, isExtraActivity, isTrainingWorkout } from "../lib/workouts.js";
-import { Card, SectionTitle, Chip, btnCls } from "../components/ui.jsx";
-import { WorkoutIcon } from "../components/WorkoutIcon.jsx";
+import { Card, SectionTitle, Chip, btnCls, CHART_TOOLTIP, CHART_AXIS_TICK, CHART_AXIS_LINE, CHART_GRID_PROPS } from "../components/ui.jsx";
+import { WorkoutIcon, workoutKindTone } from "../components/WorkoutIcon.jsx";
 import { HealthRings } from "../components/HealthRings.jsx";
 import { HealthMonitor } from "../components/HealthMonitor.jsx";
 import { FitnessSection } from "../components/FitnessSection.jsx";
@@ -19,14 +19,14 @@ import { LayoutSheet } from "../components/LayoutSheet.jsx";
 import { ShiftWeeklyReport } from "../components/ShiftWeeklyReport.jsx";
 
 const KIND_COLOR = {
-  run: "rgb(var(--c-strain))",
+  run: "var(--run)",
   sport: "var(--accent)",
-  cardio: "rgb(var(--c-bad))",
-  bike: "var(--cool)",
-  strength: "var(--good)",
-  walk: "#5eead4",
-  mobility: "rgb(var(--c-sleep))",
-  other: "var(--muted)",
+  cardio: "var(--hr)",
+  bike: "var(--bike)",
+  strength: "var(--str)",
+  walk: "var(--ready)",
+  mobility: "var(--sleep)",
+  other: "var(--other)",
 };
 
 export function Kpi({ label, value, sub, icon: Icon, badge, delta, invert }) {
@@ -34,11 +34,11 @@ export function Kpi({ label, value, sub, icon: Icon, badge, delta, invert }) {
   return (
     <div className="card min-w-0 p-4">
       <div className="flex items-center justify-between text-muted">
-        <span className="text-[13px] font-medium">{label}</span>
+        <span className="text-sm font-medium">{label}</span>
         <Icon size={16} />
       </div>
       <div className="mt-2 flex flex-wrap items-baseline gap-2">
-        <span className="font-mono text-[28px] font-bold leading-none text-fg tabular-nums">{value}</span>
+        <span className="num-big text-[32px] text-fg">{value}</span>
         {badge && <Chip tone="accent"><Trophy size={11} />{badge}</Chip>}
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
@@ -53,14 +53,9 @@ export function Kpi({ label, value, sub, icon: Icon, badge, delta, invert }) {
   );
 }
 
-export const chartTooltip = {
-  contentStyle: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 12, color: "var(--fg)", fontSize: 12 },
-  labelStyle: { color: "var(--muted)" },
-  itemStyle: { color: "var(--fg)" },
-  cursor: { fill: "var(--surface-2)" },
-};
+export const chartTooltip = CHART_TOOLTIP;
 
-export const axisTick = { fill: "var(--muted)", fontSize: 11 };
+export const axisTick = CHART_AXIS_TICK;
 
 export const kTick = (v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : v);
 
@@ -93,8 +88,8 @@ export function CompareRows({ cur, prev }) {
               </span>
             </div>
             <div className="space-y-1">
-              <div className="h-2 rounded-full bg-white/[0.07]"><div className="h-full rounded-full bg-accent" style={{ width: `${(a / max) * 100}%` }} /></div>
-              <div className="h-1.5 rounded-full bg-white/[0.07]"><div className="h-full rounded-full bg-cool/60" style={{ width: `${(b / max) * 100}%` }} /></div>
+              <div className="h-2 rounded-full bg-surface2"><div className="h-full rounded-full bg-accent" style={{ width: `${(a / max) * 100}%` }} /></div>
+              <div className="h-1.5 rounded-full bg-surface2"><div className="h-full rounded-full bg-cool/60" style={{ width: `${(b / max) * 100}%` }} /></div>
             </div>
           </li>
         );
@@ -140,7 +135,7 @@ export function ImportPanel({ onSave, onClose, initial }) {
     });
   };
 
-  const input = "w-full min-w-0 rounded-xl border border-line bg-white/[0.06] px-2.5 py-2 font-mono text-sm font-bold tabular-nums text-fg focus:border-accent focus:outline-none";
+  const input = "w-full min-w-0 rounded-xl border border-line bg-surface3 px-2.5 py-2 font-mono text-sm font-bold tabular-nums text-fg focus:border-accent focus:outline-none";
   const field = (id, label, key, extra) => (
     <div className="min-w-0"><label htmlFor={id} className="mb-1 block text-xs text-muted">{label}</label>
       <input id={id} inputMode="decimal" value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} className={input} {...extra} /></div>
@@ -154,13 +149,13 @@ export function ImportPanel({ onSave, onClose, initial }) {
             <div className="text-[13px] font-medium text-accent">Google Health · reporte semanal</div>
             <h2 className="mt-0.5 text-[28px] font-bold leading-tight tracking-tight">{initial ? "Editar semana" : "Importar semana"}</h2>
           </div>
-          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/[0.07] text-muted hover:text-fg" aria-label="Cerrar"><X size={20} /></button>
+          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-surface2 text-muted hover:text-fg" aria-label="Cerrar"><X size={20} /></button>
         </div>
 
         <label htmlFor="fb-paste" className="mb-1 block text-xs font-medium text-muted">Pega el texto del correo «Your weekly progress report from Google Health»</label>
-        <textarea id="fb-paste" value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder="Abre el correo en Gmail, selecciona todo (⌘A), copia y pega aquí…" className="w-full rounded-xl border border-line bg-white/[0.06] p-3 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none" />
+        <textarea id="fb-paste" value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder="Abre el correo en Gmail, selecciona todo (⌘A), copia y pega aquí…" className="w-full rounded-xl border border-line bg-surface3 p-3 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none" />
         <div className="mt-2 flex flex-wrap gap-2">
-          <button onClick={analyze} disabled={!text.trim()} className={btnCls("ghost", "min-h-[42px] px-4 text-sm bg-accent/15 text-accent hover:bg-accent/25")}><ClipboardPaste size={15} />Analizar texto</button>
+          <button onClick={analyze} disabled={!text.trim()} className={btnCls("ghost", "min-h-[42px] px-4 text-sm bg-accent/12 text-accent hover:bg-accent/20")}><ClipboardPaste size={15} />Analizar texto</button>
           <button onClick={() => setText(SAMPLE_EMAIL)} className={btnCls("ghost", "min-h-[42px] px-4 text-sm text-muted")}>Probar con un ejemplo</button>
         </div>
         {msg && <p className="mt-2 text-xs text-cool">{msg}</p>}
@@ -251,10 +246,10 @@ export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null }) 
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={weekly} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
-                    <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
-                    <XAxis dataKey="week" tick={axisTick} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={8} />
-                    <YAxis tick={axisTick} axisLine={false} tickLine={false} />
-                    <Tooltip {...chartTooltip} formatter={(v, n) => [`${fmtInt(v)} min`, n]} />
+                    <CartesianGrid {...CHART_GRID_PROPS} />
+                    <XAxis dataKey="week" tick={CHART_AXIS_TICK} axisLine={CHART_AXIS_LINE} tickLine={false} interval="preserveStartEnd" minTickGap={8} />
+                    <YAxis tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} />
+                    <Tooltip {...CHART_TOOLTIP} formatter={(v, n) => [`${fmtInt(v)} min`, n]} />
                     <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
                     {activeKinds.map((k) => (
                       <Bar key={k} isAnimationActive={false} stackId="min" dataKey={k} name={KIND_LABELS[k]} fill={KIND_COLOR[k]} />
@@ -276,7 +271,7 @@ export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null }) 
                   return (
                     <li key={w.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.07] text-strain">
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${workoutKindTone(w).badgeCls}`}>
                           <WorkoutIcon workout={w} size={16} />
                         </span>
                         <div className="min-w-0">
@@ -290,7 +285,7 @@ export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null }) 
                             <span>{fmtShort(w.date)} · {hhmm(new Date(w.start))}</span>
                             {avgHr != null && (
                               <span className="inline-flex items-center gap-0.5 text-fg/80">
-                                <HeartPulse size={11} className="text-warn" />{avgHr} lpm
+                                <HeartPulse size={11} className="text-hr" />{avgHr} lpm
                               </span>
                             )}
                           </div>
@@ -331,7 +326,7 @@ export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null }) 
                 return (
                   <li key={w.id} className="flex items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0">
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-cool">
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${workoutKindTone(w).badgeCls}`}>
                         <WorkoutIcon workout={w} size={15} />
                       </span>
                       <div className="min-w-0">
@@ -340,7 +335,7 @@ export function WorkoutsSection({ workouts, log, bevelHistory, setLog = null }) 
                           <span>{fmtShort(w.date)} · {hhmm(new Date(w.start))}</span>
                           {avgHr != null && (
                             <span className="inline-flex items-center gap-0.5 text-fg/80">
-                              <HeartPulse size={10} className="text-warn" />{avgHr} lpm
+                              <HeartPulse size={10} className="text-hr" />{avgHr} lpm
                             </span>
                           )}
                         </div>
@@ -547,17 +542,17 @@ export function DashboardView({
       <div className="flex items-end justify-between gap-3 px-1">
         <div className="min-w-0">
           <div className="text-[13px] font-medium text-muted">Salud · seguimiento diario y semanal</div>
-          <h1 className="text-[34px] font-bold leading-tight tracking-tight">Salud</h1>
+          <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[36px]">Salud</h1>
         </div>
         {subTab === "daily" && setLayoutPrefs && (
           <button
             type="button"
             onClick={() => setLayoutOpen(true)}
             aria-label={healthCustom ? "Ordenar bloques de Salud (personalizado)" : "Ordenar bloques de Salud"}
-            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-2xl px-3 py-2 text-xs font-semibold transition active:scale-[0.98] ${
+            className={`inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition active:scale-[0.98] ${
               healthCustom
-                ? "bg-accent/15 text-accent ring-1 ring-inset ring-accent/40 hover:bg-accent/25"
-                : "bg-white/[0.08] text-fg hover:bg-white/[0.13]"
+                ? "bg-accent/12 text-accent ring-1 ring-inset ring-accent/40 hover:bg-accent/20"
+                : "bg-surface2 text-fg hover:bg-line"
             }`}
           >
             <SlidersHorizontal size={14} aria-hidden="true" />
@@ -673,7 +668,7 @@ export function DashboardView({
 
                     <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
                       {weeks.map((w, i) => (
-                        <button key={w.weekStart} onClick={() => setSel(i)} aria-pressed={i === selIdx} className={`shrink-0 rounded-xl px-3 py-1.5 font-mono text-xs font-semibold transition ${i === selIdx ? "bg-accent/15 text-accent ring-1 ring-inset ring-accent/40" : "bg-white/[0.06] text-muted hover:bg-white/[0.1]"}`}>{fmtShort(w.weekStart)}</button>
+                        <button key={w.weekStart} onClick={() => setSel(i)} aria-pressed={i === selIdx} className={`shrink-0 rounded-full px-3 py-1.5 font-mono text-xs font-semibold transition ${i === selIdx ? "bg-accent/12 text-accent ring-1 ring-inset ring-accent/40" : "bg-surface2 text-muted hover:bg-line hover:text-fg"}`}>{fmtShort(w.weekStart)}</button>
                       ))}
                     </div>
 
@@ -693,11 +688,11 @@ export function DashboardView({
                           <div className="h-64">
                             <ResponsiveContainer width="100%" height="100%">
                               <ComposedChart data={trend} margin={{ top: 8, right: 0, left: -14, bottom: 0 }}>
-                                <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
-                                <XAxis dataKey="week" tick={axisTick} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={8} />
-                                <YAxis yAxisId="l" tick={axisTick} axisLine={false} tickLine={false} tickFormatter={kTick} />
-                                <YAxis yAxisId="r" orientation="right" tick={axisTick} axisLine={false} tickLine={false} width={34} />
-                                <Tooltip {...chartTooltip} formatter={(v, n) => [fmtInt(v), n]} />
+                                <CartesianGrid {...CHART_GRID_PROPS} />
+                                <XAxis dataKey="week" tick={CHART_AXIS_TICK} axisLine={CHART_AXIS_LINE} tickLine={false} interval="preserveStartEnd" minTickGap={8} />
+                                <YAxis yAxisId="l" tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} tickFormatter={kTick} />
+                                <YAxis yAxisId="r" orientation="right" tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} width={34} />
+                                <Tooltip {...CHART_TOOLTIP} formatter={(v, n) => [fmtInt(v), n]} />
                                 <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
                                 <Bar isAnimationActive={false} yAxisId="l" dataKey="pasos" name="Pasos/día" fill="var(--accent)" radius={[4, 4, 0, 0]} onClick={(_, i) => setSel(offset + i)} cursor="pointer">
                                   {trend.map((_, i) => <Cell key={i} fill={offset + i === selIdx ? "var(--accent)" : "var(--accent-dim)"} />)}
@@ -726,20 +721,20 @@ export function DashboardView({
                             <ResponsiveContainer width="100%" height="100%">
                               {daily ? (
                                 <BarChart data={daily} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
-                                  <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
-                                  <XAxis dataKey="day" tick={axisTick} axisLine={false} tickLine={false} />
-                                  <YAxis tick={axisTick} axisLine={false} tickLine={false} tickFormatter={kTick} />
-                                  <Tooltip {...chartTooltip} formatter={(v) => [fmtInt(v), "Pasos"]} />
+                                  <CartesianGrid {...CHART_GRID_PROPS} />
+                                  <XAxis dataKey="day" tick={CHART_AXIS_TICK} axisLine={CHART_AXIS_LINE} tickLine={false} />
+                                  <YAxis tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} tickFormatter={kTick} />
+                                  <Tooltip {...CHART_TOOLTIP} formatter={(v) => [fmtInt(v), "Pasos"]} />
                                   <Bar isAnimationActive={false} dataKey="pasos" fill="var(--accent)" radius={[4, 4, 0, 0]}>
                                     {daily.map((d, i) => <Cell key={i} fill={d.pasos === Math.max(...cur.steps) ? "var(--accent)" : "var(--accent-dim)"} />)}
                                   </Bar>
                                 </BarChart>
                               ) : (
                                 <BarChart data={bestFreq} margin={{ top: 8, right: 4, left: -24, bottom: 0 }}>
-                                  <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
-                                  <XAxis dataKey="day" tick={axisTick} axisLine={false} tickLine={false} />
-                                  <YAxis tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} />
-                                  <Tooltip {...chartTooltip} formatter={(v) => [`${v} ${v === 1 ? "semana" : "semanas"}`, "Mejor día"]} />
+                                  <CartesianGrid {...CHART_GRID_PROPS} />
+                                  <XAxis dataKey="day" tick={CHART_AXIS_TICK} axisLine={CHART_AXIS_LINE} tickLine={false} />
+                                  <YAxis tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} allowDecimals={false} />
+                                  <Tooltip {...CHART_TOOLTIP} formatter={(v) => [`${v} ${v === 1 ? "semana" : "semanas"}`, "Mejor día"]} />
                                   <Bar isAnimationActive={false} dataKey="veces" fill="var(--accent)" radius={[4, 4, 0, 0]}>
                                     {bestFreq.map((_, i) => <Cell key={i} fill={i === topDay ? "var(--accent)" : i === cur.bestDay ? "var(--cool)" : "var(--accent-dim)"} />)}
                                   </Bar>
@@ -757,14 +752,14 @@ export function DashboardView({
                           <div className="h-56">
                             <ResponsiveContainer width="100%" height="100%">
                               <LineChart data={trend} margin={{ top: 8, right: 0, left: -20, bottom: 0 }}>
-                                <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
-                                <XAxis dataKey="week" tick={axisTick} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={8} />
-                                <YAxis yAxisId="l" tick={axisTick} axisLine={false} tickLine={false} domain={[6, 9]} ticks={[6, 7, 8, 9]} tickFormatter={(v) => `${v} h`} />
-                                <YAxis yAxisId="r" orientation="right" tick={axisTick} axisLine={false} tickLine={false} domain={[45, 60]} ticks={[45, 50, 55, 60]} width={30} />
-                                <Tooltip {...chartTooltip} cursor={{ stroke: "var(--line)" }} formatter={(v, n) => (n === "Sueño" ? [fmtSleep(Math.round(v * 60)), n] : [`${v} lpm`, n])} />
+                                <CartesianGrid {...CHART_GRID_PROPS} />
+                                <XAxis dataKey="week" tick={CHART_AXIS_TICK} axisLine={CHART_AXIS_LINE} tickLine={false} interval="preserveStartEnd" minTickGap={8} />
+                                <YAxis yAxisId="l" tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} domain={[6, 9]} ticks={[6, 7, 8, 9]} tickFormatter={(v) => `${v} h`} />
+                                <YAxis yAxisId="r" orientation="right" tick={CHART_AXIS_TICK} axisLine={false} tickLine={false} domain={[45, 60]} ticks={[45, 50, 55, 60]} width={30} />
+                                <Tooltip {...CHART_TOOLTIP} cursor={{ stroke: "var(--line)" }} formatter={(v, n) => (n === "Sueño" ? [fmtSleep(Math.round(v * 60)), n] : [`${v} lpm`, n])} />
                                 <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" iconSize={8} />
-                                <Line isAnimationActive={false} yAxisId="l" type="monotone" dataKey="sueño" name="Sueño" stroke="rgb(var(--c-sleep))" strokeWidth={2.5} dot={{ r: 2.5, fill: "rgb(var(--c-sleep))" }} />
-                                <Line isAnimationActive={false} yAxisId="r" type="monotone" dataKey="fc" name="FC reposo" stroke="var(--warn)" strokeWidth={2} strokeDasharray="4 3" dot={false} />
+                                <Line isAnimationActive={false} yAxisId="l" type="monotone" dataKey="sueño" name="Sueño" stroke="var(--sleep)" strokeWidth={2.5} dot={{ r: 2.5, fill: "var(--sleep)" }} />
+                                <Line isAnimationActive={false} yAxisId="r" type="monotone" dataKey="fc" name="FC reposo" stroke="var(--hr)" strokeWidth={2} strokeDasharray="4 3" dot={false} />
                               </LineChart>
                             </ResponsiveContainer>
                           </div>
@@ -784,9 +779,9 @@ export function DashboardView({
                               <span className="text-muted">{fmtSleep(w.sleepAvgMin)}</span>
                               {w.source === "gmail" && <Chip>Correo</Chip>}
                               <span className="ml-auto flex gap-1">
-                                <button onClick={() => { setEditing(w); setShowImport(true); }} className="rounded-xl px-2.5 py-1.5 text-xs text-muted hover:bg-white/[0.08] hover:text-fg">Editar</button>
+                                <button onClick={() => { setEditing(w); setShowImport(true); }} className="rounded-xl px-2.5 py-1.5 text-xs text-muted hover:bg-surface2 hover:text-fg">Editar</button>
                                 {confirmDel === w.weekStart ? (
-                                  <button onClick={() => hideWeek(w.weekStart)} className="rounded-xl bg-warn/15 px-2.5 py-1.5 text-xs font-semibold text-warn">¿Quitar? Confirmar</button>
+                                  <button onClick={() => hideWeek(w.weekStart)} className="rounded-xl bg-warn/12 px-2.5 py-1.5 text-xs font-semibold text-warn">¿Quitar? Confirmar</button>
                                 ) : (
                                   <button onClick={() => setConfirmDel(w.weekStart)} className="rounded-xl p-1.5 text-muted hover:text-warn" aria-label="Quitar semana"><Trash2 size={14} /></button>
                                 )}

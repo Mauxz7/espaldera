@@ -3,21 +3,16 @@ import { ResponsiveContainer, ComposedChart, Line, XAxis, YAxis, CartesianGrid, 
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { TREND_WINDOWS } from "../lib/metrics.js";
 import { fmtShort } from "../lib/dates.js";
-import { StatusDot } from "./ui.jsx";
+import { StatusDot, CHART_TOOLTIP, CHART_AXIS_TICK, CHART_AXIS_LINE, CHART_GRID_PROPS } from "./ui.jsx";
 import { SheetDialog } from "./SheetDialog.jsx";
 import { RangeMiniBar, trendPill, deltaClass } from "./TrendSparkline.jsx";
 import { formatDayLabel } from "./HealthRings.jsx";
 import { MetricGuideBox } from "./MetricGuideBox.jsx";
 import { getTrendMetricGuide } from "../data/healthMetricsInfo.js";
 
-const TOOLTIP_STYLE = {
-  contentStyle: { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 12, color: "var(--fg)", fontSize: 12 },
-  labelStyle: { color: "var(--muted)" },
-  itemStyle: { color: "var(--fg)" },
-  cursor: { stroke: "var(--line)" },
-};
+const TOOLTIP_STYLE = { ...CHART_TOOLTIP, cursor: { stroke: "var(--line)" } };
 
-const AXIS_TICK = { fill: "var(--muted)", fontSize: 11 };
+const AXIS_TICK = CHART_AXIS_TICK;
 
 const WINDOW_LABELS = Object.freeze({
   3: "3 días",
@@ -100,10 +95,10 @@ export function TrendDetailSheet({
     >
       <div className="space-y-4">
         {/* Valor actual, estado y minibarra de rango */}
-        <section className="rounded-2xl bg-white/[0.06] p-4">
+        <section className="rounded-2xl border border-line bg-surface3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-baseline gap-1.5">
-              <span className="font-mono text-4xl font-bold leading-none text-fg tabular-nums">
+              <span className="num-big text-[40px] text-fg">
                 {metric.fmtValue(card.value)}
               </span>
               {card.value != null && metric.unit && (
@@ -127,7 +122,7 @@ export function TrendDetailSheet({
         <MetricGuideBox guide={getTrendMetricGuide(metric.id)} />
 
         {/* Sparkline con banda normal */}
-        <section className="rounded-2xl bg-white/[0.05] p-4">
+        <section className="rounded-2xl border border-line bg-surface3 p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-[15px] font-bold tracking-tight text-fg">
               Últimos {windowDays} días
@@ -143,11 +138,11 @@ export function TrendDetailSheet({
             <div className="h-48">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={chartData} margin={{ top: 8, right: 6, left: -16, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
+                  <CartesianGrid {...CHART_GRID_PROPS} />
                   <XAxis
                     dataKey="label"
                     tick={AXIS_TICK}
-                    axisLine={false}
+                    axisLine={CHART_AXIS_LINE}
                     tickLine={false}
                     interval="preserveStartEnd"
                     minTickGap={16}
@@ -206,7 +201,7 @@ export function TrendDetailSheet({
         </section>
 
         {/* Tabla de cambios 3 / 7 / 14 / 30 / 90 días */}
-        <section className="rounded-2xl bg-white/[0.05] p-4">
+        <section className="rounded-2xl border border-line bg-surface3 p-4">
           <h3 id={changesTitleId} className="mb-2 text-[15px] font-bold tracking-tight text-fg">
             Cambios del promedio móvil (7 d)
           </h3>

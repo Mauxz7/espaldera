@@ -15,7 +15,7 @@ import { SheetDialog } from "../components/SheetDialog.jsx";
 import { LayoutSheet } from "../components/LayoutSheet.jsx";
 import { WorkoutLinkSheet } from "../components/WorkoutLinkSheet.jsx";
 import { DayAssignSheet, COUNT_AS_OPTIONS, countAsShortLabel } from "../components/DayAssignSheet.jsx";
-import { WorkoutIcon } from "../components/WorkoutIcon.jsx";
+import { WorkoutIcon, workoutKindTone } from "../components/WorkoutIcon.jsx";
 import { BlockCard } from "../components/BlockCard.jsx";
 import { BodyFreshnessCard } from "../components/BodyFreshnessCard.jsx";
 import { IdentityCard } from "../components/IdentityCard.jsx";
@@ -149,10 +149,10 @@ function WeekTargetsSheet({ targets, fixed, todayIdx, plannedFitbit, onSetPlanne
                   type="button"
                   onClick={() => applyPreset(p.targets)}
                   aria-pressed={active}
-                  className={`min-h-[40px] rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${
+                  className={`min-h-[42px] rounded-full px-3.5 py-2 text-left text-xs font-semibold transition-colors ${
                     active
                       ? "bg-accent/18 text-accent ring-1 ring-inset ring-accent/55"
-                      : "bg-white/[0.06] text-fg/90 hover:bg-white/[0.11]"
+                      : "bg-surface2 text-fg/90 hover:bg-line"
                   }`}
                 >
                   {p.label}
@@ -176,16 +176,16 @@ function WeekTargetsSheet({ targets, fixed, todayIdx, plannedFitbit, onSetPlanne
             return (
               <div
                 key={row.id}
-                className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.05] px-3.5 py-2.5"
+                className="flex items-center justify-between gap-3 rounded-2xl bg-surface3 px-3.5 py-2.5"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex rounded-md bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] font-bold text-accent">
+                    <span className="inline-flex rounded-md bg-surface2 px-1.5 py-0.5 font-mono text-[10px] font-bold text-accent">
                       {TAG[row.id]}
                     </span>
                     <span className="text-[15px] font-semibold text-fg">{row.label}</span>
                     {done > 0 && (
-                      <span className="rounded-full bg-good/15 px-2 py-0.5 text-[11px] font-semibold text-good">
+                      <span className="rounded-full bg-good/12 px-2 py-0.5 text-[11px] font-semibold text-good">
                         {done} {done === 1 ? "hecha" : "hechas"}
                       </span>
                     )}
@@ -198,7 +198,7 @@ function WeekTargetsSheet({ targets, fixed, todayIdx, plannedFitbit, onSetPlanne
                     onClick={() => adjust(row.id, -1)}
                     disabled={count <= 0}
                     aria-label={`Quitar una sesión de ${row.label}`}
-                    className="grid h-11 w-11 min-h-[44px] min-w-[44px] place-items-center rounded-xl bg-white/[0.08] text-fg transition hover:bg-white/[0.14] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-30"
+                    className="grid h-11 w-11 min-h-[44px] min-w-[44px] place-items-center rounded-xl bg-surface2 text-fg transition hover:bg-line active:scale-[0.97] disabled:pointer-events-none disabled:opacity-30"
                   >
                     <Minus size={17} aria-hidden="true" />
                   </button>
@@ -213,7 +213,7 @@ function WeekTargetsSheet({ targets, fixed, todayIdx, plannedFitbit, onSetPlanne
                     onClick={() => adjust(row.id, 1)}
                     disabled={draftTotal >= 7}
                     aria-label={`Sumar una sesión de ${row.label}`}
-                    className="grid h-11 w-11 min-h-[44px] min-w-[44px] place-items-center rounded-xl bg-white/[0.08] text-fg transition hover:bg-white/[0.14] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-30"
+                    className="grid h-11 w-11 min-h-[44px] min-w-[44px] place-items-center rounded-xl bg-surface2 text-fg transition hover:bg-line active:scale-[0.97] disabled:pointer-events-none disabled:opacity-30"
                   >
                     <Plus size={17} aria-hidden="true" />
                   </button>
@@ -229,7 +229,7 @@ function WeekTargetsSheet({ targets, fixed, todayIdx, plannedFitbit, onSetPlanne
         </div>
 
         {/* Planear deporte de Fitbit en un día concreto */}
-        <div className="space-y-3 rounded-2xl bg-white/[0.05] p-3.5">
+        <div className="space-y-3 rounded-2xl bg-surface3 p-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-good">
               <Watch size={14} aria-hidden="true" />
@@ -309,7 +309,7 @@ function WeekTargetsSheet({ targets, fixed, todayIdx, plannedFitbit, onSetPlanne
             type="button"
             onClick={handleAddFitbit}
             disabled={Boolean(fixed && fixed[fitDayIdx])}
-            className={btnCls("ghost", "min-h-[44px] w-full bg-good/15 text-sm font-semibold text-good hover:bg-good/25")}
+            className={btnCls("soft-good", "min-h-[44px] w-full text-sm font-semibold")}
           >
             <Plus size={16} aria-hidden="true" />
             Agregar al plan
@@ -320,10 +320,10 @@ function WeekTargetsSheet({ targets, fixed, todayIdx, plannedFitbit, onSetPlanne
               {scheduledFitbitList.map(({ idx, entry }) => (
                 <li
                   key={`${idx}-${entry.exerciseType}`}
-                  className="flex min-h-[44px] items-center justify-between gap-2 rounded-xl bg-white/[0.04] pl-3 pr-1 py-1 text-xs"
+                  className="flex min-h-[44px] items-center justify-between gap-2 rounded-xl bg-surface2 pl-3 pr-1 py-1 text-xs"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <WorkoutIcon workout={entry} size={14} className="shrink-0 text-good" />
+                    <WorkoutIcon workout={entry} size={14} className={`shrink-0 ${workoutKindTone(entry).textCls}`} />
                     <span className="truncate font-medium text-fg">
                       {DAYS_SHORT_TITLE[idx]} · {entry.label} → {countAsShortLabel(entry.countAs)}
                     </span>
@@ -332,7 +332,7 @@ function WeekTargetsSheet({ targets, fixed, todayIdx, plannedFitbit, onSetPlanne
                     type="button"
                     onClick={() => onSetPlannedFitbit?.(idx, null)}
                     aria-label={`Quitar ${entry.label} del ${DAYS_LONG[idx].toLowerCase()}`}
-                    className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-xl text-muted transition hover:bg-white/[0.08] hover:text-warn"
+                    className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-xl text-muted transition hover:bg-line hover:text-warn"
                   >
                     <X size={16} aria-hidden="true" />
                   </button>
@@ -345,7 +345,7 @@ function WeekTargetsSheet({ targets, fixed, todayIdx, plannedFitbit, onSetPlanne
         {/* Opción: solo esta semana vs próximas semanas */}
         <label
           htmlFor={futureCheckboxId}
-          className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-2xl bg-white/[0.05] px-3.5 py-3 transition hover:bg-white/[0.08]"
+          className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-2xl bg-surface3 px-3.5 py-3 transition hover:bg-surface2"
         >
           <span className="relative mt-0.5 grid h-6 w-6 shrink-0 place-items-center">
             <input
@@ -353,7 +353,7 @@ function WeekTargetsSheet({ targets, fixed, todayIdx, plannedFitbit, onSetPlanne
               type="checkbox"
               checked={applyFuture}
               onChange={(e) => setApplyFuture(e.target.checked)}
-              className="peer h-6 w-6 cursor-pointer appearance-none rounded-lg border border-white/25 bg-white/[0.04] transition checked:border-accent checked:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="peer h-6 w-6 cursor-pointer appearance-none rounded-lg border border-faint bg-surface3 transition checked:border-accent checked:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             />
             <Check
               size={14}
@@ -413,14 +413,14 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
           <button
             type="button"
             onClick={onOpenTargets}
-            className="inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap rounded-xl bg-accent/15 px-2.5 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent/25"
+            className="inline-flex min-h-[42px] items-center gap-1 whitespace-nowrap rounded-full bg-accent/12 px-3 py-1.5 text-xs font-semibold text-accent transition-colors hover:bg-accent/20"
           >
             <SlidersHorizontal size={13} aria-hidden="true" />Elegir sesiones
           </button>
           <button
             type="button"
             onClick={wp.shuffle}
-            className="inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap rounded-xl bg-white/[0.08] px-2.5 py-1.5 text-xs font-semibold text-fg transition hover:bg-white/[0.14] hover:text-accent"
+            className="inline-flex min-h-[42px] items-center gap-1 whitespace-nowrap rounded-full bg-surface2 px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:bg-line"
           >
             <Shuffle size={13} aria-hidden="true" />Reacomodar
           </button>
@@ -450,7 +450,7 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
               : viaFitbit ? "bg-good text-bg"
               : plannedFitbit ? "border border-dashed border-good/80 bg-good/12 text-good"
               : planned ? `border border-dashed ${missed ? "border-line text-muted/60" : "border-accent text-accent"}`
-              : isToday ? "border border-line text-muted" : "bg-white/[0.07] text-muted";
+              : isToday ? "border border-line text-muted" : "bg-surface2 text-muted";
             const dayAriaLabel = hasFitTraining
               ? `${DAYS_LONG[i]}: Fitbit, ${fit.main.type}, ${fit.total} min`
               : plannedFitbit
@@ -527,7 +527,7 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
                     }}
                     aria-label={dayAria}
                     title={planned || plannedFitbit ? "Toca para cambiar o arrastra para mover" : "Toca para asignar sesión"}
-                    className={`mx-auto mt-0.5 flex min-h-[44px] w-full max-w-[44px] items-center justify-center rounded-full transition hover:bg-white/[0.06] active:scale-95 ${
+                    className={`mx-auto mt-0.5 flex min-h-[44px] w-full max-w-[44px] items-center justify-center rounded-full transition hover:bg-surface2 active:scale-95 ${
                       planned || plannedFitbit ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
                     }`}
                   >
@@ -542,11 +542,11 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
                   </div>
                 )}
                 <button type="button" onClick={() => wp.toggleOffice(i)} aria-pressed={wp.office[i]} aria-label={`${DAYS_LONG[i]}: ${wp.office[i] ? "oficina" : "casa"}. Tocar para cambiar`} title={wp.office[i] ? "Oficina" : "Casa"}
-                  className={`mx-auto mt-0.5 grid h-7 w-7 place-items-center rounded-lg transition ${wp.office[i] ? "bg-warn/15 text-warn" : "bg-white/[0.07] text-muted hover:bg-white/[0.12]"}`}>
+                  className={`mx-auto mt-0.5 grid h-7 w-7 place-items-center rounded-lg transition ${wp.office[i] ? "bg-warn/12 text-warn" : "bg-surface2 text-muted hover:bg-line"}`}>
                   {wp.office[i] ? <Building2 size={13} /> : <Home size={13} />}
                 </button>
                 <button type="button" onClick={() => wp.toggleNight(i)} aria-pressed={wp.night[i]} aria-label={`${DAYS_LONG[i]}: noche ${wp.night[i] ? "libre, sin clase" : "con clase"}. Tocar para cambiar`} title={wp.night[i] ? "Noche libre" : "Noche con clase"}
-                  className={`mx-auto mt-1 grid h-7 w-7 place-items-center rounded-lg transition ${wp.night[i] ? "bg-cool/15 text-cool" : "bg-white/[0.07] text-muted/60 hover:bg-white/[0.12]"}`}>
+                  className={`mx-auto mt-1 grid h-7 w-7 place-items-center rounded-lg transition ${wp.night[i] ? "bg-cool/12 text-cool" : "bg-surface2 text-muted/60 hover:bg-line"}`}>
                   <Moon size={13} />
                 </button>
               </div>
@@ -584,11 +584,11 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
                         type="button"
                         onClick={() => onOpenLink?.(w.id, i, entry)}
                         aria-label={`${DAYS_LONG[i]}: ${w.type} ${w.min} min${slotLabel ? `, asociado a ${slotLabel}` : ", actividad extra"}. Tocar para cambiar`}
-                        className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left transition hover:bg-white/[0.07] active:scale-[0.99]"
+                        className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left transition hover:bg-surface2 active:scale-[0.99]"
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-2">
                           <span className="shrink-0 text-muted">{DAYS[i]}:</span>
-                          <WorkoutIcon workout={w} size={14} className="shrink-0 text-good" />
+                          <WorkoutIcon workout={w} size={14} className={`shrink-0 ${workoutKindTone(w).textCls}`} />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                               <span className="truncate font-medium text-fg">{w.type} {w.min} min</span>
@@ -602,7 +602,7 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
                         </div>
                         <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted">
                           {entry.manualLink && (
-                            <span className="rounded-full bg-white/[0.09] px-1.5 py-0.5 text-[10px] font-semibold text-fg/85">
+                            <span className="rounded-full bg-surface2 px-1.5 py-0.5 text-[10px] font-semibold text-fg/85">
                               Manual
                             </span>
                           )}
@@ -617,7 +617,7 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
           </div>
         )}
         {extraDays.length > 0 && (
-          <div className="mt-2.5 rounded-2xl bg-white/[0.05] px-3.5 py-2.5 text-xs">
+          <div className="mt-2.5 rounded-2xl bg-surface3 px-3.5 py-2.5 text-xs">
             <div className="mb-1 inline-flex items-center gap-1 font-semibold text-cool"><Footprints size={12} />Actividad extra</div>
             <ul className="space-y-0.5 text-fg/85">
               {extraDays.map(({ i, f }) => (
@@ -629,7 +629,7 @@ function WeekSection({ wp, log, routineVariants, onOpenTargets, onOpenLink, onOp
             </ul>
           </div>
         )}
-        <div className="mt-3 space-y-1 rounded-2xl bg-white/[0.05] px-3.5 py-2.5 text-xs">
+        <div className="mt-3 space-y-1 rounded-2xl bg-surface3 px-3.5 py-2.5 text-xs">
           <div><span className="text-muted">Hoy:</span> {line(t)}</div>
           <div><span className="text-muted">Mañana:</span> {line(tm)}</div>
         </div>
@@ -697,7 +697,7 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
         return hasRings ? (
           <Card as="button" type="button" onClick={goHealth} className="block w-full text-left transition active:scale-[0.99]" aria-label="Ver Salud">
             <div className="grid grid-cols-3 gap-1 pt-1">
-              <Ring size="xl" value={recScore} goal={100} display={recScore != null ? `${recScore}%` : "—"} label="Recuperación" sub={recSub} color={recScore == null ? "muted" : recTone === "good" ? "good" : recTone === "accent" ? "accent" : "warn"} />
+              <Ring size="xl" value={recScore} goal={100} display={recScore != null ? `${recScore}%` : "—"} label="Recuperación" sub={recSub} color={recScore == null ? "muted" : recTone === "good" ? "ready" : recTone === "accent" ? "accent" : "warn"} />
               <Ring size="xl" value={sleepScore} goal={100} display={sleepScore != null ? `${sleepScore}%` : "—"} label="Sueño" sub={night ? fmtSleep(night.min) : "Sin datos"} color={sleepScore == null ? "muted" : "sleep"} />
               <Ring size="xl" value={strainScore ?? 0} goal={100} display={`${strainScore ?? 0}%`} label="Strain" sub={strain?.target ? `Meta ${strain.target.min}–${strain.target.max}%` : ""} color="strain" targetRange={strain?.target || null} />
             </div>
@@ -726,9 +726,9 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
             </SectionTitle>
             <Card glow={plan.state === "done" || plan.state === "fitbit" || plan.state === "planned_fitbit" ? "good" : plan.state === "rest" ? null : "accent"}>
               <div className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-muted">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.07] px-2.5 py-1">{info.office ? <Building2 size={13} className="text-warn" /> : <Home size={13} />}{info.office ? "Oficina" : "Casa"}{(plan.state === "planned" || plan.state === "planned_fitbit") && !plan.evening ? ` · ${info.wake}` : ""}</span>
-                {(plan.state === "planned" || plan.state === "planned_fitbit") && plan.evening && <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.07] px-2.5 py-1"><Moon size={13} className="text-cool" />De noche</span>}
-                {!hasRings && night && <span className={`rounded-full bg-white/[0.07] px-2.5 py-1 ${isPoorSleep(night) ? "text-warn" : ""}`}>Dormiste {fmtSleep(night.min)}</span>}
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-surface2 px-2.5 py-1">{info.office ? <Building2 size={13} className="text-warn" /> : <Home size={13} />}{info.office ? "Oficina" : "Casa"}{(plan.state === "planned" || plan.state === "planned_fitbit") && !plan.evening ? ` · ${info.wake}` : ""}</span>
+                {(plan.state === "planned" || plan.state === "planned_fitbit") && plan.evening && <span className="inline-flex items-center gap-1.5 rounded-full bg-surface2 px-2.5 py-1"><Moon size={13} className="text-cool" />De noche</span>}
+                {!hasRings && night && <span className={`rounded-full bg-surface2 px-2.5 py-1 ${isPoorSleep(night) ? "text-warn" : ""}`}>Dormiste {fmtSleep(night.min)}</span>}
               </div>
 
               {plan.state === "rest" ? (
@@ -745,7 +745,7 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
               ) : plan.state === "planned_fitbit" ? (
                 <>
                   <h3 className="flex items-center gap-2 text-[22px] font-bold leading-tight tracking-tight">
-                    <WorkoutIcon workout={plan.plannedFitbit} size={22} className="shrink-0 text-good" />
+                    <WorkoutIcon workout={plan.plannedFitbit} size={22} className={`shrink-0 ${workoutKindTone(plan.plannedFitbit).textCls}`} />
                     <span>Hoy toca {plan.plannedFitbit.label} (Fitbit)</span>
                   </h3>
                   <p className="mt-1 text-sm text-muted">
@@ -906,17 +906,17 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
         <div className="flex items-end justify-between gap-3 px-1">
           <div className="min-w-0">
             <div className="text-[13px] font-medium text-muted">{DAYS_LONG[wp.todayIdx]} · Semana {week} · {bw.label}</div>
-            <h1 className="text-[34px] font-bold leading-tight tracking-tight">Hoy</h1>
+            <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[36px]">Hoy</h1>
           </div>
           {setLayoutPrefs && (
             <button
               type="button"
               onClick={() => setLayoutOpen(true)}
               aria-label={homeCustom ? "Ordenar bloques de Inicio (personalizado)" : "Ordenar bloques de Inicio"}
-              className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-2xl px-3 py-2 text-xs font-semibold transition active:scale-[0.98] ${
+              className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors active:scale-[0.98] ${
                 homeCustom
-                  ? "bg-accent/15 text-accent ring-1 ring-inset ring-accent/40 hover:bg-accent/25"
-                  : "bg-white/[0.08] text-fg hover:bg-white/[0.13]"
+                  ? "bg-accent/12 text-accent ring-1 ring-inset ring-accent/40 hover:bg-accent/20"
+                  : "bg-surface2 text-fg hover:bg-line"
               }`}
             >
               <SlidersHorizontal size={14} aria-hidden="true" />

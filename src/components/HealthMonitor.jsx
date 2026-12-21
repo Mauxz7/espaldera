@@ -53,8 +53,8 @@ const MONITOR_METRICS = [
     unit: "lpm",
     polarity: "lowerGood",
     icon: HeartPulse,
-    accent: "text-warn",
-    stroke: "var(--warn)",
+    accent: "text-hr",
+    stroke: "var(--hr)",
     fmtValue: (v) => (typeof v === "number" && Number.isFinite(v) ? String(Math.round(v)) : "—"),
     fmtRange: (r) => (r ? `${r.low}–${r.high} lpm` : "—"),
     fmtDelta: (d) => fmtSigned(d, 1, "lpm"),
@@ -66,8 +66,8 @@ const MONITOR_METRICS = [
     unit: "ms",
     polarity: "higherGood",
     icon: Activity,
-    accent: "text-good",
-    stroke: "var(--good)",
+    accent: "text-hrv",
+    stroke: "var(--hrv)",
     fmtValue: (v) => (typeof v === "number" && Number.isFinite(v) ? String(Math.round(v)) : "—"),
     fmtRange: (r) => (r ? `${r.low}–${r.high} ms` : "—"),
     fmtDelta: (d) => fmtSigned(d, 1, "ms"),
@@ -219,15 +219,15 @@ export function HealthMonitor({ vitals, sleep, bevelHistory, selectedDate, today
                 key={m.id}
                 type="button"
                 onClick={() => setOpenDetail({ metric: m, card })}
-                className="card flex min-w-0 flex-col justify-between gap-2.5 p-3.5 text-left transition hover:bg-white/[0.09] active:scale-[0.99]"
+                className="card flex min-w-0 flex-col justify-between gap-2.5 p-3.5 text-left transition active:scale-[0.99]"
               >
                 <div className="flex items-center justify-between gap-1.5">
-                  <span className="truncate text-[13px] font-medium text-muted">{m.label}</span>
+                  <span className="truncate text-sm font-medium text-muted">{m.label}</span>
                   <Icon size={16} className={`shrink-0 ${m.accent}`} aria-hidden="true" />
                 </div>
 
                 <div className="flex flex-wrap items-baseline gap-1">
-                  <span className="font-mono text-[28px] font-bold leading-none text-fg tabular-nums sm:text-3xl">
+                  <span className="num-big text-[32px] text-fg sm:text-[36px]">
                     {m.fmtValue(card.value)}
                   </span>
                   {hasVal && m.unit && (
@@ -262,12 +262,12 @@ export function HealthMonitor({ vitals, sleep, bevelHistory, selectedDate, today
           as="button"
           type="button"
           onClick={() => setOpenDetail({ metric: STRESS_METRIC, card: stressTrend })}
-          className="block w-full min-w-0 text-left transition hover:bg-white/[0.09] active:scale-[0.99]"
+          className="block w-full min-w-0 text-left transition active:scale-[0.99]"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Zap size={16} className={stressLevelMeta.textCls} aria-hidden="true" />
-              <span className="text-sm font-semibold text-fg">Carga de estrés diario</span>
+              <span className="text-sm font-medium text-muted">Carga de estrés diario</span>
             </div>
             <div className="flex items-center gap-2">
               <StatusDot tone={stressLevelMeta.tone === "plain" ? "muted" : stressLevelMeta.tone}>{stressLevelMeta.label}</StatusDot>
@@ -277,7 +277,7 @@ export function HealthMonitor({ vitals, sleep, bevelHistory, selectedDate, today
 
           <div className="mt-2.5 flex flex-wrap items-end justify-between gap-3">
             <div className="flex items-baseline gap-1.5">
-              <span className={`font-mono text-3xl font-bold leading-none tabular-nums ${stressLevelMeta.textCls}`}>
+              <span className={`num-big text-[34px] ${stressLevelMeta.textCls}`}>
                 {hasStressScore ? stress.score : "—"}
               </span>
               <span className="font-mono text-xs text-muted">/ 100</span>
@@ -299,7 +299,7 @@ export function HealthMonitor({ vitals, sleep, bevelHistory, selectedDate, today
           </div>
 
           {/* Barra de 3 niveles: bajo (<30), medio (30-60), alto (>60) */}
-          <div className="relative mt-3 flex h-2 w-full overflow-hidden rounded-full bg-white/[0.07]" aria-hidden="true">
+          <div className="relative mt-3 flex h-2 w-full overflow-hidden rounded-full bg-surface2" aria-hidden="true">
             <div className="h-full bg-good/30" style={{ width: "30%" }} />
             <div className="h-full border-x border-surface bg-accent/30" style={{ width: "30%" }} />
             <div className="h-full bg-warn/30" style={{ width: "40%" }} />

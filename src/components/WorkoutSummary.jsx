@@ -9,9 +9,9 @@ import { btnCls, Chip, StatusDot } from "./ui.jsx";
 export function WorkoutSummary({ routine, summary, logged, skippedCount = 0, isFree = false, onRegister, onContinue, onClose, onDone }) {
   const { durationMs, setsDone, setsTotal, volume, records, complete, workedGroups = [], exercisesDone = 0 } = summary;
   const stat = (Icon, label, value, sub) => (
-    <div className="min-w-0 rounded-2xl bg-white/[0.06] p-3">
+    <div className="min-w-0 rounded-2xl bg-surface3 p-3">
       <div className="flex items-center gap-1 text-xs font-medium text-muted"><Icon size={12} />{label}</div>
-      <div className="mt-1 font-mono text-xl font-bold leading-tight text-fg tabular-nums">{value}</div>
+      <div className="num-big mt-1.5 text-[24px] text-fg">{value}</div>
       {sub && <div className="truncate text-[11px] text-muted">{sub}</div>}
     </div>
   );
@@ -30,7 +30,7 @@ export function WorkoutSummary({ routine, summary, logged, skippedCount = 0, isF
             <p className="mt-1 truncate text-sm text-muted">{routine.name}</p>
             {skippedCount > 0 && <p className="mt-0.5 text-xs text-muted">{skippedCount === 1 ? "1 bloque saltado hoy" : `${skippedCount} bloques saltados hoy`}</p>}
           </div>
-          <button type="button" onClick={onClose} className="-mr-1 -mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg" aria-label="Cerrar resumen"><X size={20} /></button>
+          <button type="button" onClick={onClose} className="-mr-1 -mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface2 text-muted hover:bg-line hover:text-fg" aria-label="Cerrar resumen"><X size={20} /></button>
         </div>
 
         <div className="grid grid-cols-3 gap-2">
@@ -53,7 +53,7 @@ export function WorkoutSummary({ routine, summary, logged, skippedCount = 0, isF
         <div className="mt-4">
           <div className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><Trophy size={16} className="text-accent" />Marcas nuevas</div>
           {records.length ? (
-            <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-white/[0.05]">
+            <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface3">
               {records.map((r) => (
                 <li key={r.exerciseId} className="px-3.5 py-2.5">
                   <div className="text-sm font-medium leading-snug">{r.name}</div>

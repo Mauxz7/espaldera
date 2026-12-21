@@ -117,7 +117,7 @@ function HealthPrefsCard({ healthPrefs, setHealthPrefs }) {
       ? "208 − 0.7 × edad"
       : "valor por defecto";
 
-  const inputCls = "mt-1 w-full min-w-0 rounded-xl border border-line bg-white/[0.06] px-3 py-2 font-mono text-sm font-bold tabular-nums text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none";
+  const inputCls = "mt-1 w-full min-w-0 rounded-xl border border-line bg-surface3 px-3 py-2 font-mono text-sm font-bold tabular-nums text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none";
 
   return (
     <div>
@@ -127,7 +127,7 @@ function HealthPrefsCard({ healthPrefs, setHealthPrefs }) {
             type="button"
             onClick={resetDefaults}
             disabled={isDefault}
-            className="inline-flex items-center gap-1 rounded-xl bg-white/[0.07] px-2.5 py-1.5 text-xs font-medium text-muted transition hover:bg-white/[0.12] hover:text-fg disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-full bg-surface2 px-3 py-1.5 text-xs font-medium text-muted transition hover:bg-line hover:text-fg disabled:opacity-40"
           >
             <RotateCcw size={13} />Restablecer
           </button>
@@ -212,7 +212,7 @@ function HealthPrefsCard({ healthPrefs, setHealthPrefs }) {
           </label>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/[0.05] px-3.5 py-2.5 text-xs">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface3 px-3.5 py-2.5 text-xs">
           <span className="text-muted">FC máx. efectiva</span>
           <span className="font-mono font-bold tabular-nums text-fg">
             {norm.effectiveMaxHr} lpm <span className="font-sans font-normal text-muted">({maxHrSource})</span>
@@ -387,7 +387,7 @@ export function SettingsView({
     const isLast = idx === totalInGroup - 1;
     return (
       <div key={hb.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-2 py-3 first:pt-0 last:pb-0 sm:flex-nowrap">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/[0.07] text-muted">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-surface2 text-muted">
           <Icon size={15} />
         </span>
         <div className="min-w-0 flex-1 basis-[12rem]">
@@ -423,7 +423,7 @@ export function SettingsView({
             onClick={() => moveHabit(hb.id, -1)}
             disabled={isFirst}
             aria-label={`Subir ${hb.label}`}
-            className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg disabled:opacity-20"
+            className="grid h-8 w-8 place-items-center rounded-lg bg-surface2 text-muted hover:bg-line hover:text-fg disabled:opacity-20"
           >
             <ArrowUp size={14} />
           </button>
@@ -432,7 +432,7 @@ export function SettingsView({
             onClick={() => moveHabit(hb.id, 1)}
             disabled={isLast}
             aria-label={`Bajar ${hb.label}`}
-            className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg disabled:opacity-20"
+            className="grid h-8 w-8 place-items-center rounded-lg bg-surface2 text-muted hover:bg-line hover:text-fg disabled:opacity-20"
           >
             <ArrowDown size={14} />
           </button>
@@ -440,7 +440,7 @@ export function SettingsView({
             type="button"
             onClick={() => startEdit(hb)}
             aria-label={`Editar ${hb.label}`}
-            className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-fg"
+            className="grid h-8 w-8 place-items-center rounded-lg bg-surface2 text-muted hover:bg-line hover:text-fg"
           >
             <Pencil size={14} />
           </button>
@@ -449,7 +449,7 @@ export function SettingsView({
             onClick={() => setArchived(hb.id, true)}
             aria-label={`Archivar ${hb.label}`}
             title="Archivar (no borra el historial)"
-            className="grid h-8 w-8 place-items-center rounded-lg bg-white/[0.07] text-muted hover:bg-white/[0.12] hover:text-warn"
+            className="grid h-8 w-8 place-items-center rounded-lg bg-surface2 text-muted hover:bg-line hover:text-warn"
           >
             <Archive size={14} />
           </button>
@@ -462,7 +462,7 @@ export function SettingsView({
     <div className="space-y-5">
       <div className="px-1">
         <div className="text-[13px] font-medium text-muted">Este dispositivo</div>
-        <h1 className="text-[34px] font-bold leading-tight tracking-tight">Ajustes</h1>
+        <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[36px]">Ajustes</h1>
       </div>
 
       {/* Sección Hábitos */}
@@ -483,7 +483,7 @@ export function SettingsView({
 
           {/* Formulario de agregar o editar */}
           {editingId !== null && (
-            <div className="mt-4 space-y-3 rounded-2xl border border-accent/30 bg-white/[0.05] p-4">
+            <div className="mt-4 space-y-3 rounded-2xl border border-accent/30 bg-surface3 p-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-[15px] font-bold tracking-tight text-accent">
                   {editingId === "new" ? "Nuevo hábito" : "Editar hábito"}
@@ -505,7 +505,7 @@ export function SettingsView({
                     value={form.label}
                     onChange={(e) => setForm({ ...form, label: e.target.value })}
                     placeholder="ej. Comer una fruta."
-                    className="mt-1 w-full rounded-xl border border-line bg-white/[0.06] px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
                   />
                 </label>
               </div>
@@ -513,7 +513,7 @@ export function SettingsView({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <span className="mb-1 block text-xs text-muted">Grupo</span>
-                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-white/[0.06] p-1 text-xs">
+                  <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-surface p-1 text-xs">
                     <button
                       type="button"
                       onClick={() => setForm({ ...form, group: "req" })}
@@ -537,7 +537,7 @@ export function SettingsView({
 
                 <div>
                   <span className="mb-1 block text-xs text-muted">Tipo de registro</span>
-                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-white/[0.06] p-1 text-xs">
+                  <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-surface p-1 text-xs">
                     <button
                       type="button"
                       onClick={() => setForm({ ...form, kind: "check" })}
@@ -568,7 +568,7 @@ export function SettingsView({
                       min="1"
                       value={form.target}
                       onChange={(e) => setForm({ ...form, target: Math.max(1, parseInt(e.target.value, 10) || 1) })}
-                      className="mt-1 w-full rounded-xl border border-line bg-white/[0.06] px-3 py-2 font-mono text-sm font-bold text-fg focus:border-accent focus:outline-none"
+                      className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 font-mono text-sm font-bold text-fg focus:border-accent focus:outline-none"
                     />
                   </label>
                   <label className="block text-xs text-muted">Unidad (ej. botellas, vasos)
@@ -577,7 +577,7 @@ export function SettingsView({
                       value={form.unit}
                       onChange={(e) => setForm({ ...form, unit: e.target.value })}
                       placeholder="botellas"
-                      className="mt-1 w-full rounded-xl border border-line bg-white/[0.06] px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                      className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
                     />
                   </label>
                 </div>
@@ -589,7 +589,7 @@ export function SettingsView({
                   value={form.after}
                   onChange={(e) => setForm({ ...form, after: e.target.value })}
                   placeholder="ej. Después de lavarme los dientes"
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-white/[0.06] px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
                 />
               </label>
 
@@ -599,7 +599,7 @@ export function SettingsView({
                   value={form.mini}
                   onChange={(e) => setForm({ ...form, mini: e.target.value })}
                   placeholder="ej. Leer 1 página"
-                  className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-white/[0.06] px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
+                  className="mt-1 min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none"
                 />
               </label>
 
@@ -607,7 +607,7 @@ export function SettingsView({
                 <select
                   value={form.identity}
                   onChange={(e) => setForm({ ...form, identity: e.target.value })}
-                  className="mt-1 h-11 w-full rounded-xl border border-line bg-white/[0.06] px-3 text-sm text-fg focus:border-accent focus:outline-none"
+                  className="mt-1 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-fg focus:border-accent focus:outline-none"
                 >
                   <option value="">Sin identidad (no vota)</option>
                   {idList.map((it) => (
@@ -633,7 +633,7 @@ export function SettingsView({
                   type="time"
                   value={form.remindAt || ""}
                   onChange={(e) => setForm({ ...form, remindAt: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-line bg-white/[0.06] px-3 py-2 font-mono text-sm text-fg focus:border-accent focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 font-mono text-sm text-fg focus:border-accent focus:outline-none"
                 />
               </div>
 
@@ -727,7 +727,7 @@ export function SettingsView({
                               onClick={() => setArchived(hb.id, false)}
                               aria-label={`Desarchivar ${hb.label}`}
                               title="Restaurar a hábitos activos"
-                              className="inline-flex items-center gap-1 rounded-xl bg-good/15 px-3 py-1.5 text-xs font-semibold text-good hover:bg-good/25"
+                              className="inline-flex items-center gap-1 rounded-full bg-good/12 px-3 py-1.5 text-xs font-semibold text-good hover:bg-good/20"
                             >
                               <ArchiveRestore size={13} />Desarchivar
                             </button>
@@ -763,10 +763,10 @@ export function SettingsView({
             ) : (
               <div className="mt-3 space-y-2.5">
                 <label className="block text-xs text-muted">Repositorio privado
-                  <input value={repo} onChange={(e) => setRepo(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} className="mt-1 w-full rounded-xl border border-line bg-white/[0.06] px-3 py-2.5 font-mono text-sm text-fg focus:border-accent focus:outline-none" />
+                  <input value={repo} onChange={(e) => setRepo(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} className="mt-1 w-full rounded-xl border border-line bg-surface3 px-3 py-2.5 font-mono text-sm text-fg focus:border-accent focus:outline-none" />
                 </label>
                 <label className="block text-xs text-muted">Clave de acceso de GitHub
-                  <input type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" placeholder="github_pat_…" className="mt-1 w-full rounded-xl border border-line bg-white/[0.06] px-3 py-2.5 font-mono text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none" />
+                  <input type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" placeholder="github_pat_…" className="mt-1 w-full rounded-xl border border-line bg-surface3 px-3 py-2.5 font-mono text-sm text-fg placeholder:text-muted/60 focus:border-accent focus:outline-none" />
                 </label>
                 <button onClick={connect} disabled={!token.trim()} className={btnCls("primary")}><Cloud size={15} />Conectar</button>
                 <p className="text-xs text-muted">La clave se guarda solo en este dispositivo y solo se envía a GitHub.</p>
@@ -807,7 +807,7 @@ export function SettingsView({
               />
             </div>
 
-            <p className="mt-3 rounded-2xl bg-white/[0.05] px-3.5 py-2.5 text-xs leading-relaxed text-muted">
+            <p className="mt-3 rounded-2xl border border-line bg-surface3 px-3.5 py-2.5 text-xs leading-relaxed text-muted">
               Activa el permiso <strong className="font-semibold text-fg">Actions: Read and write</strong> en tu token de GitHub para habilitar <strong className="font-semibold text-fg">«Sincronizar Fitbit»</strong> y el <strong className="font-semibold text-fg">resumen semanal por correo</strong>.
             </p>
           </Card>

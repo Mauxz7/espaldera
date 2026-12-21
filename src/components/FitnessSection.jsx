@@ -42,9 +42,9 @@ function SemiGaugeCard({ title, icon: Icon, load, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="card flex min-w-0 flex-col items-center justify-between p-3.5 text-center transition hover:bg-white/[0.09] active:scale-[0.99]"
+      className="card flex min-w-0 flex-col items-center justify-between p-3.5 text-center transition active:scale-[0.99]"
     >
-      <div className="flex w-full items-center justify-between gap-1 text-[13px] font-medium text-muted">
+      <div className="flex w-full items-center justify-between gap-1 text-sm font-medium text-muted">
         <span className="truncate">{title}</span>
         <Icon size={15} className={`shrink-0 ${meta.textCls}`} aria-hidden="true" />
       </div>
@@ -54,7 +54,7 @@ function SemiGaugeCard({ title, icon: Icon, load, onClick }) {
           <path
             d={semiArcPath(cx, cy, r, 0, 1)}
             fill="none"
-            stroke="rgb(255 255 255 / 0.08)"
+            stroke="var(--surface-2)"
             strokeWidth="10"
             strokeLinecap="round"
           />
@@ -97,7 +97,7 @@ function SemiGaugeCard({ title, icon: Icon, load, onClick }) {
         </svg>
 
         <div className="absolute inset-x-0 bottom-0.5 flex flex-col items-center">
-          <span className="font-mono text-3xl font-bold leading-none text-fg tabular-nums">
+          <span className="num-big text-[34px] text-fg">
             {load.value}
           </span>
         </div>
@@ -176,7 +176,7 @@ export function FitnessSection({ bevelHistory, workouts, setLog, log, customExer
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/[0.07]" aria-hidden="true">
+              <div className="flex h-3 w-full overflow-hidden rounded-full bg-surface2" aria-hidden="true">
                 {focusBuckets.map((b) => b.pct > 0 && (
                   <div
                     key={b.key}
@@ -189,13 +189,13 @@ export function FitnessSection({ bevelHistory, workouts, setLog, log, customExer
 
               <div className="grid grid-cols-3 gap-2">
                 {focusBuckets.map((b) => (
-                  <div key={b.key} className="flex min-w-0 flex-col justify-between rounded-2xl bg-white/[0.05] p-3">
+                  <div key={b.key} className="flex min-w-0 flex-col justify-between rounded-2xl border border-line bg-surface3 p-3">
                     <div className="flex items-start gap-1.5 text-[11px] leading-tight text-muted">
                       <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${b.dotCls}`} aria-hidden="true" />
                       <span>{b.label}</span>
                     </div>
                     <div className="mt-2">
-                      <div className={`font-mono text-2xl font-bold leading-none tabular-nums ${b.textCls}`}>
+                      <div className={`num-big text-[28px] ${b.textCls}`}>
                         {b.pct}%
                       </div>
                       <div className="mt-0.5 font-mono text-[11px] text-muted tabular-nums">{b.min} min</div>

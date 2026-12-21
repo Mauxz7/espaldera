@@ -29,7 +29,7 @@ export function RunCoachCard({ coach, symptoms, onToggleSymptoms }) {
     <Card glow="cool">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-[13px] font-medium text-muted">Plan 10K · escalón {step} de {MAX_RUN_STEP}</div>
+          <div className="text-sm font-medium text-muted">Plan 10K · escalón {step} de {MAX_RUN_STEP}</div>
           <h2 className="mt-0.5 text-xl font-bold tracking-tight">
             {next.kind === "long" ? "Larga" : "Base"}: {next.totalMin} min de trote
           </h2>
@@ -38,10 +38,10 @@ export function RunCoachCard({ coach, symptoms, onToggleSymptoms }) {
             {" "}+ {next.warmupMin} min de entrada y {next.cooldownMin} de salida
           </p>
         </div>
-        <HeartPulse size={20} className="mt-1 shrink-0 text-cool" aria-hidden="true" />
+        <HeartPulse size={20} className="mt-1 shrink-0 text-run" aria-hidden="true" />
       </div>
 
-      <div className="mt-3 rounded-2xl bg-white/[0.05] p-3 text-sm">
+      <div className="mt-3 rounded-2xl bg-surface3 p-3 text-sm">
         <div className="font-medium">Meta de pulso: promedio ≈ {HR_TARGET} ppm, sin pasar de {HR_CAP}</div>
         <p className="mt-0.5 text-[13px] text-muted">
           Tu Fitbit no lo muestra en vivo: corre al ritmo en que puedes hablar en frases completas. Al sincronizar, la app revisa tu promedio y los minutos en zona pico y decide el siguiente paso.
@@ -76,7 +76,7 @@ export function RunCoachCard({ coach, symptoms, onToggleSymptoms }) {
             type="button"
             onClick={() => onToggleSymptoms(last.date)}
             aria-pressed={lastMarked}
-            className={`mt-2.5 inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-medium transition ${lastMarked ? "bg-bad/15 text-bad ring-1 ring-inset ring-bad/40" : "bg-white/[0.06] text-muted hover:bg-white/[0.1]"}`}
+            className={`mt-2.5 inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition-colors ${lastMarked ? "bg-bad/12 text-bad ring-1 ring-inset ring-bad/40" : "bg-surface2 text-muted hover:bg-line hover:text-fg"}`}
           >
             <AlertTriangle size={14} />
             {lastMarked ? "Marcado: mareo o falta de aire" : "Sentí mareo o falta de aire en la última"}
@@ -93,8 +93,8 @@ export function RunCoachCard({ coach, symptoms, onToggleSymptoms }) {
         <p className="mt-1 text-[11px] text-faint">La larga sube 5 min por escalón hasta {goalLong} min continuos (≈ 10 km a ritmo cómodo). Dos carreras verdes seguidas = sube un escalón.</p>
       </div>
 
-      <div className="mt-4 border-t border-white/[0.07] pt-3">
-        <div className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-cool"><Droplets size={14} />Electrolitos</div>
+      <div className="mt-4 border-t border-line pt-3">
+        <div className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-run"><Droplets size={14} />Electrolitos</div>
         <ul className="space-y-1 text-[13px] text-muted">
           {electrolytes.map((t) => <li key={t}>{t}</li>)}
         </ul>
