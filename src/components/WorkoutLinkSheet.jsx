@@ -14,8 +14,14 @@ const LINK_OPTIONS = [
   {
     value: "d1",
     tag: TAG.d1,
-    label: "Torso (d1)",
-    sub: "Cubre tu sesión de torso de esta semana",
+    label: "Empuje (d1)",
+    sub: "Cubre tu sesión de empuje de esta semana",
+  },
+  {
+    value: "d5",
+    tag: TAG.d5,
+    label: "Tracción (d5)",
+    sub: "Cubre tu sesión de tracción de esta semana",
   },
   {
     value: "d2",
@@ -26,8 +32,8 @@ const LINK_OPTIONS = [
   {
     value: "d4",
     tag: TAG.d4,
-    label: "Full Body (d4)",
-    sub: "Cubre tu sesión de cuerpo completo",
+    label: "Torso (d4)",
+    sub: "Cubre tu sesión de torso de esta semana",
   },
   {
     value: "none",

@@ -961,13 +961,13 @@ test("Streamable HTTP (/mcp y /): protocolo, 9 herramientas, privacidad estricta
       const stalledOnly = await callTool("get_strength_progression", { days: 90, onlyStalled: true, today: TODAY });
       assert.ok(stalledOnly.data.exercises.every((e) => e.stalled === true));
 
-      // 5. get_muscle_readiness: 11 grupos + ranking d1–d4
+      // 5. get_muscle_readiness: 11 grupos + ranking d1–d5
       const muscle = await callTool("get_muscle_readiness", { date: TODAY, days: 7 });
       assert.equal(muscle.data.groups.length, 11);
-      assert.equal(muscle.data.ranking.length, 4);
+      assert.equal(muscle.data.ranking.length, 5);
       assert.deepEqual(
         muscle.data.ranking.map((r) => r.rid).sort(),
-        ["d1", "d2", "d3", "d4"],
+        ["d1", "d2", "d3", "d4", "d5"],
       );
 
       // 6. get_habit_correlations
@@ -1292,7 +1292,8 @@ test("MCP get_muscle_readiness y get_raw_day_detail soportan workoutLinks y depo
         params: { name: "get_muscle_readiness", arguments: { date: TODAY, days: 7 } },
       });
       const readiness = (await readinessRes.json()).result.structuredContent;
-      assert.ok(readiness.weekDone.includes("d3"));
+      // El fútbol cubre 1 de las 2 carreras del programa: d3 aún no está completa en la semana.
+      assert.ok(!readiness.weekDone.includes("d3"));
       assert.notEqual(readiness.recommendation.rid, "d2");
       assert.notEqual(readiness.recommendation.rid, "d3");
       assert.match(readiness.recommendation.reason, /Fútbol/i);
@@ -1399,7 +1400,7 @@ test("PR 7: MCP get_muscle_readiness expone tomorrow, assumePlannedToday y coinc
       assert.equal(sim.tomorrow.assumedToday?.kind, "fitbit");
       assert.ok(sim.tomorrow.lowerBodyProtection?.simulated);
       assert.ok(!sim.tomorrow.options.some((o) => o.rid === "d2" || o.rid === "d3"));
-      assert.equal(sim.tomorrow.allOptions.length, 5);
+      assert.equal(sim.tomorrow.allOptions.length, 6);
       assert.equal(JSON.stringify(sim).includes("SECRET_REVIEW_MCP"), false);
       assert.equal(JSON.stringify(sim).includes("SECRET_WIN_MCP"), false);
 

@@ -85,15 +85,18 @@ test("Día 4 base reemplaza Turkish get-up y Suitcase march manteniendo thruster
   assert.equal(d4.exercises.find((e) => e.id === "d4d2s").name, "Swings con KB");
 });
 
-test("las variantes Torre Marcy son activas por defecto y las previas siguen seleccionables", () => {
-  assert.deepEqual(variantsFor("d1").map((v) => v.id), ["marcy", "base", "trx"]);
-  assert.deepEqual(variantsFor("d2").map((v) => v.id), ["marcy", "base", "uni"]);
+test("programa 2027 por defecto; las rutinas previas siguen resolviéndose por id para el historial", () => {
+  assert.deepEqual(variantsFor("d1").map((v) => v.id), ["p27"]);
+  assert.deepEqual(variantsFor("d2").map((v) => v.id), ["p27"]);
   assert.deepEqual(variantsFor("d3"), []);
-  assert.deepEqual(variantsFor("d4").map((v) => v.id), ["marcy", "base", "bar_trx", "express"]);
+  assert.deepEqual(variantsFor("d4").map((v) => v.id), ["p27"]);
+  assert.deepEqual(variantsFor("d5"), []);
   assert.deepEqual(variantsFor("low").map((v) => v.id), ["marcy", "base", "trx_upper"]);
 
-  assert.equal(routineById("d1").variantId, "marcy");
-  assert.equal(routineById("d1").name, "Torso · Torre Marcy");
+  assert.equal(routineById("d1").variantId, "p27");
+  assert.equal(routineById("d1").name, "Empuje · Pecho, hombro y tríceps");
+  assert.equal(routineById("d5").name, "Tracción · Espalda y bíceps");
+  assert.equal(routineById("d1", 1, "marcy").name, "Torso · Torre Marcy");
   assert.equal(routineById("d1", 1, "base").name, "Torso Fuerza / Calistenia");
   assert.equal(routineById("d1", 1, "trx").name, "Torso en Correas & Hipertrofia");
   assert.equal(routineById("d2", undefined, "uni").name, "Pierna Unilateral & Estabilidad");
@@ -101,8 +104,8 @@ test("las variantes Torre Marcy son activas por defecto y las previas siguen sel
   assert.equal(routineById("d4", undefined, "express").minutes, 30);
   assert.equal(routineById("low").name, "Torre Marcy · 20 min");
   assert.equal(routineById("low", undefined, "trx_upper").name, "Torso Express en Correas (20 min)");
-  // Variante desconocida cae a la primera variante (marcy)
-  assert.equal(routineById("d1", 1, "inexistente").variantId, "marcy");
+  // Variante desconocida cae a la primera variante (programa 2027)
+  assert.equal(routineById("d1", 1, "inexistente").variantId, "p27");
 });
 
 test("altFor resuelve tanto sustitutos directos como ejercicios de EXERCISE_LIBRARY", () => {
@@ -113,16 +116,16 @@ test("altFor resuelve tanto sustitutos directos como ejercicios de EXERCISE_LIBR
 });
 
 test("resolveVariantId, setRoutineVariant y getActiveRoutine gestionan la variante elegida", () => {
-  assert.equal(resolveVariantId("d1", {}), "marcy");
-  assert.equal(resolveVariantId("d1", { d1: "base" }), "base");
-  assert.equal(resolveVariantId("d1", { d1: "trx" }), "trx");
-  assert.equal(resolveVariantId("d1", { d1: "vieja" }), "marcy");
+  assert.equal(resolveVariantId("d1", {}), "p27");
+  assert.equal(resolveVariantId("d1", { d1: "base" }), "p27", "las variantes previas ya no se eligen");
+  assert.equal(resolveVariantId("d1", { d1: "vieja" }), "p27");
   assert.equal(resolveVariantId("d3", { d3: "algo" }), null);
+  assert.equal(resolveVariantId("low", { low: "trx_upper" }), "trx_upper");
 
-  const next = setRoutineVariant({ d1: "base" }, "d4", "express");
-  assert.deepEqual(next, { d1: "base", d4: "express" });
-  assert.equal(getActiveRoutine("d4", { routineVariants: next }).minutes, 30);
-  assert.deepEqual(setRoutineVariant({ d1: "trx" }, "d1", "invalida"), { d1: "trx" });
+  const next = setRoutineVariant({ d1: "base" }, "low", "base");
+  assert.deepEqual(next, { d1: "base", low: "base" });
+  assert.equal(getActiveRoutine("low", { routineVariants: next }).name, "Modo Baja Energía (20 min)");
+  assert.deepEqual(setRoutineVariant({ d1: "trx" }, "d4", "express"), { d1: "trx" }, "no se puede elegir una variante anterior");
 });
 
 test("toggleSkipExercise marca/desmarca bloques y poda a 21 días", () => {

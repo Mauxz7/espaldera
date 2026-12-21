@@ -156,7 +156,7 @@ test("buildWeekReview integra votos por identidad, sesiones, Fitbit, hábitos, d
   });
 
   assert.equal(res.todayIdx, 2);
-  assert.deepEqual(res.sessions, { value: 2, goal: 4 }); // d1 (log) + d3 (Fitbit)
+  assert.deepEqual(res.sessions, { value: 2, goal: 6 }); // d1 (log) + d3 (Fitbit); programa 2027: 6 sesiones
   assert.deepEqual(res.minutes, { value: 80, goal: 150 });
   assert.deepEqual(res.habits, { value: 2, goal: 3 }); // lun y mié
   assert.equal(res.dopamine.good, 2);

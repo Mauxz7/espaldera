@@ -29,17 +29,19 @@ import { computeStrain } from "../src/lib/bevel.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-test("variantes Torre Marcy activas por defecto en d1, d2, d4, low; d3 y variantes previas intactas", () => {
-  for (const rid of ["d1", "d2", "d4", "low"]) {
-    assert.equal(resolveVariantId(rid, {}), "marcy");
-    assert.equal(getActiveRoutine(rid, {}).variantId, "marcy");
+test("programa 2027 activo en d1, d2, d4; Torre Marcy sigue en low; d3 y variantes previas intactas para el historial", () => {
+  for (const rid of ["d1", "d2", "d4"]) {
+    assert.equal(resolveVariantId(rid, {}), "p27");
+    assert.equal(resolveVariantId(rid, { [rid]: "marcy" }), "p27", "la variante anterior guardada ya no se elige");
+    assert.equal(getActiveRoutine(rid, {}).variantId, "p27");
   }
+  assert.equal(resolveVariantId("low", {}), "marcy");
   assert.equal(resolveVariantId("d3", {}), null);
   assert.equal(routineById("d3").exercises.length, 6);
 
-  assert.deepEqual(variantsFor("d1").map((v) => v.id), ["marcy", "base", "trx"]);
-  assert.deepEqual(variantsFor("d2").map((v) => v.id), ["marcy", "base", "uni"]);
-  assert.deepEqual(variantsFor("d4").map((v) => v.id), ["marcy", "base", "bar_trx", "express"]);
+  assert.deepEqual(variantsFor("d1").map((v) => v.id), ["p27"]);
+  assert.deepEqual(variantsFor("d2").map((v) => v.id), ["p27"]);
+  assert.deepEqual(variantsFor("d4").map((v) => v.id), ["p27"]);
   assert.deepEqual(variantsFor("low").map((v) => v.id), ["marcy", "base", "trx_upper"]);
 
   // Cero colisión de IDs entre D4 Torre Marcy (d4mc*) y D4 Express (d4m*)

@@ -47,7 +47,7 @@ function SetEditor({
   const [reps, setReps] = useState(sug.reps != null ? String(sug.reps) : "");
   const [load, setLoad] = useState(sug.load || "");
   const [asWarmup, setAsWarmup] = useState(isWarmupMode);
-  const loadPlaceholder = view.loadUnit === "lb" ? "ej. 90 lb o P9" : "ej. 40 kg";
+  const loadPlaceholder = view.belt ? "lastre, ej. 5 kg" : view.loadUnit === "lb" ? "ej. 90 lb o P9" : "ej. 40 kg";
   const step = (d) => setReps((r) => String(Math.max(0, Number(String(r).match(/\d+/)?.[0] || 0) + d)));
   const save = () => onSave(reps !== "" && !isNaN(Number(reps)) ? Number(reps) : reps, load, asWarmup);
 

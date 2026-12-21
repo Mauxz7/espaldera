@@ -233,7 +233,7 @@ export function buildShiftWeeklyReport({
       const extra = isExtraActivity(w);
       const linkInfo = dayLinksById.get(w.id) || null;
       const min = w.min != null ? Math.round(w.min) : 0;
-      const eligibleByDefault = !extra && Boolean(resolveFitbitSessionSlot(w, null, [], { d1: 1, d2: 1, d3: 1, d4: 1 }, null));
+      const eligibleByDefault = !extra && Boolean(resolveFitbitSessionSlot(w, null, [], { d1: 1, d2: 1, d3: 2, d4: 1, d5: 1 }, null));
       let workoutNote = "";
       let countedAsSession = false;
 

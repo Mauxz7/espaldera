@@ -19,7 +19,7 @@ test("weekProgress cuenta sesiones distintas, días de hábitos y minutos hasta 
     habitDefs: defs,
     workouts: [at(9, 45), at(11, 30), at(14, 60), at(2, 99)],
   });
-  assert.deepEqual(p.sessions, { value: 2, goal: 4 }); // d1 y d3; «low» no es sesión principal
+  assert.deepEqual(p.sessions, { value: 2, goal: 6 }); // d1 y d3; «low» no es sesión principal; el programa 2027 pide 6
   assert.deepEqual(p.habits, { value: 2, goal: 4 }); // lunes y jueves; el sábado aún no llega
   assert.deepEqual(p.minutes, { value: 75, goal: MINUTES_GOAL });
 });
