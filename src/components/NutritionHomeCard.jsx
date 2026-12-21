@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import { dayTotals, nutritionTargets } from "../lib/nutrition.js";
 import { fmtInt } from "../lib/dates.js";
-import { Card, SectionTitle, btnCls } from "./ui.jsx";
+import { Card, CardHeader, btnCls } from "./ui.jsx";
 
 function CompactBar({ label, value, target, unit, barClass }) {
   const pct = target > 0 ? Math.max(0, Math.min(100, Math.round((value / target) * 100))) : 0;
@@ -52,49 +52,46 @@ export function NutritionHomeCard({
   const kcalHigh = targets.kcal > 0 && today.kcal > targets.kcal * 1.15;
 
   return (
-    <div>
-      <SectionTitle
-        aside={onOpenNutrition ? (
+    <Card className="h-full min-w-0" source="Shift">
+      <CardHeader
+        title="Nutrición de hoy"
+        right={onOpenNutrition ? (
           <button
             type="button"
             onClick={onOpenNutrition}
-            className="inline-flex items-center gap-0.5 text-sm font-medium text-muted transition hover:text-fg"
+            className="inline-flex items-center gap-0.5 text-xs font-medium text-muted transition hover:text-fg"
           >
             Ver más
-            <ChevronRight size={15} aria-hidden="true" />
+            <ChevronRight size={14} aria-hidden="true" />
           </button>
         ) : null}
-      >
-        Nutrición de hoy
-      </SectionTitle>
-      <Card className="min-w-0">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-          <div className="min-w-0 flex-1 space-y-2.5">
-            <CompactBar
-              label="Proteína"
-              value={today.protein}
-              target={targets.proteinG}
-              unit="g"
-              barClass={protOnGoal ? "bg-good" : "bg-accent"}
-            />
-            <CompactBar
-              label="Calorías"
-              value={today.kcal}
-              target={targets.kcal}
-              unit="kcal"
-              barClass={kcalHigh ? "bg-warn" : "bg-cool"}
-            />
-          </div>
-          <button
-            type="button"
-            onClick={onOpenMealSheet}
-            className={btnCls("primary", "min-h-[44px] w-full shrink-0 px-4 text-sm sm:w-auto")}
-          >
-            <Plus size={17} aria-hidden="true" />
-            Comida
-          </button>
+      />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+        <div className="min-w-0 flex-1 space-y-2.5">
+          <CompactBar
+            label="Proteína"
+            value={today.protein}
+            target={targets.proteinG}
+            unit="g"
+            barClass={protOnGoal ? "bg-good" : "bg-accent"}
+          />
+          <CompactBar
+            label="Calorías"
+            value={today.kcal}
+            target={targets.kcal}
+            unit="kcal"
+            barClass={kcalHigh ? "bg-warn" : "bg-cool"}
+          />
         </div>
-      </Card>
-    </div>
+        <button
+          type="button"
+          onClick={onOpenMealSheet}
+          className={btnCls("primary", "min-h-[44px] w-full shrink-0 px-4 text-sm sm:w-auto")}
+        >
+          <Plus size={17} aria-hidden="true" />
+          Comida
+        </button>
+      </div>
+    </Card>
   );
 }

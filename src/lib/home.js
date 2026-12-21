@@ -117,7 +117,7 @@ export function buildTodayBevelBanner({ plan, night, bevelAdjustment }) {
     const guidance = adj && adj.guidance ? ` ${adj.guidance}` : "";
     return {
       tone: "warn",
-      title: `Dormiste ${fmtSleep(night.min)}.`,
+      title: `Dormiste ${fmtSleep(night.min)}`,
       text: guidance
         ? `Con poco sueño rinde más una sesión liviana.${guidance}`
         : "Con poco sueño rinde más una sesión liviana: haz la suave de 20 min o quita una serie por ejercicio.",

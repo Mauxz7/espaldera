@@ -11,7 +11,7 @@ import {
 import { MAIN, TAG } from "../lib/planner.js";
 import { dkey, fromKey, addDays, fmtShort } from "../lib/dates.js";
 import { routineById } from "../data/program.js";
-import { Card, SectionTitle, StatusDot } from "./ui.jsx";
+import { Card, CardHeader, StatusDot } from "./ui.jsx";
 import { BodyMap, TONE_RGB } from "./BodyMap.jsx";
 import { MuscleGroupsSheet } from "./MuscleGroupsSheet.jsx";
 
@@ -185,10 +185,12 @@ export function BodyFreshnessCard({
   const asideText = isTomorrow ? `Mañana · ${fmtShort(tomorrowKey)}` : "Toca para ver el detalle";
 
   return (
-    <div>
-      <SectionTitle aside={asideText}>{titleText}</SectionTitle>
-
-      <Card className="min-w-0">
+    <>
+      <Card className="h-full min-w-0" source="Google Health + Shift">
+        <CardHeader
+          title={titleText}
+          right={<span className="text-xs font-medium text-faint">{asideText}</span>}
+        />
         {canProject && (
           <div
             className="mb-3 grid grid-cols-2 gap-1 rounded-2xl bg-surface3 p-1"
@@ -429,24 +431,23 @@ export function BodyFreshnessCard({
             </div>
           </>
         )}
-      </Card>
-
-      {activeProtection && (
-        <Card glow="warn" className="mt-3">
-          <div className="flex items-start gap-2.5">
-            <ShieldAlert size={18} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <div className="text-[13px] font-semibold text-warn">Protección de rodilla y tobillo</div>
-              <p className="mt-0.5 text-xs leading-snug text-fg/90">{activeProtection.message}</p>
-              {safeRoutine && (
-                <p className="mt-1 text-xs font-medium text-good">
-                  Sugerido: {safeRoutine.short} · {safeRoutine.name}
-                </p>
-              )}
+        {activeProtection && (
+          <div className="mt-3 rounded-2xl border border-warn/30 bg-warn/10 p-3">
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert size={18} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-semibold text-warn">Protección de rodilla y tobillo</div>
+                <p className="mt-0.5 text-xs leading-snug text-fg/90">{activeProtection.message}</p>
+                {safeRoutine && (
+                  <p className="mt-1 text-xs font-medium text-good">
+                    Sugerido: {safeRoutine.short} · {safeRoutine.name}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
-        </Card>
-      )}
+        )}
+      </Card>
 
       {openMuscles && (
         <MuscleGroupsSheet
@@ -470,6 +471,6 @@ export function BodyFreshnessCard({
           onClose={() => setOpenMuscles(false)}
         />
       )}
-    </div>
+    </>
   );
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { TrendingUp } from "lucide-react";
-import { Card, StatusDot } from "./ui.jsx";
+import { Card, CardHeader, Chip, StatusDot } from "./ui.jsx";
 import { MiniSparkline } from "./TrendSparkline.jsx";
 import { MUSCLE_GROUPS } from "../lib/metrics.js";
 import { weeklyStrengthProgress } from "../lib/weeklyProgress.js";
@@ -26,55 +26,35 @@ function SetsBar({ sets, min, max, status }) {
   );
 }
 
-/**
- * Progreso semanal del programa 2027: series por músculo frente a 15–20 (pierna 8–12),
- * volumen total y 1RM estimado de los levantamientos clave, semana contra semana.
- */
-export function WeeklyProgressCard({ setLog, customExercises, bodyKg, today }) {
+/** Tarjeta bento: Progreso semanal de series por grupo muscular (c2 r2). */
+export function WeeklySetsCard({ progress }) {
   const [showAll, setShowAll] = useState(false);
-  const p = useMemo(
-    () => weeklyStrengthProgress(setLog, { today, weeks: 6, customExercises, bodyKg }),
-    [setLog, today, customExercises, bodyKg],
-  );
-  const { current, previous, groups, lifts, weeks } = p;
+  const current = progress?.current || { hardSets: 0, tonnageKg: 0 };
+  const previous = progress?.previous || null;
+  const groups = Array.isArray(progress?.groups) ? progress.groups : [];
   const inTarget = groups.filter((g) => g.status === "ok").length;
   const shownGroups = showAll ? groups : groups.slice(0, 6);
-  // A mitad de semana la resta contra una semana completa siempre sale negativa: la semana pasada se muestra como referencia.
-  const prevLine = previous && previous.hardSets ? `Semana pasada: ${previous.hardSets} series · ${fmtKg(previous.tonnageKg)}` : null;
-  const liftsWithData = lifts.filter((l) => l.last != null);
+  const prevLine = previous && previous.hardSets
+    ? `Semana pasada: ${previous.hardSets} series · ${fmtKg(previous.tonnageKg)}`
+    : null;
 
   return (
-    <Card>
+    <Card className="h-full min-w-0" source="Shift">
+      <CardHeader
+        title="Progreso semanal · lunes a domingo"
+        right={<Chip tone={inTarget > 0 ? "good" : "plain"}>{inTarget} de {groups.length} en meta</Chip>}
+      />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-sm font-medium text-muted">Progreso semanal · lunes a domingo</div>
-          <h2 className="mt-0.5 text-xl font-bold tracking-tight">
-            {current.hardSets ? `${current.hardSets} series esta semana` : "Sin series esta semana"}
-          </h2>
-          <p className="mt-0.5 text-sm text-muted">
-            {inTarget} de {groups.length} músculos en meta · {fmtKg(current.tonnageKg)} de volumen
-          </p>
-          {prevLine && <p className="mt-0.5 text-[12px] text-faint">{prevLine}</p>}
+          <div className="big text-[36px] text-fg">
+            {current.hardSets ? current.hardSets : "0"}
+            <small className="ml-1 text-[15px] font-medium tracking-normal text-muted">
+              {current.hardSets === 1 ? "serie esta semana" : "series esta semana"}
+            </small>
+          </div>
+          {prevLine && <p className="mt-1 text-xs text-faint">{prevLine}</p>}
         </div>
-        <TrendingUp size={20} className="mt-1 shrink-0 text-str" aria-hidden="true" />
-      </div>
-
-      <div className="mt-3" aria-label="Volumen de las últimas 6 semanas">
-        <div className="flex items-end gap-1.5">
-          {weeks.map((w, i) => {
-            const max = Math.max(...weeks.map((x) => x.tonnageKg), 1);
-            const isCur = i === weeks.length - 1;
-            return (
-              <div key={w.mk} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${w.mk}: ${w.hardSets} series · ${fmtKg(w.tonnageKg)}`}>
-                <div className="flex h-12 w-full items-end">
-                  <span className={`w-full rounded-md ${isCur ? "bg-str" : "bg-str/35"}`} style={{ height: `${Math.max(4, (w.tonnageKg / max) * 100)}%` }} />
-                </div>
-                <span className={`font-mono text-[10px] tabular-nums ${isCur ? "text-str" : "text-faint"}`}>{w.hardSets}</span>
-              </div>
-            );
-          })}
-        </div>
-        <div className="mt-0.5 text-[11px] text-faint">Barras: volumen (kg × reps) · número: series duras por semana</div>
+        <TrendingUp size={18} className="mt-1 shrink-0 text-str" aria-hidden="true" />
       </div>
 
       <div className="mt-4 space-y-2.5">
@@ -92,8 +72,9 @@ export function WeeklyProgressCard({ setLog, customExercises, bodyKg, today }) {
           </div>
         ))}
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="flex flex-wrap gap-x-3 gap-y-1">
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="flex flex-wrap gap-x-2.5 gap-y-1">
           <StatusDot tone="good">En meta</StatusDot>
           <StatusDot tone="warn">Faltan series</StatusDot>
         </span>
@@ -101,32 +82,111 @@ export function WeeklyProgressCard({ setLog, customExercises, bodyKg, today }) {
           {showAll ? "Ver menos" : "Pierna y core"}
         </button>
       </div>
-      <p className="mt-1 text-[11px] text-faint">Las series indirectas cuentan a medias (un remo suma 0,5 a bíceps).</p>
+      <p className="mt-2 text-[11px] text-faint">Las series indirectas cuentan a medias (un remo suma 0,5 a bíceps).</p>
+    </Card>
+  );
+}
 
-      <div className="mt-4 border-t border-line pt-3">
-        <div className="mb-2 text-sm font-medium text-muted">1RM estimado · 6 semanas</div>
-        {liftsWithData.length === 0 ? (
-          <p className="text-sm text-muted">Aparece cuando registres reps y carga en los levantamientos clave.</p>
-        ) : (
-          <ul className="space-y-2">
-            {liftsWithData.map((l) => (
-              <li key={l.id} className="flex items-center gap-3">
-                <span className="min-w-0 flex-1 truncate text-sm">{l.label}</span>
-                <span className="w-14 shrink-0">
-                  <MiniSparkline spark={l.points.map((value) => ({ value }))} stroke="var(--str)" height={22} ariaLabel={`Tendencia de ${l.label}`} />
-                </span>
-                <span className="w-14 shrink-0 text-right font-mono text-sm tabular-nums">{Math.round(l.last)} kg</span>
-                <span className={`w-9 shrink-0 text-right font-mono text-[12px] tabular-nums ${l.change > 0 ? "text-good" : l.change < 0 ? "text-warn" : "text-faint"}`}>
-                  {fmtDelta(l.change == null ? null : Math.round(l.change)) || "—"}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {bodyKg ? (
-          <p className="mt-2 text-[11px] text-faint">Dominadas y fondos usan tu peso ({bodyKg} kg) + el lastre del cinturón.</p>
-        ) : null}
+/** Tarjeta bento: 1RM estimado de levantamientos clave (c2). */
+export function WeeklyE1rmCard({ progress, bodyKg = null }) {
+  const lifts = Array.isArray(progress?.lifts) ? progress.lifts : [];
+  const liftsWithData = lifts.filter((l) => l.last != null);
+  const best = liftsWithData
+    .filter((l) => typeof l.change === "number" && Number.isFinite(l.change))
+    .sort((a, b) => b.change - a.change)[0] || null;
+  const pill = best && best.change !== 0
+    ? <Chip tone={best.change > 0 ? "good" : "warn"}>{fmtDelta(Math.round(best.change), " kg")}</Chip>
+    : <Chip tone="muted">6 semanas</Chip>;
+
+  return (
+    <Card className="h-full min-w-0" source="Shift">
+      <CardHeader title="1RM estimado · 6 semanas" right={pill} />
+      {liftsWithData.length === 0 ? (
+        <p className="py-2 text-sm text-muted">Aparece cuando registres reps y carga en los levantamientos clave.</p>
+      ) : (
+        <ul className="space-y-2.5">
+          {liftsWithData.map((l) => (
+            <li key={l.id} className="flex items-center gap-3">
+              <span className="min-w-0 flex-1 truncate text-sm">{l.label}</span>
+              <span className="w-16 shrink-0">
+                <MiniSparkline spark={l.points.map((value) => ({ value }))} stroke="var(--str)" height={22} ariaLabel={`Tendencia de ${l.label}`} />
+              </span>
+              <span className="w-14 shrink-0 text-right font-mono text-sm tabular-nums">{Math.round(l.last)} kg</span>
+              <span className={`w-10 shrink-0 text-right font-mono text-[12px] tabular-nums ${l.change > 0 ? "text-good" : l.change < 0 ? "text-warn" : "text-faint"}`}>
+                {fmtDelta(l.change == null ? null : Math.round(l.change)) || "—"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {bodyKg ? (
+        <p className="mt-3 text-[11px] text-faint">Dominadas y fondos usan tu peso ({bodyKg} kg) + el lastre del cinturón.</p>
+      ) : null}
+    </Card>
+  );
+}
+
+/** Tarjeta bento: Volumen semanal (6 semanas) en kg × reps y series duras (c2). */
+export function WeeklyVolumeCard({ progress }) {
+  const weeks = Array.isArray(progress?.weeks) ? progress.weeks : [];
+  const current = progress?.current || { hardSets: 0, tonnageKg: 0 };
+  const max = Math.max(...weeks.map((x) => x.tonnageKg), 1);
+
+  return (
+    <Card className="h-full min-w-0" source="Shift">
+      <CardHeader
+        title="Volumen semanal"
+        right={<Chip tone="str">{current.hardSets} {current.hardSets === 1 ? "serie" : "series"}</Chip>}
+      />
+      <div className="big text-[36px] text-fg">
+        {Math.round(current.tonnageKg).toLocaleString("es")}
+        <small className="ml-1 text-[15px] font-medium tracking-normal text-muted">kg</small>
+      </div>
+      <div className="mt-4" aria-label="Volumen de las últimas 6 semanas">
+        <div className="flex h-24 items-end gap-2">
+          {weeks.map((w, i) => {
+            const isCur = i === weeks.length - 1;
+            const hPct = w.tonnageKg > 0 ? Math.max(10, Math.round((w.tonnageKg / max) * 100)) : 5;
+            return (
+              <div
+                key={w.mk}
+                className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
+                title={`${w.mk}: ${w.hardSets} series · ${fmtKg(w.tonnageKg)}`}
+              >
+                <span
+                  className={`w-full rounded-t-md rounded-b-[3px] ${isCur ? "bg-str" : "bg-str/35"}`}
+                  style={{ height: `${hPct}%` }}
+                />
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-1.5 flex gap-2">
+          {weeks.map((w, i) => (
+            <span key={w.mk} className={`flex-1 text-center font-mono text-[11px] tabular-nums ${i === weeks.length - 1 ? "font-semibold text-str" : "text-faint"}`}>
+              {w.hardSets}
+            </span>
+          ))}
+        </div>
+        <div className="mt-1 text-[11px] text-faint">Barras: volumen (kg × reps) · número: series duras por semana</div>
       </div>
     </Card>
+  );
+}
+
+/**
+ * Contenedor compatible que agrupa progreso semanal, 1RM estimado y volumen en la rejilla bento.
+ */
+export function WeeklyProgressCard({ setLog, customExercises, bodyKg, today }) {
+  const p = useMemo(
+    () => weeklyStrengthProgress(setLog, { today, weeks: 6, customExercises, bodyKg }),
+    [setLog, today, customExercises, bodyKg],
+  );
+  return (
+    <div className="bento-grid">
+      <div className="c2 r2 min-w-0"><WeeklySetsCard progress={p} /></div>
+      <div className="c2 min-w-0"><WeeklyE1rmCard progress={p} bodyKg={bodyKg} /></div>
+      <div className="c2 min-w-0"><WeeklyVolumeCard progress={p} /></div>
+    </div>
   );
 }

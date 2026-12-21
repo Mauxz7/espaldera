@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Scale, Activity, HeartPulse, ChevronRight } from "lucide-react";
 import { trendCard, seriesOf } from "../lib/metrics.js";
 import { fmtShort } from "../lib/dates.js";
-import { Card, SectionTitle, StatusDot } from "./ui.jsx";
+import { Card, CardHeader, StatusDot } from "./ui.jsx";
 import { MiniSparkline, trendPill } from "./TrendSparkline.jsx";
 import { TrendDetailSheet } from "./TrendDetailSheet.jsx";
 
@@ -102,10 +102,9 @@ export function BiomarkersSection({ vitals, health, selectedDate, todayKey }) {
   ];
 
   return (
-    <div>
-      <SectionTitle aside="Ventana de 90 días">Biomarcadores</SectionTitle>
-      <Card className="min-w-0">
-        <ul className="divide-y divide-line">
+    <Card className="h-full min-w-0" source="Google Health">
+      <CardHeader title="Biomarcadores" right={<span className="text-xs font-medium text-faint">Ventana de 90 días</span>} />
+      <ul className="divide-y divide-line">
           {/* Peso */}
           <li className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -206,7 +205,6 @@ export function BiomarkersSection({ vitals, health, selectedDate, todayKey }) {
             onClose={() => setOpenDetail(null)}
           />
         )}
-      </Card>
-    </div>
+    </Card>
   );
 }

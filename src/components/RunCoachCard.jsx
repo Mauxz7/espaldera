@@ -1,5 +1,5 @@
 import { HeartPulse, Droplets, AlertTriangle } from "lucide-react";
-import { Card, StatusDot, ProgressBar } from "./ui.jsx";
+import { Card, CardHeader, Chip, StatusDot, ProgressBar } from "./ui.jsx";
 import { MAX_RUN_STEP, HR_TARGET, HR_CAP, GOAL_KM, runPrescription } from "../lib/runCoach.js";
 
 const VERDICT = {
@@ -26,11 +26,14 @@ export function RunCoachCard({ coach, symptoms, onToggleSymptoms }) {
   const lastMarked = last ? Boolean(symptoms && symptoms[last.date]) : false;
 
   return (
-    <Card glow="cool">
+    <Card glow="cool" className="h-full min-w-0" source="Google Health + Shift">
+      <CardHeader
+        title={`Plan 10K · escalón ${step} de ${MAX_RUN_STEP}`}
+        right={<Chip tone="run">{next.kind === "long" ? "Larga" : "Base"} · {next.totalMin} min</Chip>}
+      />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-sm font-medium text-muted">Plan 10K · escalón {step} de {MAX_RUN_STEP}</div>
-          <h2 className="mt-0.5 text-xl font-bold tracking-tight">
+          <h2 className="text-xl font-bold tracking-tight">
             {next.kind === "long" ? "Larga" : "Base"}: {next.totalMin} min de trote
           </h2>
           <p className="mt-0.5 text-sm text-muted">

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Wind, HeartPulse, Activity, Droplets, Thermometer, Moon, Zap, ChevronRight } from "lucide-react";
 import { trendCard, seriesOf, dailyStress } from "../lib/metrics.js";
-import { Card, SectionTitle, StatusDot } from "./ui.jsx";
+import { Card, CardSource, SectionTitle, StatusDot } from "./ui.jsx";
 import { RangeMiniBar, MiniSparkline, trendPill } from "./TrendSparkline.jsx";
 import { TrendDetailSheet } from "./TrendDetailSheet.jsx";
 
@@ -139,7 +139,7 @@ const STRESS_BADGE = Object.freeze({
 /**
  * Monitor de salud (cuadrícula de 6 tarjetas de tendencia) y tarjeta de Estrés diario.
  */
-export function HealthMonitor({ vitals, sleep, bevelHistory, selectedDate, todayKey }) {
+export function HealthMonitor({ vitals, sleep, bevelHistory, selectedDate, todayKey, excludeIds = [], hideStress = false }) {
   const [openDetail, setOpenDetail] = useState(null); // { metric, card } | null
 
   const hrvSeries = useMemo(() => seriesOf(vitals, "hrv"), [vitals]);
@@ -196,14 +196,21 @@ export function HealthMonitor({ vitals, sleep, bevelHistory, selectedDate, today
   const stressTrendPill = trendPill(stressTrend.status, "lowerGood");
   const hasStressScore = typeof stress.score === "number" && Number.isFinite(stress.score);
 
+  const visibleMetrics = useMemo(
+    () => (Array.isArray(excludeIds) && excludeIds.length
+      ? MONITOR_METRICS.filter((m) => !excludeIds.includes(m.id))
+      : MONITOR_METRICS),
+    [excludeIds],
+  );
+
   return (
     <div className="space-y-5">
-      {/* Monitor de salud: cuadrícula 2 columnas */}
+      {/* Monitor de salud: cuadrícula bento */}
       <section>
         <SectionTitle aside="Toca para ver 30 d">Monitor de salud</SectionTitle>
 
-        <div className="grid grid-cols-2 gap-3">
-          {MONITOR_METRICS.map((m) => {
+        <div className="bento-grid">
+          {visibleMetrics.map((m) => {
             const Icon = m.icon;
             const card = cards[m.id];
             const pill = trendPill(card.status, m.polarity);
@@ -219,9 +226,9 @@ export function HealthMonitor({ vitals, sleep, bevelHistory, selectedDate, today
                 key={m.id}
                 type="button"
                 onClick={() => setOpenDetail({ metric: m, card })}
-                className="card flex min-w-0 flex-col justify-between gap-2.5 p-3.5 text-left transition active:scale-[0.99]"
+                className="card flex h-full min-w-0 flex-col justify-between gap-2.5 p-4 text-left transition active:scale-[0.99]"
               >
-                <div className="flex items-center justify-between gap-1.5">
+                <div className="flex w-full items-center justify-between gap-1.5">
                   <span className="truncate text-sm font-medium text-muted">{m.label}</span>
                   <Icon size={16} className={`shrink-0 ${m.accent}`} aria-hidden="true" />
                 </div>
@@ -235,7 +242,7 @@ export function HealthMonitor({ vitals, sleep, bevelHistory, selectedDate, today
                   )}
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="w-full space-y-1.5">
                   <div className="min-w-0">
                     <StatusDot tone={pill.tone === "plain" ? "muted" : pill.tone}>{pill.text}</StatusDot>
                   </div>
@@ -249,6 +256,7 @@ export function HealthMonitor({ vitals, sleep, bevelHistory, selectedDate, today
                     {rangeHint}
                   </div>
                 </div>
+                <CardSource>Google Health</CardSource>
               </button>
             );
           })}
@@ -256,6 +264,7 @@ export function HealthMonitor({ vitals, sleep, bevelHistory, selectedDate, today
       </section>
 
       {/* Tarjeta Estrés diario */}
+      {!hideStress && (
       <div>
         <SectionTitle>Estrés</SectionTitle>
         <Card
@@ -263,6 +272,7 @@ export function HealthMonitor({ vitals, sleep, bevelHistory, selectedDate, today
           type="button"
           onClick={() => setOpenDetail({ metric: STRESS_METRIC, card: stressTrend })}
           className="block w-full min-w-0 text-left transition active:scale-[0.99]"
+          source="Google Health + Shift"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -327,6 +337,7 @@ export function HealthMonitor({ vitals, sleep, bevelHistory, selectedDate, today
           </div>
         </Card>
       </div>
+      )}
 
       {openDetail && (
         <TrendDetailSheet

@@ -4,7 +4,7 @@ import { usePersisted } from "../lib/storage.js";
 import { DEFAULT_IDENTITIES } from "../data/identities.js";
 import { DEFAULT_DOPAMINE_DEFS } from "../data/dopamine.js";
 import { weekVotes, topIdentity, votesPhrase } from "../lib/identity.js";
-import { Card, SectionTitle } from "./ui.jsx";
+import { Card, CardHeader } from "./ui.jsx";
 
 // Tarjeta de Inicio: votos de la semana por identidad (barras horizontales)
 // y la frase de la identidad con más votos.
@@ -21,10 +21,12 @@ export function IdentityCard({ wp, log, habits, habitDefs, setLog = null, workou
   const max = Math.max(1, ...rows.map((r) => r.votes));
 
   return (
-    <div>
-      <SectionTitle aside={<span className="inline-flex items-center gap-1"><Vote size={13} />Votos de la semana</span>}>Identidad</SectionTitle>
-      <Card>
-        <p className="mb-3 text-sm font-medium leading-snug">
+    <Card className="h-full min-w-0" source="Google Health + Shift">
+      <CardHeader
+        title="Identidad"
+        right={<span className="inline-flex items-center gap-1 text-xs text-faint"><Vote size={12} aria-hidden="true" />Votos de la semana</span>}
+      />
+      <p className="mb-3 text-sm font-medium leading-snug">
           {top && top.emoji ? <span aria-hidden="true">{top.emoji} </span> : null}
           {votesPhrase(top)}
         </p>
@@ -53,7 +55,6 @@ export function IdentityCard({ wp, log, habits, habitDefs, setLog = null, workou
           </ul>
         )}
         <p className="mt-3 text-xs text-muted">Cada hábito cumplido, cada sesión (en Shift o con Fitbit) y cada día con dopamina buena y cada noche de buen sueño (Fitbit) es un voto.</p>
-      </Card>
-    </div>
+    </Card>
   );
 }
