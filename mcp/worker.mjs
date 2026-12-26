@@ -2,6 +2,9 @@
 // 100 % compatible con Cloudflare Workers y Node 22 (sin imports node:*).
 import { unpackDataJson } from "../src/lib/insights.js";
 import { createShiftRegistry } from "./tools.mjs";
+import { createGithubMealStore } from "./mealStore.mjs";
+import { createMealTools, MEAL_RULES } from "./mealTools.mjs";
+import { costaRicaToday } from "../src/lib/aiMeals.js";
 import { handleMcpMessage, jsonRpcError, JSONRPC_ERRORS } from "./protocol.mjs";
 import {
   handleProtectedResourceMetadata,
@@ -10,6 +13,7 @@ import {
   handleAuthorize,
   handleToken,
   verifyAccessToken,
+  hasWriteScope,
   unauthorizedResponse,
   sha256Base64Url,
   sanitizeSecret,
@@ -62,9 +66,14 @@ function decodeGithubContent(rawText) {
   return parsed;
 }
 
-async function createGithubDataLoader(env) {
-  const repo = (typeof env?.ESPALDERA_REPO === "string" && env.ESPALDERA_REPO.trim()) || DEFAULT_REPO;
-  const token = sanitizeSecret(env?.GITHUB_TOKEN).trim();
+function githubConfig(env) {
+  return {
+    repo: (typeof env?.ESPALDERA_REPO === "string" && env.ESPALDERA_REPO.trim()) || DEFAULT_REPO,
+    token: sanitizeSecret(env?.GITHUB_TOKEN).trim(),
+  };
+}
+
+async function createGithubDataLoader({ repo, token }) {
   const cacheKey = `${repo}::${token ? await sha256Base64Url(token) : "anon"}`;
 
   return async function loadState({ refresh = false } = {}) {
@@ -150,8 +159,15 @@ async function handleMcpEndpoint(request, env) {
     );
   }
 
-  const loadState = await createGithubDataLoader(env);
-  const registry = createShiftRegistry({ loadState });
+  const github = githubConfig(env);
+  const loadState = await createGithubDataLoader(github);
+  const today = () => costaRicaToday();
+  const registry = createShiftRegistry({
+    loadState,
+    todayKey: today,
+    extraTools: createMealTools({ loadState, store: createGithubMealStore(github), canWrite: hasWriteScope(auth.payload), today }),
+    extraInstructions: MEAL_RULES,
+  });
   const rpcResponse = await handleMcpMessage(payload, registry);
 
   if (rpcResponse === null) {

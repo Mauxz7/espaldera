@@ -35,7 +35,8 @@ import {
   CHART_GRID_PROPS,
 } from "./ui.jsx";
 import { Expandable } from "./Expandable.jsx";
-import { Hand, CalendarDays } from "lucide-react";
+import { Hand, CalendarDays, Sparkles } from "lucide-react";
+import { isAiMeal } from "../lib/aiMeals.js";
 
 function fmtSignedKg(v) {
   if (typeof v !== "number" || !Number.isFinite(v)) return "—";
@@ -259,14 +260,26 @@ export function NutritionTab({
                   <li key={item.id} className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-1.5">
-                        <span className="rounded-md bg-surface2 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-fg">
-                          {formatPortion(item.n)}×
-                        </span>
+                        {isAiMeal(item) ? (
+                          <span className="inline-flex items-center gap-1 self-center rounded-md bg-accent/12 px-1.5 py-0.5 text-[11px] font-semibold text-accent">
+                            <Sparkles size={11} aria-hidden="true" />Gemini
+                          </span>
+                        ) : (
+                          <span className="rounded-md bg-surface2 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-fg">
+                            {formatPortion(item.n)}×
+                          </span>
+                        )}
                         <span className="truncate text-sm font-medium text-fg">{item.name}</span>
                       </div>
                       <div className="mt-0.5 font-mono text-xs text-muted tabular-nums">
                         {item.protein} g prot · {fmtInt(item.kcal)} kcal
+                        {item.carbs != null && item.fat != null && ` · ${item.carbs} g carbos · ${item.fat} g grasa`}
                       </div>
+                      {Array.isArray(item.items) && item.items.length > 1 && (
+                        <div className="mt-0.5 text-xs leading-snug text-muted">
+                          {item.items.map((it) => (it.portion ? `${it.name} (${it.portion})` : it.name)).join(", ")}
+                        </div>
+                      )}
                     </div>
                     <button
                       type="button"

@@ -386,9 +386,10 @@ function buildExercisesCatalogDocument(state) {
 
 /**
  * Crea el registro compartido de 9 herramientas, 3 recursos y 2 prompts de Shift.
- * @param {{ loadState: (opts?: { refresh?: boolean }) => Promise<object> }} deps
+ * El Worker añade las de comidas con `extraTools` y fija `todayKey` a Costa Rica (Cloudflare corre en UTC).
+ * @param {{ loadState: (opts?: { refresh?: boolean }) => Promise<object>, todayKey?: () => string, extraTools?: object[], extraInstructions?: string }} deps
  */
-export function createShiftRegistry({ loadState }) {
+export function createShiftRegistry({ loadState, todayKey = dkey, extraTools = [], extraInstructions = "" }) {
   if (typeof loadState !== "function") {
     throw new TypeError("createShiftRegistry requiere una función loadState({ refresh }).");
   }
@@ -422,7 +423,7 @@ export function createShiftRegistry({ loadState }) {
       },
       async handler(rawArgs) {
         const args = assertAllowedKeys(rawArgs, ["date", "refresh"]);
-        const dateKey = parseOptionalDate(args.date, "date") || dkey();
+        const dateKey = parseOptionalDate(args.date, "date") || todayKey();
         const refresh = parseOptionalBool(args.refresh, "refresh", false);
         const state = await readNormalizedState(refresh);
         const digest = buildCoachDigest(state, { today: dateKey, includeJournal: false });
@@ -475,7 +476,7 @@ export function createShiftRegistry({ loadState }) {
       async handler(rawArgs) {
         const args = assertAllowedKeys(rawArgs, ["days", "endDate", "refresh"]);
         const days = parseOptionalEnum(args.days, "days", BEVEL_DAYS, 30);
-        const endDate = parseOptionalDate(args.endDate, "endDate") || dkey();
+        const endDate = parseOptionalDate(args.endDate, "endDate") || todayKey();
         const refresh = parseOptionalBool(args.refresh, "refresh", false);
         const state = await readNormalizedState(refresh);
 
@@ -638,7 +639,7 @@ export function createShiftRegistry({ loadState }) {
       async handler(rawArgs) {
         const args = assertAllowedKeys(rawArgs, ["preset", "rangeA", "rangeB", "today", "refresh"]);
         const preset = parseOptionalEnum(args.preset, "preset", COMPARE_PRESETS, "7d_vs_prev7d");
-        const today = parseOptionalDate(args.today, "today") || dkey();
+        const today = parseOptionalDate(args.today, "today") || todayKey();
         const refresh = parseOptionalBool(args.refresh, "refresh", false);
 
         let rangeA = null;
@@ -704,7 +705,7 @@ export function createShiftRegistry({ loadState }) {
             : (() => { throw new ToolInputError('"exerciseId" debe ser una cadena no vacía.'); })();
         const muscleGroup = parseOptionalEnum(args.muscleGroup, "muscleGroup", MUSCLE_GROUP_KEYS, null);
         const onlyStalled = parseOptionalBool(args.onlyStalled, "onlyStalled", false);
-        const today = parseOptionalDate(args.today, "today") || dkey();
+        const today = parseOptionalDate(args.today, "today") || todayKey();
         const refresh = parseOptionalBool(args.refresh, "refresh", false);
 
         const state = await readNormalizedState(refresh);
@@ -757,7 +758,7 @@ export function createShiftRegistry({ loadState }) {
       },
       async handler(rawArgs) {
         const args = assertAllowedKeys(rawArgs, ["date", "days", "assumePlannedToday", "refresh"]);
-        const dateKey = parseOptionalDate(args.date, "date") || dkey();
+        const dateKey = parseOptionalDate(args.date, "date") || todayKey();
         const days = parseOptionalInt(args.days, "days", { min: 1, max: 30, fallback: 7 });
         const assumePlannedToday = parseOptionalBool(args.assumePlannedToday, "assumePlannedToday", false);
         const refresh = parseOptionalBool(args.refresh, "refresh", false);
@@ -819,7 +820,7 @@ export function createShiftRegistry({ loadState }) {
         const args = assertAllowedKeys(rawArgs, ["days", "minGroupN", "today", "refresh"]);
         const days = parseOptionalInt(args.days, "days", { min: 7, max: 365, fallback: 60 });
         const minGroupN = parseOptionalInt(args.minGroupN, "minGroupN", { min: 1, max: 60, fallback: 5 });
-        const today = parseOptionalDate(args.today, "today") || dkey();
+        const today = parseOptionalDate(args.today, "today") || todayKey();
         const refresh = parseOptionalBool(args.refresh, "refresh", false);
 
         const state = await readNormalizedState(refresh);
@@ -910,7 +911,7 @@ export function createShiftRegistry({ loadState }) {
       },
       async handler(rawArgs) {
         const args = assertAllowedKeys(rawArgs, ["mondayKey", "weeks", "includeNotes", "refresh"]);
-        const refDate = parseOptionalDate(args.mondayKey, "mondayKey") || dkey();
+        const refDate = parseOptionalDate(args.mondayKey, "mondayKey") || todayKey();
         const weeksCount = parseOptionalInt(args.weeks, "weeks", { min: 1, max: 12, fallback: 1 });
         const includeNotes = parseOptionalBool(args.includeNotes, "includeNotes", false);
         const refresh = parseOptionalBool(args.refresh, "refresh", false);
@@ -1024,7 +1025,7 @@ export function createShiftRegistry({ loadState }) {
       async handler(rawArgs) {
         const args = assertAllowedKeys(rawArgs, ["weeks", "today", "refresh"]);
         const weeks = parseOptionalInt(args.weeks, "weeks", { min: 1, max: 156, fallback: 26 });
-        const today = parseOptionalDate(args.today, "today") || dkey();
+        const today = parseOptionalDate(args.today, "today") || todayKey();
         const refresh = parseOptionalBool(args.refresh, "refresh", false);
 
         const state = await readNormalizedState(refresh);
@@ -1201,15 +1202,15 @@ export function createShiftRegistry({ loadState }) {
     },
   ];
 
-  const toolsByName = new Map(tools.map((t) => [t.name, t]));
+  const toolsByName = new Map([...tools, ...extraTools].map((t) => [t.name, t]));
   const resourcesByUri = new Map(resources.map((r) => [r.uri, r]));
   const promptsByName = new Map(prompts.map((p) => [p.name, p]));
 
   return {
-    instructions: COACH_SYSTEM_RULES,
+    instructions: extraInstructions ? `${COACH_SYSTEM_RULES}\n${extraInstructions}` : COACH_SYSTEM_RULES,
 
     listTools() {
-      return tools.map(({ name, description, inputSchema, annotations }) => ({
+      return [...toolsByName.values()].map(({ name, description, inputSchema, annotations }) => ({
         name,
         description,
         inputSchema,

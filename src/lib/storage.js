@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { AI_MEALS_PATH, normalizeAiMeals } from "./aiMeals.js";
 
 export const LS = {
   get(k) { try { const r = localStorage.getItem("fitpanel:" + k); return r == null ? undefined : JSON.parse(r); } catch (e) { return undefined; } },
@@ -6,7 +7,7 @@ export const LS = {
   del(k) { try { localStorage.removeItem("fitpanel:" + k); } catch (e) {} },
 };
 
-export const SYNC_KEYS = ["sets", "log", "habits", "health", "block", "swaps", "loads", "lastLoads", "weekPlan", "habitDefs", "setLog", "runLevel", "runSymptoms", "workouts", "calBusy", "identities", "dopamineDefs", "dopamine", "sleep", "wins", "reviews", "routineVariants", "skips", "vitals", "healthPrefs", "customExercises", "freeSessions", "soreness", "workoutLinks", "layoutPrefs", "routineExtras", "exerciseNotes", "meals", "customFoods", "nutritionPrefs"];
+export const SYNC_KEYS = ["sets", "log", "habits", "health", "block", "swaps", "loads", "lastLoads", "weekPlan", "habitDefs", "setLog", "runLevel", "runSymptoms", "workouts", "calBusy", "identities", "dopamineDefs", "dopamine", "sleep", "wins", "reviews", "routineVariants", "skips", "vitals", "healthPrefs", "customExercises", "freeSessions", "soreness", "workoutLinks", "layoutPrefs", "routineExtras", "exerciseNotes", "meals", "mealsHidden", "customFoods", "nutritionPrefs"];
 
 export const DEFAULT_REPO = "Mauxz7/espaldera-data";
 
@@ -25,9 +26,9 @@ export const Sync = {
   sha: null, busy: false, again: false, timer: null, _active: null,
   set(st) { this.status = st; this.subs.forEach((f) => f(st)); },
   cfg() { const c = LS.get("@gh"); return c && c.token && c.repo ? c : null; },
-  req(method, body) {
+  req(method, body, path = "data.json") {
     const c = this.cfg();
-    return fetch(`https://api.github.com/repos/${c.repo}/contents/data.json`, {
+    return fetch(`https://api.github.com/repos/${c.repo}/contents/${path}`, {
       method, cache: "no-store",
       headers: { Authorization: `Bearer ${c.token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
       body: body ? JSON.stringify(body) : undefined,
@@ -47,6 +48,18 @@ export const Sync = {
       else if (at > ((rem && rem.at) || 0)) localNewer = true;
     });
     return localNewer;
+  },
+  // Comidas de Gemini: solo se leen (las escribe el MCP). Si fallan, se conserva la última copia
+  // y no se marca error: el resto de los datos ya quedó sincronizado.
+  async pullAiMeals() {
+    try {
+      const r = await this.req("GET", null, AI_MEALS_PATH);
+      if (r.status !== 404 && !r.ok) return;
+      const doc = r.status === 404 ? normalizeAiMeals(null) : normalizeAiMeals(JSON.parse(b64d((await r.json()).content || "")));
+      if (JSON.stringify(doc) === JSON.stringify(normalizeAiMeals(LS.get("aiMeals")))) return;
+      LS.set("aiMeals", doc);
+      emitKey("aiMeals", doc);
+    } catch (e) {}
   },
   async push() {
     const doc = {};
@@ -69,6 +82,7 @@ export const Sync = {
     const work = (async () => {
       try {
         for (let i = 0; i < 3; i++) { const newer = await this.pull(); if (!newer) break; if (await this.push()) break; }
+        await this.pullAiMeals();
         this.set({ state: "ok", at: Date.now() });
       } catch (e) {
         this.set({ state: "error", code: e && e.status ? e.status : "red", at: this.status.at });

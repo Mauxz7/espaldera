@@ -8,7 +8,12 @@ const CODE_TTL_SEC = 300; // 5 minutos
 const ACCESS_TOKEN_TTL_SEC = 3600; // 1 hora
 const REFRESH_TOKEN_TTL_SEC = 90 * 86400; // 90 días
 const DCR_CLIENT_TTL_SEC = 365 * 86400; // 1 año
-const DEFAULT_SCOPE = "mcp:read";
+const READ_SCOPE = "mcp:read";
+const WRITE_SCOPE = "mcp:write"; // solo comidas
+const GRANTED_SCOPE = `${READ_SCOPE} ${WRITE_SCOPE}`;
+
+// Las conexiones autorizadas antes de existir la escritura siguen siendo de solo lectura.
+export const hasWriteScope = (payload) => String(payload?.scope || "").split(/\s+/).includes(WRITE_SCOPE);
 
 // Registro en memoria del isolate contra reuso de `code` (poda automática por expiración).
 const usedCodeJtis = new Map();
@@ -335,7 +340,7 @@ export function handleProtectedResourceMetadata(request) {
     resource: `${origin}/mcp`,
     authorization_servers: [origin],
     bearer_methods_supported: ["header"],
-    scopes_supported: [DEFAULT_SCOPE],
+    scopes_supported: [READ_SCOPE, WRITE_SCOPE],
   });
 }
 
@@ -350,7 +355,7 @@ export function handleAuthorizationServerMetadata(request) {
     grant_types_supported: ["authorization_code", "refresh_token"],
     code_challenge_methods_supported: ["S256"],
     token_endpoint_auth_methods_supported: ["client_secret_basic", "client_secret_post", "none"],
-    scopes_supported: [DEFAULT_SCOPE],
+    scopes_supported: [READ_SCOPE, WRITE_SCOPE],
   });
 }
 
@@ -439,7 +444,7 @@ export async function handleRegister(request, env) {
     grant_types: ["authorization_code", "refresh_token"],
     response_types: ["code"],
     token_endpoint_auth_method: requestedMethod,
-    scope: DEFAULT_SCOPE,
+    scope: GRANTED_SCOPE,
   };
 
   if (requestedMethod !== "none") {
@@ -516,9 +521,9 @@ function renderAuthorizePage(fields, errorMessage = "") {
 </head>
 <body>
   <main>
-    <span class="badge">Solo lectura · Shift MCP</span>
+    <span class="badge">Shift MCP</span>
     <h1>Conectar tu entrenador IA</h1>
-    <p>Ingresa tu clave personal para autorizar acceso de solo lectura a tus métricas de entrenamiento, sueño y hábitos. Tus notas y logros siguen ocultos por defecto.</p>
+    <p>Ingresa tu clave personal para que tu entrenador IA pueda <strong>leer</strong> tus métricas de entrenamiento, sueño, hábitos y comidas, y <strong>anotar, corregir o borrar las comidas que él registre</strong>. No puede cambiar nada más. Tus notas y logros siguen ocultos por defecto.</p>
     ${errorBlock}
     <form method="POST" action="/authorize" autocomplete="off">
       ${hiddenInputs}
@@ -602,7 +607,8 @@ async function validateAuthorizeParams(params, env) {
       client_id: client.client_id,
       redirect_uri: redirectUri,
       state: typeof params.state === "string" ? params.state : "",
-      scope: typeof params.scope === "string" && params.scope.trim() ? params.scope.trim() : DEFAULT_SCOPE,
+      // La pantalla describe ambos permisos y la clave personal los aprueba juntos.
+      scope: GRANTED_SCOPE,
       code_challenge: codeChallenge,
       code_challenge_method: codeChallenge ? "S256" : "",
       resource: typeof params.resource === "string" ? params.resource : "",
@@ -745,7 +751,7 @@ async function issueTokenPair({ clientId, scope, resource }, env) {
       typ: "access",
       sub: "owner",
       client_id: clientId,
-      scope: scope || DEFAULT_SCOPE,
+      scope: scope || READ_SCOPE,
       resource: resource || null,
       iat: nowSec,
       exp: nowSec + ACCESS_TOKEN_TTL_SEC,
@@ -757,7 +763,7 @@ async function issueTokenPair({ clientId, scope, resource }, env) {
       typ: "refresh",
       sub: "owner",
       client_id: clientId,
-      scope: scope || DEFAULT_SCOPE,
+      scope: scope || READ_SCOPE,
       resource: resource || null,
       jti: randomBase64Url(16),
       iat: nowSec,
@@ -770,7 +776,7 @@ async function issueTokenPair({ clientId, scope, resource }, env) {
     token_type: "Bearer",
     expires_in: ACCESS_TOKEN_TTL_SEC,
     refresh_token: refreshToken,
-    scope: scope || DEFAULT_SCOPE,
+    scope: scope || READ_SCOPE,
   };
 }
 

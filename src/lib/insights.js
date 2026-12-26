@@ -76,6 +76,9 @@ const ALLOWED_STATE_KEYS = Object.freeze([
   "freeSessions",
   "soreness",
   "workoutLinks",
+  "meals",
+  "mealsHidden",
+  "nutritionPrefs",
   // `exerciseNotes` y `routineExtras`: `exerciseNotes` se excluye por privacidad (como diario privado) y `routineExtras` no afecta analíticas.
 ]);
 

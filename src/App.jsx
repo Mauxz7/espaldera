@@ -13,6 +13,7 @@ import { dkey, addDays } from "./lib/dates.js";
 import { DEFAULT_HABIT_DEFS, CREATINE_ID, isHabitDoneOrMini } from "./data/habits.js";
 import { toggleHabitForDate } from "./lib/habits.js";
 import { addMealEntry, createCustomFood, createMealEntry, nutritionTargets, removeMealEntry } from "./lib/nutrition.js";
+import { hideAiMeal, mergeAiMeals } from "./lib/aiMeals.js";
 import { useWeekPlan } from "./lib/planner.js";
 import { DEFAULT_HEALTH_PREFS, computeBevelHistory } from "./lib/bevel.js";
 import { DEFAULT_LAYOUT_PREFS } from "./lib/layoutPrefs.js";
@@ -89,7 +90,10 @@ export default function App() {
   const [runSymptoms, setRunSymptoms] = usePersisted("runSymptoms", {});
   const [healthPrefs, setHealthPrefs] = usePersisted("healthPrefs", DEFAULT_HEALTH_PREFS);
   const [layoutPrefs, setLayoutPrefs] = usePersisted("layoutPrefs", DEFAULT_LAYOUT_PREFS);
-  const [meals, setMeals] = usePersisted("meals", {});
+  const [ownMeals, setMeals] = usePersisted("meals", {});
+  const [aiMeals] = usePersisted("aiMeals", null); // las escribe Gemini por el MCP; solo lectura
+  const [mealsHidden, setMealsHidden] = usePersisted("mealsHidden", {});
+  const meals = useMemo(() => mergeAiMeals(ownMeals, aiMeals, mealsHidden), [ownMeals, aiMeals, mealsHidden]);
   const [customFoods, setCustomFoods] = usePersisted("customFoods", []);
   const [nutritionPrefs, setNutritionPrefs] = usePersisted("nutritionPrefs", {});
   const today = dkey();
@@ -126,8 +130,13 @@ export default function App() {
     setMeals((prev) => addMealEntry(prev, dkey(), createMealEntry(food, n)));
   }, [setMeals]);
   const handleRemoveMeal = useCallback((entryId) => {
-    setMeals((prev) => removeMealEntry(prev, dkey(), entryId));
-  }, [setMeals]);
+    // Las propias se quitan; las de Gemini viven en otro archivo y solo se ocultan.
+    if (Object.values(aiMeals?.days || {}).some((list) => list.some((m) => m.id === entryId))) {
+      setMealsHidden((prev) => hideAiMeal(prev, entryId));
+    } else {
+      setMeals((prev) => removeMealEntry(prev, dkey(), entryId));
+    }
+  }, [aiMeals, setMeals, setMealsHidden]);
   const handleCreateFood = useCallback((draft) => {
     const res = createCustomFood(customFoods, draft);
     if (res.error) return res;
