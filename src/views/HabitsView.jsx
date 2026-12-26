@@ -16,6 +16,8 @@ import {
   computeCompleteDaysStreak,
 } from "../lib/habits.js";
 import { Chip, Card, SectionTitle } from "../components/ui.jsx";
+import { Expandable } from "../components/Expandable.jsx";
+import { Beef, Brain, Moon as MoonIcon } from "lucide-react";
 import { HabitsMini } from "../components/Habits.jsx";
 import { DopamineCard } from "../components/DopamineCard.jsx";
 
@@ -113,11 +115,11 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5 md:space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="px-1">
-          <div className="text-[13px] font-medium text-muted">Nutrición rápida y hábitos</div>
-          <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[36px]">Fricción cero</h1>
+          <div className="hidden text-[13px] font-medium text-muted md:block">Nutrición rápida y hábitos</div>
+          <h1 className="text-[24px] font-semibold leading-[1.08] tracking-[-0.02em] md:text-[36px]">Fricción cero</h1>
         </div>
 
         <div
@@ -181,7 +183,7 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid gap-2.5 md:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0">
           <SectionTitle aside={<Chip tone={streak ? "good" : "plain"}><Flame size={11} />{streak} {streak === 1 ? "día completo" : "días completos"}</Chip>}>
             {isYesterday ? "Checklist de ayer" : "Checklist de hoy"}
@@ -300,6 +302,7 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
           </Card>
         </div>
 
+<Expandable icon={Beef} title="3 reglas de proteína" desc="Qué comer sin pensarlo">
         <div className="min-w-0">
           <SectionTitle>3 reglas de proteína</SectionTitle>
           <Card className="min-w-0">
@@ -313,10 +316,14 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
             </ol>
           </Card>
         </div>
+</Expandable>
       </div>
 
+<Expandable icon={Brain} title="Dopamina" desc="Buena y barata, hoy y esta semana">
       <DopamineCard />
+</Expandable>
 
+<Expandable icon={Flame} title="Rachas y cumplimiento" desc="Últimos 30 días por hábito" value={`${streak} d`}>
       <div>
         <SectionTitle>Rachas y cumplimiento</SectionTitle>
         <Card>
@@ -395,6 +402,9 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
         </Card>
       </div>
 
+</Expandable>
+
+<Expandable icon={MoonIcon} title="De las 10:00 p.m. a la espaldera" desc={`Mañana despiertas a las ${tomorrow.wake}`}>
       <div>
         <SectionTitle>De las 10:00 p.m. a la espaldera</SectionTitle>
         <Card>
@@ -441,6 +451,7 @@ export function HabitsView({ habits, setHabits, habitDefs, tomorrow, tonight, ro
           </ol>
         </Card>
       </div>
+</Expandable>
     </div>
   );
 }

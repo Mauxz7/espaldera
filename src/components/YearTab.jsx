@@ -15,6 +15,8 @@ import { ChevronRight } from "lucide-react";
 import { fromKey, fmtShort } from "../lib/dates.js";
 import { MONTHS_ES } from "../lib/health.js";
 import { Card, CardHeader, Chip, CHART_TOOLTIP, CHART_AXIS_TICK, CHART_AXIS_LINE, CHART_GRID_PROPS } from "./ui.jsx";
+import { Expandable } from "./Expandable.jsx";
+import { TileColumns } from "./Tile.jsx";
 import { WorkoutIcon, workoutKindTone } from "./WorkoutIcon.jsx";
 
 const HEAT_COLORS = [
@@ -71,8 +73,8 @@ export function YearTab({ stats, onInspectWorkout = null }) {
     : "Sin días seguidos todavía";
 
   return (
-    <div className="bento-grid">
-      <div className="c4 min-w-0">
+    <div className="bento-grid compact-grid">
+      <div className="c4 min-w-0 wide-m">
         <Card className="min-w-0" source="Google Health + Shift">
           <div className="space-y-3">
             <CardHeader
@@ -166,6 +168,7 @@ export function YearTab({ stats, onInspectWorkout = null }) {
         </Card>
       </div>
 
+<Expandable kind="tile" title="Horas por mes" value={stats.totalHours} unit="h en el año" visual={<TileColumns items={stats.months.map((m) => ({ key: m.ym, pct: (m.hours / Math.max(1, ...stats.months.map((x) => x.hours))) * 100, color: bestMonth && m.ym === bestMonth.ym ? "var(--accent)" : "var(--accent-dim)" }))} />}>
       <div className="c2 min-w-0">
         <Card className="h-full min-w-0" source="Google Health + Shift">
           <div className="space-y-3">
@@ -202,7 +205,8 @@ export function YearTab({ stats, onInspectWorkout = null }) {
           </div>
         </Card>
       </div>
-
+</Expandable>
+<Expandable kind="tile" title="Por deporte" value={stats.bySport[0] ? `${stats.bySport[0].pct} %` : "—"} visual={<span className="truncate">{stats.bySport[0]?.label || "Sin entrenos"}</span>}>
       <div className="c2 min-w-0">
         <Card className="h-full min-w-0" source="Google Health + Shift">
           <div className="space-y-3">
@@ -256,7 +260,8 @@ export function YearTab({ stats, onInspectWorkout = null }) {
           </div>
         </Card>
       </div>
-
+</Expandable>
+<Expandable kind="tile" title="Semana récord" value={recordWeek ? recordWeek.minutes : "—"} unit={recordWeek ? "min" : null} visual={<span className="truncate">{recordWeek ? `Semana ${recordWeek.weekLabel}` : "Sin datos"}</span>}>
       <div className="c2 min-w-0">
         <Card className="h-full min-w-0" source="Shift">
           <div className="space-y-2">
@@ -279,7 +284,8 @@ export function YearTab({ stats, onInspectWorkout = null }) {
           </div>
         </Card>
       </div>
-
+</Expandable>
+<Expandable kind="tile" title="Racha más larga" value={longestStreak.days} unit={longestStreak.days === 1 ? "día" : "días"} visual={<span className="truncate">{streakRange}</span>}>
       <div className="c2 min-w-0">
         <Card className="h-full min-w-0" source="Google Health + Shift">
           <div className="space-y-2">
@@ -298,6 +304,7 @@ export function YearTab({ stats, onInspectWorkout = null }) {
           </div>
         </Card>
       </div>
+</Expandable>
     </div>
   );
 }

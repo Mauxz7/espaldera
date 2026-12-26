@@ -31,6 +31,7 @@ import { Tile, TileBar, TileColumns, TileDots, TileSpark } from "../components/T
 import { homeTiles, weekDots } from "../lib/homeTiles.js";
 import { useMedia } from "../lib/useMedia.js";
 import { dayTotals, nutritionTargets } from "../lib/nutrition.js";
+import { lastReading } from "../lib/lastReading.js";
 import { topIdentity } from "../lib/identity.js";
 import { winsForWeek, isSundayReviewPending, currentWeekMonday, weekKeys } from "../lib/review.js";
 import { HabitsMini } from "../components/Habits.jsx";
@@ -1299,27 +1300,38 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
   const tiles = homeTiles(visibleIds);
   const shownTile = compact && openTile ? tiles.find((t) => t.id === openTile) : null;
 
+  // Mientras Fitbit no sincroniza, los cuadros muestran la última lectura con su fecha (solo visual).
+  const lastHrv = hrvTodayVal != null ? { value: hrvTodayVal, label: null } : lastReading(seriesOf(vitals, "hrv"), today);
+  const lastRec = recScore != null ? { value: recScore, label: null } : lastReading(
+    Object.fromEntries(Object.entries(bevelHistory?.byDate || {}).map(([k, d]) => [k, d?.recovery?.mode === "missing" ? null : d?.recovery?.score])),
+    today,
+  );
+  const lastSleep = night ? { value: night.min, label: null } : lastReading(
+    Object.fromEntries(Object.entries(bevelHistory?.byDate || {}).map(([k, d]) => [k, d?.sleep?.min > 0 ? d.sleep.min : null])),
+    today,
+  );
+
   // Cuadro compacto de cada bloque (celular). Al tocarlo se abre una ventana con el bloque completo.
   const renderTile = (id) => {
     const open = { onClick: () => setOpenTile(id), "aria-haspopup": "dialog" };
     switch (id) {
       case "rings": {
         const stats = [
-          ["Sueño", night ? fmtSleep(night.min) : sleepScore != null ? `${sleepScore}%` : "—"],
-          ["VFC", hrvTodayVal != null ? `${hrvTodayVal} ms` : "—"],
-          ["Strain", strainScore != null ? `${strainScore}%` : "—"],
+          ["Sueño", lastSleep ? fmtSleep(lastSleep.value) : "—", lastSleep?.label],
+          ["VFC", lastHrv ? `${Math.round(lastHrv.value)} ms` : "—", lastHrv?.label],
+          ["Strain", strainScore != null ? `${strainScore}%` : "—", null],
         ];
         return (
           <button type="button" className="card w-full p-3.5 text-left active:scale-[0.98]" {...open}>
             <span className="flex items-center gap-4">
-              <Ring size="xl" value={recScore} goal={100} display={recScore != null ? Math.round(recScore) : "—"} color={recTone} />
+              <Ring size="xl" value={lastRec?.value ?? null} goal={100} display={lastRec ? Math.round(lastRec.value) : "—"} color={lastRec?.label ? "muted" : recTone} />
               <span className="min-w-0 flex-1">
                 <span className="mb-1.5 flex items-center justify-between gap-2 text-[17px] font-semibold text-fg">
-                  Recuperación <Chip tone={recPillTone}>{recPillText}</Chip>
+                  Recuperación <Chip tone={recPillTone}>{lastRec?.label ? `De ${lastRec.label}`.replace("De hace", "Hace") : recPillText}</Chip>
                 </span>
-                {stats.map(([label, value]) => (
+                {stats.map(([label, value, stale]) => (
                   <span key={label} className="flex items-baseline justify-between gap-2 py-0.5 text-sm text-muted">
-                    {label}<b className="font-mono text-[17px] font-semibold tabular-nums text-fg">{value}</b>
+                    <span>{label}{stale && <small className="text-xs text-faint"> {stale}</small>}</span><b className={`font-mono text-[17px] font-semibold tabular-nums ${stale ? "text-muted" : "text-fg"}`}>{value}</b>
                   </span>
                 ))}
               </span>
@@ -1380,7 +1392,7 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
       }
       case "hrv30":
         return (
-          <Tile title="VFC" value={hrvTodayVal ?? "—"} unit={hrvTodayVal != null ? "ms" : null} {...open}>
+          <Tile title="VFC" value={lastHrv ? Math.round(lastHrv.value) : "—"} unit={lastHrv ? "ms" : null} stale={lastHrv?.label} {...open}>
             <TileSpark values={hrvChartData.slice(-14).map((p) => p.value)} color="var(--accent)" />
           </Tile>
         );

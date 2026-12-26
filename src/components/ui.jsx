@@ -111,7 +111,7 @@ export function ScreenHeadline({
 // Título de sección fuera de la tarjeta, en tipo oración, con dato opcional a la derecha.
 export function SectionTitle({ children, aside = null, className = "" }) {
   return (
-    <div className={`mb-2.5 mt-1 flex items-baseline justify-between gap-2 px-1 ${className}`}>
+    <div className={`section-title mb-2.5 mt-1 flex items-baseline justify-between gap-2 px-1 ${className}`}>
       <h2 className="text-xl font-semibold tracking-[-0.02em] text-fg">{children}</h2>
       {aside != null && <span className="text-sm font-medium text-muted">{aside}</span>}
     </div>

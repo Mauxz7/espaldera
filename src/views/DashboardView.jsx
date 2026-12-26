@@ -7,13 +7,16 @@ import { computeStreak } from "../lib/planner.js";
 import { DEFAULT_LAYOUT_PREFS, getVisibleOrder, isCustomLayout, normalizeLayoutPrefs } from "../lib/layoutPrefs.js";
 import { routineById } from "../data/program.js";
 import { hasFreeWorkout, seriesOf, trendCard, dailyStress } from "../lib/metrics.js";
-import { healthHeadline, yearHeadline } from "../lib/headlines.js";
+import { healthHeadline, yearHeadline, nutritionHeadline } from "../lib/headlines.js";
+import { dayTotals, nutritionTargets } from "../lib/nutrition.js";
 import { computeYearStats } from "../lib/yearStats.js";
 import { WORKOUT_KINDS, KIND_LABELS, validWorkouts, lastWeeks, isExtraActivity, isTrainingWorkout } from "../lib/workouts.js";
 import { Card, CardHeader, ScreenHeadline, SectionTitle, Chip, btnCls, CHART_TOOLTIP, CHART_AXIS_TICK, CHART_AXIS_LINE, CHART_GRID_PROPS } from "../components/ui.jsx";
 import { WorkoutIcon, workoutKindTone } from "../components/WorkoutIcon.jsx";
 import { HealthRings, HealthDayBar } from "../components/HealthRings.jsx";
 import { HealthOverviewGrid } from "../components/HealthOverviewGrid.jsx";
+import { Expandable } from "../components/Expandable.jsx";
+import { TileColumns } from "../components/Tile.jsx";
 import { HealthMonitor } from "../components/HealthMonitor.jsx";
 import { FitnessSection } from "../components/FitnessSection.jsx";
 import { BiomarkersSection } from "../components/BiomarkersSection.jsx";
@@ -505,7 +508,11 @@ export function DashboardView({
     [workouts, log, todayKey],
   );
   const yearHead = useMemo(() => yearHeadline(yearStats), [yearStats]);
-  const activeHead = subTab === "year" ? yearHead : healthHead;
+  const nutritionHead = useMemo(
+    () => nutritionHeadline({ today: dayTotals(meals, todayKey), targets: nutritionTargets({ health, prefs: nutritionPrefs }) }),
+    [meals, todayKey, health, nutritionPrefs],
+  );
+  const activeHead = subTab === "year" ? yearHead : subTab === "nutrition" ? nutritionHead : healthHead;
 
   const handleSubTabKeyDown = (e) => {
     const order = ["daily", "nutrition", "year", "weekly"];
@@ -568,6 +575,7 @@ export function DashboardView({
     setSel(null);
   };
 
+  const workoutWeeks = useMemo(() => lastWeeks(validWorkouts(workouts).filter(isTrainingWorkout), 8), [workouts]);
   const renderDailyBlock = (id) => {
     switch (id) {
       case "rings":
@@ -593,6 +601,7 @@ export function DashboardView({
         );
       case "monitor":
         return (
+          <Expandable kind="tile" keepCards title="Monitor de salud" desc="SpO₂, respiración y temperatura">
           <HealthMonitor
             vitals={vitals}
             sleep={sleep}
@@ -602,9 +611,11 @@ export function DashboardView({
             excludeIds={["rhr", "sleep"]}
             hideStress
           />
+          </Expandable>
         );
       case "fitness":
         return (
+          <Expandable kind="tile" keepCards title="Carga y músculos" desc="Cardio, fuerza y mapa muscular">
           <FitnessSection
             bevelHistory={bevelHistory}
             workouts={workouts}
@@ -619,18 +630,31 @@ export function DashboardView({
             selectedDate={selectedDate}
             todayKey={todayKey}
           />
+          </Expandable>
         );
       case "biomarkers":
         return (
+          <Expandable kind="tile" title="Biomarcadores" desc="Tendencias de 90 días y peso">
           <BiomarkersSection
             vitals={vitals}
             health={health}
             selectedDate={selectedDate}
             todayKey={todayKey}
           />
+          </Expandable>
         );
       case "workouts":
-        return <WorkoutsSection workouts={workouts} log={log} setLog={setLog} bevelHistory={bevelHistory} onInspectWorkout={onInspectWorkout} />;
+        return (
+          <Expandable
+            kind="tile"
+            title="Entrenos"
+            value={workoutWeeks.reduce((s, w) => s + w.count, 0)}
+            unit="en 8 sem."
+            visual={<TileColumns items={workoutWeeks.map((w, i) => ({ key: i, pct: (w.count / Math.max(1, ...workoutWeeks.map((x) => x.count))) * 100, color: "var(--accent)" }))} />}
+          >
+            <WorkoutsSection workouts={workouts} log={log} setLog={setLog} bevelHistory={bevelHistory} onInspectWorkout={onInspectWorkout} />
+          </Expandable>
+        );
       default:
         return null;
     }
@@ -648,7 +672,7 @@ export function DashboardView({
       }`}
     >
       <SlidersHorizontal size={14} aria-hidden="true" />
-      <span>Ordenar</span>
+      <span className="hidden sm:inline">Ordenar</span>
       {healthCustom && (
         hiddenHealthCount > 0 ? (
           <span className="rounded-full bg-accent/20 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums leading-none text-accent">
@@ -662,9 +686,9 @@ export function DashboardView({
   ) : null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 md:space-y-5">
       <ScreenHeadline
-        eyebrow={subTab === "year" ? "Salud · tu año" : "Salud · seguimiento diario y semanal"}
+        eyebrow={subTab === "year" ? "Salud, tu año" : subTab === "nutrition" ? "Salud, nutrición" : "Salud"}
         lead={activeHead.lead}
         accent={activeHead.accent}
         facts={activeHead.facts}
@@ -684,7 +708,7 @@ export function DashboardView({
           onClick={() => setSubTab("daily")}
           className={`shrink-0 whitespace-nowrap px-2.5 py-2.5 text-[13px] font-semibold transition sm:px-3.5 sm:text-sm ${subTab === "daily" ? "text-accent" : "text-muted hover:text-fg"}`}
         >
-          Resumen diario
+          <span className="sm:hidden">Hoy</span><span className="hidden sm:inline">Resumen diario</span>
         </button>
         <button
           type="button"
@@ -720,13 +744,14 @@ export function DashboardView({
           onClick={() => setSubTab("weekly")}
           className={`shrink-0 whitespace-nowrap px-2.5 py-2.5 text-[13px] font-semibold transition sm:px-3.5 sm:text-sm ${subTab === "weekly" ? "text-accent" : "text-muted hover:text-fg"}`}
         >
-          Reportes semanales
+          <span className="sm:hidden">Semanas</span><span className="hidden sm:inline">Reportes semanales</span>
         </button>
       </div>
 
       <div role="tabpanel" aria-labelledby="health-tab-daily" hidden={subTab !== "daily"}>
         {subTab === "daily" && (
-          <div className="space-y-5">
+          <div className="compact-grid md:space-y-5">
+            <div className="wide-m" style={{ order: -2 }}>
             <HealthDayBar
               selectedDate={selectedDate}
               todayKey={todayKey}
@@ -741,6 +766,7 @@ export function DashboardView({
               hasSyncConfig={hasSyncConfig}
               onOpenSettings={onOpenSettings}
             />
+            </div>
             <HealthOverviewGrid
               day={activeDay}
               sleep={sleep}
@@ -754,7 +780,7 @@ export function DashboardView({
               const el = renderDailyBlock(id);
               if (!el) return null;
               return (
-                <div key={id} className="min-w-0" data-widget-id={id}>
+                <div key={id} className={`min-w-0 ${id === "rings" ? "flat-m" : ""}`} data-widget-id={id}>
                   {el}
                 </div>
               );

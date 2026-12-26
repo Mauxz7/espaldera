@@ -1,6 +1,8 @@
 import { ChevronLeft, ChevronRight, AlertTriangle, BatteryCharging, Info, RefreshCw, ExternalLink, X } from "lucide-react";
 import { dkey, fromKey, addDays, DAYS, fmtShort, hhmm } from "../lib/dates.js";
 import { Ring, Card, CardHeader } from "./ui.jsx";
+import { Expandable } from "./Expandable.jsx";
+import { TileBar } from "./Tile.jsx";
 
 function fmtHM(min) {
   if (typeof min !== "number" || !Number.isFinite(min) || min <= 0) return "—";
@@ -76,8 +78,8 @@ export function HealthDayBar({
 
   return (
     <div className="space-y-3">
-      <div className="card space-y-2 px-2.5 py-2 sm:flex sm:items-center sm:justify-between sm:gap-3 sm:space-y-0">
-        <div className="flex min-w-0 items-center justify-between gap-2 sm:flex-1 sm:justify-start">
+      <div className="card flex items-center justify-between gap-2 px-2 py-1.5 sm:gap-3 sm:px-2.5 sm:py-2">
+        <div className="flex min-w-0 flex-1 items-center justify-between gap-2 sm:justify-start">
           <button
             type="button"
             onClick={onPrev}
@@ -115,11 +117,11 @@ export function HealthDayBar({
         </div>
 
         {onSyncFitbit && (
-          <div className="flex min-w-0 items-center justify-between gap-2 border-t border-line pt-2 sm:shrink-0 sm:justify-end sm:border-t-0 sm:pt-0">
+          <div className="flex min-w-0 shrink-0 items-center justify-end gap-2">
             <span
               role="status"
               aria-live="polite"
-              className={`min-w-0 truncate text-xs ${
+              className={`max-w-[92px] truncate text-xs sm:max-w-none ${
                 fitbitStatusTone === "good"
                   ? "font-medium text-good"
                   : fitbitStatusTone === "accent"
@@ -134,10 +136,11 @@ export function HealthDayBar({
               onClick={onSyncFitbit}
               disabled={fitbitSyncing}
               aria-busy={fitbitSyncing}
+              aria-label="Sincronizar Fitbit"
               className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full bg-surface2 px-3.5 py-1.5 text-xs font-semibold text-fg transition hover:bg-line hover:text-accent active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60"
             >
               <RefreshCw size={13} className={fitbitSyncing ? "animate-spin text-accent" : "text-accent"} />
-              <span>Sincronizar Fitbit</span>
+              <span className="hidden sm:inline">Sincronizar Fitbit</span>
             </button>
           </div>
         )}
@@ -262,7 +265,7 @@ export function HealthRings({
         : "text-warn";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 flat-m">
       {showDateBar && (
         <HealthDayBar
           selectedDate={selectedDate}
@@ -280,9 +283,9 @@ export function HealthRings({
         />
       )}
 
-      <div className="bento-grid">
+      <div className="bento-grid flat-m">
         {/* Hero de 3 anillos interactivos */}
-        <div className="c2 min-w-0">
+        <div className="c2 min-w-0 wide-m first-m">
           <Card className="h-full min-w-0 p-3 sm:p-4" source="Google Health + Shift">
             <CardHeader title="Anillos del día" />
             <div className="grid grid-cols-3 gap-1 pt-1">
@@ -341,13 +344,14 @@ export function HealthRings({
                 />
               </button>
             </div>
-            <p className="mt-2 text-center text-xs text-muted">
+            <p className="mt-2 hidden text-center text-xs text-muted md:block">
               Toca un anillo para abrir el desglose y la tendencia de 14 días.
             </p>
           </Card>
         </div>
 
-        {/* Tarjeta compacta de Energy Bank */}
+        <Expandable kind="tile" title="Energy Bank" value={bankNow != null ? bankNow : "—"} unit={bankNow != null ? "%" : null} visual={<TileBar pct={bankNow || 0} color={bankNow == null ? "var(--faint)" : bankNow >= 50 ? "var(--good)" : bankNow >= 25 ? "var(--accent)" : "var(--warn)"} />}>
+{/* Tarjeta compacta de Energy Bank */}
         <div className="c2 min-w-0">
           <Card className="h-full min-w-0" source="Google Health + Shift">
             <CardHeader
@@ -397,10 +401,10 @@ export function HealthRings({
             </p>
           </Card>
         </div>
-
-        {/* Banner de alerta biométrica (biometrics_off) */}
+</Expandable>
+{/* Banner de alerta biométrica (biometrics_off) */}
         {recovery?.alert === "biometrics_off" && (
-          <div role="alert" className="c4 rounded-[22px] border border-warn/30 bg-warn/12 p-4 text-sm">
+          <div role="alert" className="c4 wide-m rounded-[22px] border border-warn/30 bg-warn/12 p-4 text-sm">
             <div className="flex items-start gap-2.5">
               <AlertTriangle size={18} className="mt-0.5 shrink-0 text-warn" />
               <div className="min-w-0 flex-1">
@@ -424,7 +428,7 @@ export function HealthRings({
 
         {/* Aviso discreto si aún no hay vitals sincronizados */}
         {!hasBiometrics && (
-          <div className="c4 flex items-start gap-2.5 rounded-2xl border border-line bg-surface3 px-4 py-3 text-xs text-muted">
+          <div className="c4 wide-m flex items-start gap-2.5 rounded-2xl border border-line bg-surface3 px-4 py-3 text-xs text-muted">
             <Info size={15} className="mt-0.5 shrink-0 text-cool" />
             <p className="min-w-0 leading-relaxed">
               La Recuperación está en modo <strong className="font-semibold text-fg">Estimada</strong> (sueño y carga reciente). Cuando actualices los scripts en <span className="font-mono text-fg/90">espaldera-data</span> y ejecutes <span className="font-mono text-fg/90">--solo-fitbit</span>, pasará automáticamente a biométrica real (HRV, RHR, SpO₂, FR y temperatura).

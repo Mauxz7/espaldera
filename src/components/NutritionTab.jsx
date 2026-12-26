@@ -34,6 +34,8 @@ import {
   CHART_AXIS_LINE,
   CHART_GRID_PROPS,
 } from "./ui.jsx";
+import { Expandable } from "./Expandable.jsx";
+import { Hand, CalendarDays } from "lucide-react";
 
 function fmtSignedKg(v) {
   if (typeof v !== "number" || !Number.isFinite(v)) return "—";
@@ -45,14 +47,14 @@ function MacroMeter({ label, value, target, unit, barClass, valueClass }) {
   const pct = target > 0 ? Math.max(0, Math.min(100, Math.round((value / target) * 100))) : 0;
   const remaining = Math.max(0, target - value);
   return (
-    <div className="min-w-0 rounded-2xl bg-surface3 p-3.5">
+    <div className="min-w-0 rounded-2xl bg-surface3 p-3 sm:p-3.5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-xs font-medium text-muted">{label}</span>
         <span className={`font-mono text-xs font-semibold tabular-nums ${valueClass}`}>
           {pct}%
         </span>
       </div>
-      <div className="mt-1.5 flex items-baseline gap-1.5">
+      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5">
         <span className="num-big text-[30px] text-fg">{fmtInt(value)}</span>
         <span className="font-mono text-xs text-muted tabular-nums">
           / {fmtInt(target)} {unit}
@@ -154,14 +156,14 @@ export function NutritionTab({
       : `Promedio de ${week.loggedDays} días con registro`;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5 md:space-y-5">
       {/* Hoy */}
       <div>
         <SectionTitle aside={targets.isCustom ? "Meta manual" : (targets.weightKg ? `Base: ${targets.weightKg.toFixed(1)} kg` : "Meta base")}>
           Hoy
         </SectionTitle>
         <Card className="min-w-0 [&>div]:space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             <MacroMeter
               label="Proteína"
               value={today.protein}
@@ -291,7 +293,8 @@ export function NutritionTab({
         </Card>
       </div>
 
-      {/* Guía corta de porciones de mano */}
+      <Expandable icon={Hand} title="Porciones de mano" desc="Cómo estimar sin pesar la comida">
+{/* Guía corta de porciones de mano */}
       <div>
         <SectionTitle>Porciones de mano</SectionTitle>
         <Card className="min-w-0">
@@ -309,8 +312,9 @@ export function NutritionTab({
           </div>
         </Card>
       </div>
-
-      {/* Semana: 7 barras de proteína y 7 de kcal */}
+</Expandable>
+<Expandable icon={CalendarDays} title="Semana" desc={weekAside} value={week.avgProtein != null ? `${fmtInt(week.avgProtein)} g` : null}>
+{/* Semana: 7 barras de proteína y 7 de kcal */}
       <div>
         <SectionTitle aside={weekAside}>Semana</SectionTitle>
         <Card className="min-w-0 [&>div]:space-y-4">
@@ -412,8 +416,9 @@ export function NutritionTab({
           </p>
         </Card>
       </div>
-
-      {/* Peso y lectura */}
+</Expandable>
+<Expandable icon={Scale} title="Peso" desc={trend.weeksCount > 0 ? `Últimas ${trend.weeksCount} semanas` : "Google Health"}>
+{/* Peso y lectura */}
       <div>
         <SectionTitle aside={trend.weeksCount > 0 ? `Últimas ${trend.weeksCount} sem` : "Google Health"}>
           Peso
@@ -491,6 +496,7 @@ export function NutritionTab({
           </div>
         </Card>
       </div>
+</Expandable>
     </div>
   );
 }

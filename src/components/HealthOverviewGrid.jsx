@@ -6,6 +6,9 @@ import { fmtSleep } from "../lib/sleep.js";
 import { DEFAULT_HEALTH_PREFS } from "../lib/bevel.js";
 import { trendCard, seriesOf, dailyStress } from "../lib/metrics.js";
 import { Card, CardHeader, Chip, StatusDot, CHART_TOOLTIP, CHART_AXIS_TICK, CHART_AXIS_LINE, CHART_GRID_PROPS } from "./ui.jsx";
+import { Expandable } from "./Expandable.jsx";
+import { lastReading } from "../lib/lastReading.js";
+import { TileBar, TileColumns, TileSpark } from "./Tile.jsx";
 import { RangeMiniBar, MiniSparkline, trendPill } from "./TrendSparkline.jsx";
 import { TrendDetailSheet } from "./TrendDetailSheet.jsx";
 
@@ -166,10 +169,19 @@ export function HealthOverviewGrid({
   const stressMeta = STRESS_BADGE[stress.level] || STRESS_BADGE.missing;
   const hasStress = isNum(stress.score);
 
+  const loggedNights = sleep7.filter((x) => x.min > 0);
+  const sleepAvgH = loggedNights.length ? loggedNights.reduce((s, x) => s + x.min, 0) / loggedNights.length / 60 : null;
+  // Cuadros del celular: si aún no llega la lectura del día, muestran la última con su fecha.
+  const lastSleep = lastReading({ ...seriesOf(sleep, "min"), ...(sleepMin != null ? { [refDate]: sleepMin } : {}) }, refDate);
+  const lastHrv = lastReading(hrvSeries, refDate);
+  const lastRhr = lastReading(rhrSeries, refDate);
+  const lastStress = lastReading(stressSeries, refDate);
+
   return (
     <>
-      <div className="bento-grid">
-        {/* 1. Sueño de anoche (c2) */}
+      <div className="bento-grid flat-m">
+        <Expandable kind="tile" title={lastSleep?.label ? "Último sueño" : "Sueño de anoche"} value={lastSleep ? (lastSleep.value / 60).toFixed(1) : "—"} unit={lastSleep ? "h" : null} stale={lastSleep?.label} onOpen={onOpenSleepSheet} visual={<TileBar pct={((lastSleep?.value || 0) / sleepGoalMin) * 100} color="var(--sleep)" />}>
+{/* 1. Sueño de anoche (c2) */}
         <div className="c2 min-w-0">
           <Card
             as={onOpenSleepSheet ? "button" : "section"}
@@ -224,8 +236,9 @@ export function HealthOverviewGrid({
             )}
           </Card>
         </div>
-
-        {/* 2. Sueño, 7 noches (c2) */}
+</Expandable>
+<Expandable kind="tile" title="Sueño, 7 noches" value={sleepAvgH != null ? sleepAvgH.toFixed(1) : "—"} unit={sleepAvgH != null ? "h prom." : null} visual={<TileColumns items={sleep7.map((x) => ({ key: x.date, pct: Math.min(100, (x.hours / Math.max(9, sleepGoalH)) * 100), color: x.min ? "var(--sleep)" : "var(--fill)" }))} />}>
+{/* 2. Sueño, 7 noches (c2) */}
         <div className="c2 min-w-0">
           <Card className="h-full min-w-0" source="Google Health">
             <CardHeader
@@ -254,8 +267,9 @@ export function HealthOverviewGrid({
             )}
           </Card>
         </div>
-
-        {/* 3. VFC y FC en reposo (c2) */}
+</Expandable>
+<Expandable kind="tile" title="VFC" value={lastHrv ? Math.round(lastHrv.value) : "—"} unit={lastHrv ? "ms" : null} stale={lastHrv?.label} visual={<TileSpark values={dualData.slice(-14).map((x) => x.hrv)} color="var(--hrv)" />}>
+{/* 3. VFC y FC en reposo (c2) */}
         <div className="c2 min-w-0">
           <Card className="h-full min-w-0" source="Google Health">
             <CardHeader title="VFC y FC en reposo" right={<Chip>30 días</Chip>} />
@@ -283,8 +297,9 @@ export function HealthOverviewGrid({
             )}
           </Card>
         </div>
-
-        {/* 4. FC en reposo (1 col) */}
+</Expandable>
+<Expandable kind="tile" title="FC en reposo" value={lastRhr ? Math.round(lastRhr.value) : "—"} unit={lastRhr ? "lpm" : null} stale={lastRhr?.label} onOpen={() => setOpenDetail({ metric: RHR_METRIC, card: rhrCard })} visual={<TileSpark values={dualData.slice(-14).map((x) => x.rhr)} color="var(--hr)" />}>
+{/* 4. FC en reposo (1 col) */}
         <div className="min-w-0">
           <Card
             as="button"
@@ -310,8 +325,9 @@ export function HealthOverviewGrid({
             </div>
           </Card>
         </div>
-
-        {/* 5. Estrés diario (1 col) */}
+</Expandable>
+<Expandable kind="tile" title="Estrés" value={lastStress ? lastStress.value : "—"} unit={lastStress && !lastStress.label ? "de 100" : null} stale={lastStress?.label} onOpen={() => setOpenDetail({ metric: STRESS_METRIC, card: stressTrend })} visual={<TileBar pct={lastStress?.value || 0} color="var(--strain)" />}>
+{/* 5. Estrés diario (1 col) */}
         <div className="min-w-0">
           <Card
             as="button"
@@ -347,6 +363,7 @@ export function HealthOverviewGrid({
             </div>
           </Card>
         </div>
+</Expandable>
       </div>
 
       {openDetail && (

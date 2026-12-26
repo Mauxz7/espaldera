@@ -4,7 +4,7 @@ import { DEFAULT_HABIT_DEFS, isHabitDone, reqDone, optDone, getHabitIcon } from 
 import { isMissedYesterday } from "../lib/habitStats.js";
 import { toggleHabitForDate, toggleHabitMiniForDate, adjustHabitCountForDate } from "../lib/habits.js";
 
-export function HabitItem({ hb, bonus, code, value, on, miniOn, missedYesterday, onToggle, onToggleMini, onAdjust }) {
+export function HabitItem({ hb, bonus, code, value, on, miniOn, missedYesterday, missedText = "Ayer fallaste: hoy no lo dejes pasar", onToggle, onToggleMini, onAdjust }) {
   const Icon = getHabitIcon(hb);
   const fullOn = Boolean(on);
   const miniOnly = !fullOn && Boolean(miniOn);
@@ -66,7 +66,7 @@ export function HabitItem({ hb, bonus, code, value, on, miniOn, missedYesterday,
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium leading-snug">{hb.label}</div>
           {hasAfter && <div className="text-xs text-muted">{hb.after.trim()}</div>}
-          {showMissed && <div className="mt-0.5 text-xs font-medium text-warn">Ayer fallaste: hoy no lo dejes pasar</div>}
+          {showMissed && missedText && <div className="mt-0.5 text-xs font-medium text-warn">{missedText}</div>}
           {miniOnly && hasMini && <div className="mt-0.5 text-xs text-muted">2 min: {hb.mini.trim()}</div>}
           <div className="mt-1.5 flex items-center gap-2">
             <div className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface3 p-0.5">
@@ -113,7 +113,7 @@ export function HabitItem({ hb, bonus, code, value, on, miniOn, missedYesterday,
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium leading-snug">{hb.label}</span>
           {hasAfter && <span className="block text-xs text-muted">{hb.after.trim()}</span>}
-          {showMissed && <span className="mt-0.5 block text-xs font-medium text-warn">Ayer fallaste: hoy no lo dejes pasar</span>}
+          {showMissed && missedText && <span className="mt-0.5 block text-xs font-medium text-warn">{missedText}</span>}
           {miniOnly && hasMini && <span className="mt-0.5 block text-xs text-muted">2 min: {hb.mini.trim()}</span>}
         </span>
       </button>
@@ -151,6 +151,11 @@ export function HabitsMini({ habits, setHabits, habitDefs, dateKey = null, onMut
   const o = optDone(h, optDefs);
   const pct = reqDefs.length ? Math.round((r / reqDefs.length) * 100) : 0;
 
+  // Con varios fallos de ayer basta un aviso arriba; cada fila conserva su marca de color.
+  const missedPending = isToday
+    ? reqDefs.filter((hb) => !isHabitDone(hb, h[hb.id]) && !(h._mini && h._mini[hb.id]) && isMissedYesterday(hb, habits, todayKey)).length
+    : 0;
+
   const renderItem = (hb, bonus, code) => {
     const val = h[hb.id];
     const full = isHabitDone(hb, val);
@@ -166,6 +171,7 @@ export function HabitsMini({ habits, setHabits, habitDefs, dateKey = null, onMut
         on={full}
         miniOn={miniOn}
         missedYesterday={missedYesterday}
+        missedText={missedPending > 1 ? null : undefined}
         onToggle={() => toggle(hb)}
         onToggleMini={() => toggleMini(hb)}
         onAdjust={(delta) => adjust(hb, delta)}
@@ -183,6 +189,7 @@ export function HabitsMini({ habits, setHabits, habitDefs, dateKey = null, onMut
         <div className="mb-2.5 h-1.5 overflow-hidden rounded-full bg-surface2">
           <div className="h-full rounded-full bg-good transition-all duration-500" style={{ width: `${pct}%` }} />
         </div>
+        {missedPending > 1 && <p className="mb-2 text-xs font-medium text-warn">Ayer fallaste los {missedPending} marcados: hoy no los dejes pasar</p>}
         <div className="divide-y divide-line">
           {reqDefs.map((hb, i) => renderItem(hb, false, `O${i + 1}`))}
         </div>

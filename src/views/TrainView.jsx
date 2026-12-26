@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Check, Zap, BatteryLow, Trophy, Watch, Play, Flag, Dumbbell, Link2, Plus } from "lucide-react";
+import { Check, Zap, BatteryLow, ChevronDown, ChevronRight, MoreHorizontal, Sparkles, Trophy, Watch, Play, Flag, Dumbbell, Link2, Plus } from "lucide-react";
 import { dkey, pruneDays } from "../lib/dates.js";
 import { usePersisted } from "../lib/storage.js";
 import { MAIN, DEFAULT_WEEK_TARGETS, countMainCodes } from "../lib/planner.js";
@@ -44,7 +44,11 @@ import { TrainRecommendation } from "../components/TrainRecommendation.jsx";
 import { WeeklySetsCard, WeeklyE1rmCard, WeeklyVolumeCard } from "../components/WeeklyProgressCard.jsx";
 import { RunCoachCard } from "../components/RunCoachCard.jsx";
 import { computeRunCoach } from "../lib/runCoach.js";
-import { weeklyStrengthProgress } from "../lib/weeklyProgress.js";
+import { weeklyStrengthProgress, normalizeE1rmSeries } from "../lib/weeklyProgress.js";
+import { RoutineList, ExerciseSheet } from "../components/RoutineCompact.jsx";
+import { SheetDialog } from "../components/SheetDialog.jsx";
+import { Tile, TileBar, TileColumns, TileSpark } from "../components/Tile.jsx";
+import { useMedia } from "../lib/useMedia.js";
 import { trainHeadline, calendarHeadline } from "../lib/headlines.js";
 import { buildCalendarMonth, shiftMonth } from "../lib/calendarMonth.js";
 import { fromKey } from "../lib/dates.js";
@@ -104,8 +108,14 @@ export function TrainView({
   runSymptoms: runSymptomsProp = undefined,
   setRunSymptoms: setRunSymptomsProp = null,
   onInspectWorkout = null,
+  onRoutineOpen = null,
 }) {
   const today = dkey();
+  const compact = useMedia("(max-width: 767px)");
+  const [openExId, setOpenExId] = useState(null); // ejercicio abierto en su ventana (celular)
+  // La rutina sale cerrada para no tapar el progreso semanal; null = automático (abierta si vas a medias).
+  const [listOpen, setListOpen] = useState(null);
+  const [sheet, setSheet] = useState(null); // options | rec | sets | volume | e1rm | run
   const [localSubTab, setLocalSubTab] = useState("routine"); // "routine" | "calendar"
   const subTab = controlledSubTab ?? localSubTab;
   const setSubTab = onChangeSubTab || setLocalSubTab;
@@ -428,6 +438,7 @@ export function TrainView({
   // Acciones de edición diaria de rutinas (añadir/quitar ejercicio, series extra, calentamiento y notas)
   const handleAddRoutineExercises = (ids) => {
     if (isFree || !Array.isArray(ids) || !ids.length) return;
+    setListOpen(true);
     setRoutineExtras((prev) => addExercisesToRoutineDay(prev, {
       date: today,
       rid,
@@ -764,6 +775,7 @@ export function TrainView({
     }
   };
   const activeHead = subTab === "calendar" ? calendarHead : trainHead;
+  useEffect(() => { setOpenExId(null); setSheet(null); setListOpen(null); }, [rid]);
   // La rutina elegida siempre queda a la vista en la tira de rutinas (en el teléfono se sale por la derecha).
   useEffect(() => {
     const el = document.querySelector('[data-routine-chip][aria-pressed="true"]');
@@ -775,16 +787,228 @@ export function TrainView({
     if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [rid, activeVariantId]);
 
+  // Tarjeta completa de un ejercicio: en la lista (iPad y Mac) o dentro de su ventana (celular).
+  const renderExercise = (item, inSheet = false) => {
+    const { ex, alt, n, extraSets: exExtra, done: doneArr, series: exSeries, warmups, note, noteTarget, noteAliases, currentLoad, last, skipped } = item;
+    return (
+      <ExerciseCard
+      key={ex.id + week}
+      ex={ex}
+      alt={alt}
+      week={week}
+      extraSets={exExtra}
+      done={doneArr}
+      skipped={skipped}
+      series={exSeries}
+      warmups={warmups}
+      note={note}
+      onToggle={(i, count) => toggle(ex, i, count)}
+      onSaveSet={(i, reps, load, count) => saveSet(ex, i, reps, load, count)}
+      onSaveWarmup={(wuIdx, reps, load) => saveWarmup(ex, wuIdx, reps, load)}
+      onRemoveWarmup={(wuIdx) => removeWarmup(ex, wuIdx)}
+      onConvertSetToWarmup={(workIdx, reps, load, count) => convertWorkingToWarmup(ex, workIdx, reps, load, count)}
+      onConvertWarmupToWorking={(wuIdx, reps, load, count) => convertWarmupToWorking(ex, wuIdx, reps, load, count)}
+      onAddExtraSet={() => handleAddExtraSet(ex.id)}
+      onRemoveExtraSet={() => handleRemoveExtraSet(ex, n)}
+      onRemoveAdded={ex.addedToday ? () => handleRemoveAddedExercise(ex.id) : undefined}
+      onSaveNote={(text) => handleSaveNote(noteTarget, noteAliases, text)}
+      onSwap={() => setSwapFor(ex.id)}
+      onDirectSwap={(altId) => setSwap(ex.id, altId)}
+      onRevert={() => setSwap(ex.id, null)}
+      onSkip={() => { toggleSkip(ex.id); if (inSheet && !skipped) setOpenExId(null); }}
+      load={currentLoad}
+      onLoad={(v) => setLoad(ex.id, v)}
+      last={last}
+      onFocus={() => { setOpenExId(null); openMode(ex.id); }}
+      onStartRest={startTimer}
+      inSheet={inSheet}
+    />
+    );
+  };
+
+  const variantTabs = variants.length > 1 && (
+            <div role="tablist" aria-label="Variantes de rutina" onKeyDown={handleVariantKeyDown} className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
+              {variants.map((v) => {
+                const active = v.id === activeVariantId;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    role="tab"
+                    data-variant-id={v.id}
+                    aria-selected={active}
+                    tabIndex={active ? 0 : -1}
+                    onClick={() => pickVariant(v.id)}
+                    className={`shrink-0 rounded-xl px-3.5 py-2 text-left text-xs transition ${
+                      active
+                        ? "bg-accent/12 text-fg"
+                        : "bg-surface2 text-muted hover:bg-line hover:text-fg"
+                    }`}
+                  >
+                    <div className={`whitespace-nowrap font-semibold ${active ? "text-accent" : ""}`}>{v.label}</div>
+                    <div className="whitespace-nowrap text-[11px] text-muted">~{v.minutes} min</div>
+                  </button>
+                );
+              })}
+            </div>
+          );
+
+  const sessionActions = (
+    <>
+          {done > 0 && (
+            <button onClick={finish} className="mt-2.5 mr-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-surface2 px-4 py-1.5 text-xs font-semibold text-fg transition-colors hover:bg-line">
+              <Flag size={14} />Terminar y ver resumen
+            </button>
+          )}
+          {logged ? (
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+              <StatusDot tone="good">Sesión registrada hoy: {routineById(logged.r, undefined, logged.v).name}</StatusDot>
+              <button onClick={() => { if (logged.r === "d3") setRunLevel((prev) => undoRunSession(prev, today)); setLog((l) => { const n = { ...l }; delete n[today]; return n; }); }} className="rounded-full px-3 py-1.5 text-xs text-muted hover:bg-surface2 hover:text-fg">Quitar registro</button>
+            </div>
+          ) : (
+            <button onClick={registerSession} className="mt-2.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-good/12 px-4 py-1.5 text-xs font-semibold text-good transition-colors hover:bg-good/20">
+              <Check size={14} />Ya la hice: registrar sesión de hoy
+            </button>
+          )}
+    </>
+  );
+
+  const showList = listOpen ?? (done > 0 && done < total);
+  const exercisesVisible = subTab === "routine" && (isFree || showList);
+  useEffect(() => { onRoutineOpen?.(exercisesVisible); }, [exercisesVisible, onRoutineOpen]);
+  const listToggle = (
+    <button type="button" onClick={() => setListOpen(!showList)} aria-expanded={showList} className={btnCls("ghost", "w-full")}>
+      {showList ? "Ocultar los ejercicios" : `Ver los ${items.length} ejercicios`}
+      <ChevronDown size={17} className={`transition-transform ${showList ? "rotate-180" : ""}`} aria-hidden="true" />
+    </button>
+  );
+
+  // ───────── Versión compacta (celular) ─────────
+  const openEx = openExId ? items.find((it) => it.ex.id === openExId) : null;
+  const recDiffers = rec && rec.kind !== "done" && rec.rid !== rid;
+  const recRoutine = rec && rec.rid ? routineById(rec.rid, activeRunLevel, resolveVariantId(rec.rid, routineVariants)) : null;
+  const strength = useMemo(() => normalizeE1rmSeries(weeklyProg), [weeklyProg]);
+  const progressTiles = () => {
+    const weeks = Array.isArray(weeklyProg?.weeks) ? weeklyProg.weeks : [];
+    const maxSets = Math.max(1, ...weeks.map((w) => w.hardSets || 0));
+    const best = strength.bestLift;
+    const tons = (weeklyProg?.current?.tonnageKg || 0) / 1000;
+    const open = (id) => ({ onClick: () => setSheet(id), "aria-haspopup": "dialog" });
+    return (
+      <div className="tile-grid">
+        <div className="is-half min-w-0">
+          <Tile title="Series" value={weeklyProg?.current?.hardSets || 0} unit="esta semana" {...open("sets")}>
+            <TileColumns items={weeks.map((w, i) => ({ key: w.mk, pct: ((w.hardSets || 0) / maxSets) * 100, color: i === weeks.length - 1 ? "var(--accent)" : "var(--fill)" }))} />
+          </Tile>
+        </div>
+        <div className="is-half min-w-0">
+          <Tile title="Volumen" value={tons.toFixed(1).replace(".", ",")} unit="toneladas" {...open("volume")}>
+            <TileSpark values={weeks.map((w) => w.tonnageKg)} />
+          </Tile>
+        </div>
+        <div className={`min-w-0 ${rid === "d3" ? "is-half" : "is-wide"}`}>
+          <Tile title="Fuerza, 1RM" value={best ? `${best.pctChange > 0 ? "+" : ""}${Math.round(best.pctChange)} %` : "—"} {...open("e1rm")}>
+            <span className="truncate">{best ? best.label : "Faltan más semanas"}</span>
+          </Tile>
+        </div>
+        {rid === "d3" && (
+          <div className="is-half min-w-0">
+            <Tile title="Plan 10K" value={runCoach.bestKm || 0} unit="de 10 km" {...open("run")}>
+              <TileBar pct={(runCoach.bestKm || 0) * 10} color="var(--run)" />
+            </Tile>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const compactRoutine = () => (
+    <div className="space-y-3">
+      {recDiffers && (
+        <button type="button" onClick={() => setSheet("rec")} aria-haspopup="dialog" className="card flex min-h-[48px] w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm">
+          <Sparkles size={16} className="shrink-0 text-good" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-muted">Hoy te conviene <b className="font-semibold text-fg">{recRoutine.short}</b></span>
+          <ChevronRight size={16} className="shrink-0 text-faint" aria-hidden="true" />
+        </button>
+      )}
+      <div className="card p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-[21px] font-semibold leading-tight tracking-[-0.02em]">{routine.name}</h2>
+            <p className="mt-0.5 text-[13px] text-muted">~{routine.minutes} min, sesión {weekDoneCount} de {weekTotalTarget} hecha</p>
+            {rid === "d3" && (
+              <p className="mt-0.5 text-[13px] font-medium text-run">{runCoach.next.kind === "long" ? "Larga" : "Base"} de {runCoach.next.totalMin} min, pulso ≈ 140, máx. 150</p>
+            )}
+          </div>
+          <button type="button" onClick={() => setSheet("options")} aria-haspopup="dialog" aria-label="Opciones de la rutina" className="-mr-1 -mt-1 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface2 text-fg">
+            <MoreHorizontal size={20} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="mt-3 flex items-center gap-3">
+          <ProgressBar value={progress} />
+          <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">{done}/{total}</span>
+        </div>
+        <button type="button" onClick={() => openMode()} disabled={!activeItems.length} className={btnCls("primary", "mt-3 w-full")}>
+          <Play size={17} fill="currentColor" />Modo entreno
+        </button>
+        {sessionActions}
+      </div>
+      {listToggle}
+      {showList && <RoutineList groups={groupedItems} onOpen={setOpenExId} />}
+      <p className="px-1 pt-1 text-sm text-muted">{trainHead.lead} {trainHead.accent}</p>
+      {progressTiles()}
+    </div>
+  );
+
+  const SHEET_TITLE = { options: routine?.name, rec: "Recomendado hoy", sets: "Series por músculo", volume: "Volumen semanal", e1rm: "Fuerza, 1RM estimado", run: "Plan 10K" };
+  const compactSheets = () => (
+    <>
+      {openEx && (
+        <ExerciseSheet items={items} exId={openExId} onChange={setOpenExId} timer={timer} onClearTimer={setTimer ? () => setTimer(null) : null} onClose={() => setOpenExId(null)}>
+          <div key={`${openExId}-${week}`}>{renderExercise(openEx, true)}</div>
+        </ExerciseSheet>
+      )}
+      {sheet && (
+        <SheetDialog key={sheet} title={SHEET_TITLE[sheet]} onClose={() => setSheet(null)}>
+          {sheet === "options" ? (
+            <div className="space-y-2.5">
+              <p className="text-sm text-muted">{routine.focus}</p>
+              {variantTabs}
+              <button type="button" onClick={() => { setSheet(null); setPickerOpen(true); }} className={btnCls("ghost", "w-full")}><Plus size={17} className="text-accent" />Añadir ejercicio a hoy</button>
+              {!fitbitShortcut.hidden && (
+                <a href={buildFitbitShortcutUrl(fitbitShortcut.name)} className={btnCls("ghost", "w-full")}><Watch size={17} className="text-accent" />Empezar con Fitbit</a>
+              )}
+              <button type="button" onClick={() => { setSheet(null); openWarmup(); }} className={btnCls("ghost", "w-full")}><Zap size={17} className="text-accent" />Modo Arranque (5 min)</button>
+            </div>
+          ) : (
+            <div className="sheet-block">
+              {sheet === "rec" && <TrainRecommendation rec={rec} rid={rid} plannedRid={plannedRid} routineVariants={routineVariants} runLevel={activeRunLevel} onPick={(id) => { setSheet(null); setRid(id); }} />}
+              {sheet === "sets" && <WeeklySetsCard progress={weeklyProg} />}
+              {sheet === "volume" && <WeeklyVolumeCard progress={weeklyProg} />}
+              {sheet === "e1rm" && <WeeklyE1rmCard progress={weeklyProg} bodyKg={bodyKg} />}
+              {sheet === "run" && <RunCoachCard coach={runCoach} symptoms={runSymptoms} onToggleSymptoms={toggleRunSymptoms} onInspectRun={onInspectWorkout ? (date) => onInspectWorkout({ date, kind: "run" }) : null} />}
+            </div>
+          )}
+        </SheetDialog>
+      )}
+    </>
+  );
+
   return (
     <div>
-      <div className="min-w-0 space-y-5">
-        <ScreenHeadline
+      <div className={`min-w-0 ${compact ? "space-y-3" : "space-y-5"}`}>
+        {compact ? (
+          <div className="px-1">
+            <p className="text-sm text-muted">Semana {week}, {bw.label.toLowerCase()}</p>
+            <h1 className="text-[24px] leading-[1.12] tracking-[-0.02em] text-fg">{subTab === "calendar" ? `${calendarHead.lead} ${calendarHead.accent || ""}` : "Entreno"}</h1>
+          </div>
+        ) : <ScreenHeadline
           eyebrow={subTab === "calendar" ? "Entreno · calendario" : `Entreno · Semana ${week} · ${bw.label}`}
           lead={activeHead.lead}
           accent={activeHead.accent}
           facts={activeHead.facts}
           emptyNote={activeHead.emptyNote}
-        />
+        />}
 
         <div role="tablist" aria-label="Vistas de entreno" onKeyDown={handleTrainSubTabKeyDown} className="no-scrollbar flex gap-0.5 overflow-x-auto border-b border-line sm:gap-1">
           <button
@@ -831,9 +1055,9 @@ export function TrainView({
 
         <div role="tabpanel" aria-labelledby="train-tab-routine" hidden={subTab !== "routine"}>
           {subTab === "routine" && (
-          <div className="space-y-5">
+          <div className={compact ? "space-y-3" : "space-y-5"}>
 
-        <TrainRecommendation rec={rec} rid={rid} plannedRid={plannedRid} routineVariants={routineVariants} runLevel={activeRunLevel} onPick={setRid} />
+        {!compact && <TrainRecommendation rec={rec} rid={rid} plannedRid={plannedRid} routineVariants={routineVariants} runLevel={activeRunLevel} onPick={setRid} />}
 
         <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
           {ROUTINES.map((r) => {
@@ -901,7 +1125,7 @@ export function TrainView({
             onFinish={finish}
             startTimer={startTimer}
           />
-        ) : (
+        ) : compact ? compactRoutine() : (
           <>
             <Card glow={logged && logged.r === rid ? "good" : routine.low ? "cool" : "accent"} source="Shift">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -938,32 +1162,7 @@ export function TrainView({
             </div>
           </div>
 
-          {variants.length > 1 && (
-            <div role="tablist" aria-label="Variantes de rutina" onKeyDown={handleVariantKeyDown} className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
-              {variants.map((v) => {
-                const active = v.id === activeVariantId;
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    role="tab"
-                    data-variant-id={v.id}
-                    aria-selected={active}
-                    tabIndex={active ? 0 : -1}
-                    onClick={() => pickVariant(v.id)}
-                    className={`shrink-0 rounded-xl px-3.5 py-2 text-left text-xs transition ${
-                      active
-                        ? "bg-accent/12 text-fg"
-                        : "bg-surface2 text-muted hover:bg-line hover:text-fg"
-                    }`}
-                  >
-                    <div className={`whitespace-nowrap font-semibold ${active ? "text-accent" : ""}`}>{v.label}</div>
-                    <div className="whitespace-nowrap text-[11px] text-muted">~{v.minutes} min</div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          {variantTabs}
 
           <div className="mt-4 flex items-center gap-3">
             <ProgressBar value={progress} />
@@ -974,24 +1173,11 @@ export function TrainView({
               {skippedCount === 1 ? "1 bloque saltado hoy." : `${skippedCount} bloques saltados hoy.`}
             </div>
           )}
-          {done > 0 && (
-            <button onClick={finish} className="mt-2.5 mr-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-surface2 px-4 py-1.5 text-xs font-semibold text-fg transition-colors hover:bg-line">
-              <Flag size={14} />Terminar y ver resumen
-            </button>
-          )}
-          {logged ? (
-            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
-              <StatusDot tone="good">Sesión registrada hoy: {routineById(logged.r, undefined, logged.v).name}</StatusDot>
-              <button onClick={() => { if (logged.r === "d3") setRunLevel((prev) => undoRunSession(prev, today)); setLog((l) => { const n = { ...l }; delete n[today]; return n; }); }} className="rounded-full px-3 py-1.5 text-xs text-muted hover:bg-surface2 hover:text-fg">Quitar registro</button>
-            </div>
-          ) : (
-            <button onClick={registerSession} className="mt-2.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-good/12 px-4 py-1.5 text-xs font-semibold text-good transition-colors hover:bg-good/20">
-              <Check size={14} />Ya la hice: registrar sesión de hoy
-            </button>
-          )}
+          {sessionActions}
         </Card>
 
-            <div className="grid gap-3 2xl:grid-cols-2">
+            {listToggle}
+            {showList && <div className="grid gap-3 2xl:grid-cols-2">
               {groupedItems.map((group) => {
                 if (group.kind === "superset") {
                   const blocksLabel = group.items.map((it) => it.ex.block).join(" ↔ ");
@@ -1010,80 +1196,15 @@ export function TrainView({
                         </span>
                       </div>
                       <div className="grid gap-3 lg:grid-cols-2">
-                        {group.items.map(({ ex, alt, n, extraSets: exExtra, done: doneArr, series: exSeries, warmups, note, noteTarget, noteAliases, currentLoad, last, skipped }) => (
-                          <ExerciseCard
-                            key={ex.id + week}
-                            ex={ex}
-                            alt={alt}
-                            week={week}
-                            extraSets={exExtra}
-                            done={doneArr}
-                            skipped={skipped}
-                            series={exSeries}
-                            warmups={warmups}
-                            note={note}
-                            onToggle={(i, count) => toggle(ex, i, count)}
-                            onSaveSet={(i, reps, load, count) => saveSet(ex, i, reps, load, count)}
-                            onSaveWarmup={(wuIdx, reps, load) => saveWarmup(ex, wuIdx, reps, load)}
-                            onRemoveWarmup={(wuIdx) => removeWarmup(ex, wuIdx)}
-                            onConvertSetToWarmup={(workIdx, reps, load, count) => convertWorkingToWarmup(ex, workIdx, reps, load, count)}
-                            onConvertWarmupToWorking={(wuIdx, reps, load, count) => convertWarmupToWorking(ex, wuIdx, reps, load, count)}
-                            onAddExtraSet={() => handleAddExtraSet(ex.id)}
-                            onRemoveExtraSet={() => handleRemoveExtraSet(ex, n)}
-                            onRemoveAdded={ex.addedToday ? () => handleRemoveAddedExercise(ex.id) : undefined}
-                            onSaveNote={(text) => handleSaveNote(noteTarget, noteAliases, text)}
-                            onSwap={() => setSwapFor(ex.id)}
-                            onDirectSwap={(altId) => setSwap(ex.id, altId)}
-                            onRevert={() => setSwap(ex.id, null)}
-                            onSkip={() => toggleSkip(ex.id)}
-                            load={currentLoad}
-                            onLoad={(v) => setLoad(ex.id, v)}
-                            last={last}
-                            onFocus={() => openMode(ex.id)}
-                            onStartRest={startTimer}
-                          />
-                        ))}
+                        {group.items.map((it) => renderExercise(it))}
                       </div>
                     </section>
                   );
                 }
-                const { ex, alt, n, extraSets: exExtra, done: doneArr, series: exSeries, warmups, note, noteTarget, noteAliases, currentLoad, last, skipped } = group.item;
-                return (
-                  <ExerciseCard
-                    key={ex.id + week}
-                    ex={ex}
-                    alt={alt}
-                    week={week}
-                    extraSets={exExtra}
-                    done={doneArr}
-                    skipped={skipped}
-                    series={exSeries}
-                    warmups={warmups}
-                    note={note}
-                    onToggle={(i, count) => toggle(ex, i, count)}
-                    onSaveSet={(i, reps, load, count) => saveSet(ex, i, reps, load, count)}
-                    onSaveWarmup={(wuIdx, reps, load) => saveWarmup(ex, wuIdx, reps, load)}
-                    onRemoveWarmup={(wuIdx) => removeWarmup(ex, wuIdx)}
-                    onConvertSetToWarmup={(workIdx, reps, load, count) => convertWorkingToWarmup(ex, workIdx, reps, load, count)}
-                    onConvertWarmupToWorking={(wuIdx, reps, load, count) => convertWarmupToWorking(ex, wuIdx, reps, load, count)}
-                    onAddExtraSet={() => handleAddExtraSet(ex.id)}
-                    onRemoveExtraSet={() => handleRemoveExtraSet(ex, n)}
-                    onRemoveAdded={ex.addedToday ? () => handleRemoveAddedExercise(ex.id) : undefined}
-                    onSaveNote={(text) => handleSaveNote(noteTarget, noteAliases, text)}
-                    onSwap={() => setSwapFor(ex.id)}
-                    onDirectSwap={(altId) => setSwap(ex.id, altId)}
-                    onRevert={() => setSwap(ex.id, null)}
-                    onSkip={() => toggleSkip(ex.id)}
-                    load={currentLoad}
-                    onLoad={(v) => setLoad(ex.id, v)}
-                    last={last}
-                    onFocus={() => openMode(ex.id)}
-                    onStartRest={startTimer}
-                  />
-                );
+                return renderExercise(group.item);
               })}
-            </div>
-            <div className="flex justify-center pt-1">
+            </div>}
+            {showList && <div className="flex justify-center pt-1">
               <button
                 type="button"
                 onClick={() => setPickerOpen(true)}
@@ -1091,7 +1212,7 @@ export function TrainView({
               >
                 <Plus size={17} className="text-accent" />Añadir ejercicio a hoy
               </button>
-            </div>
+            </div>}
             <div className="bento-grid">
               <div className="c2 min-w-0">
                 <WeeklySetsCard progress={weeklyProg} />
@@ -1118,6 +1239,7 @@ export function TrainView({
           </div>
           )}
         </div>
+        {compact && !isFree && subTab === "routine" && compactSheets()}
         {mode && !isFree && activeItems.length > 0 && (
           <WorkoutMode
             key={`${rid}:${activeVariantId || "base"}`}

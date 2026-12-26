@@ -229,6 +229,7 @@ export function ExerciseCard({
   onSaveNote,
   onFocus,
   onStartRest,
+  inSheet = false, // la ventana ya muestra el bloque y el nombre
 }) {
   const [tipsOpen, setTipsOpen] = useState(false);
   const [editorState, setEditorState] = useState(null); // { kind: "work" | "warmup", index: number, isNew?: boolean }
@@ -434,10 +435,10 @@ export function ExerciseCard({
   return (
     <Card as="article" className={`transition-colors ${complete ? "ring-1 ring-inset ring-good/35" : alt ? "ring-1 ring-inset ring-cool/35" : ""}`}>
       <div className="flex items-start gap-3">
-        <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl font-mono text-base font-bold ${complete ? "bg-good/12 text-good" : "bg-surface2 text-accent"}`}>{ex.block}</div>
+        {!inSheet && <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl font-mono text-base font-bold ${complete ? "bg-good/12 text-good" : "bg-surface2 text-accent"}`}>{ex.block}</div>}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <h3 className="text-base font-semibold leading-snug text-fg">{ex.name}</h3>
+            {!inSheet && <h3 className="text-base font-semibold leading-snug text-fg">{ex.name}</h3>}
             {original.addedToday && <Chip tone="accent">Añadido hoy</Chip>}
           </div>
           {alt && (
