@@ -237,7 +237,7 @@ function RecoverySheetBody({ day, series14 }) {
   const rec = day?.recovery || {};
   const score = typeof rec.score === "number" ? rec.score : null;
   const tone = recoveryTone(score);
-  const toneTextCls = tone === "good" ? "text-good" : tone === "accent" ? "text-accent" : tone === "warn" ? "text-warn" : "text-muted";
+  const toneTextCls = tone === "good" ? "text-good" : tone === "warn" ? "text-warn" : tone === "bad" ? "text-bad" : "text-muted";
   const bm = rec.biomarkers || {};
 
   const modeChip = rec.mode === "biometric"

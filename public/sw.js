@@ -14,8 +14,9 @@ const CORE = [
   "./apple-touch-icon.png",
   "./marco.html",
   "./marco.js",
-  "./fonts/manrope-latin-wght-normal.woff2",
-  "./fonts/manrope-latin-ext-wght-normal.woff2",
+  "./fonts/barlow-latin-500-normal.woff2",
+  "./fonts/barlow-latin-600-normal.woff2",
+  "./fonts/barlow-latin-700-normal.woff2",
 ];
 
 self.addEventListener("install", (e) => {

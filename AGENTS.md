@@ -62,7 +62,7 @@ npm run serve
 - **Persistencia:** todo estado que deba sobrevivir usa `usePersisted(clave, valorInicial)`. Si la clave debe viajar entre dispositivos, agrégala a `SYNC_KEYS` en `src/lib/storage.js`. Los objetos por fecha se recortan con `pruneDays`.
 - **Sincronización:** `src/lib/storage.js` es delicado (mezcla por clave, gana el cambio más reciente). No lo modifiques salvo que tu tarea lo pida, y si lo haces amplía `tests/sync.test.mjs`.
 - **Lógica pura aparte:** cálculos y reglas van en `src/lib/*.js` sin JSX y con pruebas en `tests/`. Los componentes solo muestran.
-- **Estilo:** Tailwind con los colores del tema (`bg-surface`, `text-muted`, `text-accent`, `text-good`, `text-warn`, `text-cool`). Solo tema oscuro. Iconos de `lucide-react`.
+- **Estilo:** Tailwind con los colores del tema (`bg-surface`, `text-muted`, `text-accent`, `text-good`, `text-warn`, `text-cool`). Modo claro y oscuro automáticos según el dispositivo: usa siempre los tokens del tema, nunca colores fijos (reglas en `DISENO.md`). Iconos de `lucide-react`.
 - **Móvil primero:** debe verse bien a 375 px de ancho sin desplazamiento horizontal, y respetar las áreas seguras del iPhone (clases `.page-main`, `.bottom-nav`, `.timer-dock`).
 - **Gráficas (Recharts):** usa `isAnimationActive={false}`; para mezclar barras y líneas usa `ComposedChart`.
 - **Sin dependencias nuevas** salvo que la tarea lo justifique; cada una pesa en la descarga del teléfono.

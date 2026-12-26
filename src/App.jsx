@@ -470,6 +470,14 @@ export default function App() {
     return () => document.removeEventListener("pointermove", onMove);
   }, []);
 
+  // La luz del fondo sigue a la recuperación de hoy: cálida cuando es baja.
+  const recoveryToday = bevelHistory?.byDate?.[today]?.recovery;
+  const lowRecovery = typeof recoveryToday?.score === "number" && recoveryToday.mode !== "missing" && recoveryToday.score < 34;
+  useEffect(() => {
+    if (lowRecovery) document.documentElement.dataset.luz = "baja";
+    else delete document.documentElement.dataset.luz;
+  }, [lowRecovery]);
+
   const rem = useHabitReminders(habitDefs, habits[today] || {});
 
   return (
@@ -489,10 +497,10 @@ export default function App() {
             <button
               key={t.id}
               type="button"
-              onClick={() => { if (t.id === "train") { setTrainRid(null); setTrainSubTab("routine"); } setTab(t.id); }}
+              onClick={() => { if (t.id === "train") { setTrainRid(null); setTrainSubTab("routine"); } setTab(t.id); window.scrollTo(0, 0); }}
               aria-label={t.label}
               aria-current={on ? "page" : undefined}
-              className={`nav-item relative grid h-11 w-11 place-items-center rounded-full transition-colors ${on ? "bg-fg text-accentInk" : "text-muted hover:bg-surface hover:text-fg"}`}
+              className={`nav-item relative grid h-11 w-11 place-items-center rounded-full transition-colors ${on ? "bg-accent text-accentInk" : "text-muted hover:bg-surface hover:text-fg"}`}
             >
               <Icon size={20} aria-hidden="true" />
               <span className="nav-tip" aria-hidden="true">{t.label}</span>
@@ -503,7 +511,7 @@ export default function App() {
       </nav>
 
       <main className="page-main min-w-0 flex-1">
-        <header className="mb-3 flex items-center justify-between md:hidden">
+        <header className="mb-1.5 flex items-center justify-between md:hidden">
           <div className="text-[15px] font-bold tracking-tight text-muted">Shift</div>
           <SyncBadge />
         </header>
@@ -517,8 +525,8 @@ export default function App() {
         </div>
       </main>
 
-      <nav aria-label="Navegación principal" className="bottom-nav fixed inset-x-0 bottom-0 z-30 border-t border-line bg-nav md:hidden">
-        <div className="grid grid-cols-5 px-1.5 py-1.5">
+      <nav aria-label="Navegación principal" className="bottom-nav fixed z-30 md:hidden">
+        <div className="grid grid-cols-5 p-[5px]">
           {TABS.map((t) => {
             const Icon = t.icon;
             const on = tab === t.id;
@@ -526,13 +534,11 @@ export default function App() {
               <button
                 key={t.id}
                 type="button"
-                onClick={() => { if (t.id === "train") { setTrainRid(null); setTrainSubTab("routine"); } setTab(t.id); }}
+                onClick={() => { if (t.id === "train") { setTrainRid(null); setTrainSubTab("routine"); } setTab(t.id); window.scrollTo(0, 0); }}
                 aria-current={on ? "page" : undefined}
-                className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 py-0.5 text-[10.5px] transition-colors ${on ? "font-semibold text-fg" : "font-medium text-muted"}`}
+                className={`flex min-h-[50px] flex-col items-center justify-center gap-0.5 rounded-full text-[12px] font-semibold transition-colors ${on ? "nav-on text-accent" : "text-muted"}`}
               >
-                <span className={`grid h-9 w-9 place-items-center rounded-full transition-colors ${on ? "bg-fg text-accentInk" : ""}`}>
-                  <Icon size={20} aria-hidden="true" />
-                </span>
+                <Icon size={20} aria-hidden="true" />
                 <span>{t.label}</span>
               </button>
             );
@@ -540,7 +546,7 @@ export default function App() {
         </div>
       </nav>
 
-      <RestTimer timer={timer} setTimer={setTimer} />
+      <RestTimer timer={timer} setTimer={setTimer} quiet={tab === "home"} />
       {warmup && <WarmupSheet onClose={() => setWarmup(false)} />}
       {mealSheetOpen && (
         <MealLogSheet

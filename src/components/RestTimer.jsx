@@ -11,7 +11,8 @@ import {
   shouldFireTimerFinish,
 } from "../lib/timerSound.js";
 
-export function RestTimer({ timer, setTimer }) {
+// `quiet`: en el celular, oculta el botón flotante mientras no haya un descanso en marcha.
+export function RestTimer({ timer, setTimer, quiet = false }) {
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [doneFlash, setDoneFlash] = useState(false);
@@ -152,7 +153,7 @@ export function RestTimer({ timer, setTimer }) {
   const C = 2 * Math.PI * R;
 
   return (
-    <div className="timer-dock fixed z-40 flex flex-col items-end gap-2">
+    <div className={`timer-dock fixed z-40 flex-col items-end gap-2 ${quiet && !timer && !open && !doneFlash ? "hidden md:flex" : "flex"}`}>
       {doneFlash && (
         <button
           type="button"

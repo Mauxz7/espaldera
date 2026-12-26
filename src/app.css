@@ -2,23 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Manrope variable (300–700) autoalojada, licencia SIL OFL 1.1. */
-@font-face {
-  font-family: "Manrope";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 300 700;
-  src: url("./fonts/manrope-latin-ext-wght-normal.woff2") format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
-}
-@font-face {
-  font-family: "Manrope";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 300 700;
-  src: url("./fonts/manrope-latin-wght-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
+/* Barlow (500, 600 y 700) autoalojada para los números, licencia SIL OFL 1.1. */
+@font-face { font-family: "Barlow"; font-style: normal; font-display: swap; font-weight: 500; src: url("./fonts/barlow-latin-ext-500-normal.woff2") format("woff2"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Barlow"; font-style: normal; font-display: swap; font-weight: 500; src: url("./fonts/barlow-latin-500-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Barlow"; font-style: normal; font-display: swap; font-weight: 600; src: url("./fonts/barlow-latin-ext-600-normal.woff2") format("woff2"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Barlow"; font-style: normal; font-display: swap; font-weight: 600; src: url("./fonts/barlow-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Barlow"; font-style: normal; font-display: swap; font-weight: 700; src: url("./fonts/barlow-latin-ext-700-normal.woff2") format("woff2"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Barlow"; font-style: normal; font-display: swap; font-weight: 700; src: url("./fonts/barlow-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 
 /* Firefox viejo (antes de la 78, como el del marco de fotos) no entiende :where() y descarta
    entera la regla de Tailwind que deja los botones transparentes: quedaban blancos. */
@@ -26,44 +16,133 @@
   button, [type="button"], [type="reset"], [type="submit"] { background-color: transparent; background-image: none; }
 }
 
-/* Sistema visual «Night» (PR 3): fondo grafito plano, tarjetas con borde sólido 1 px,
-   tipografía Manrope autoalojada, acento ámbar de marca y tokens de datos. */
+/* Sistema visual «Hielo»: vidrio sobre luz azul, con modo claro u oscuro según el dispositivo.
+   Los colores son tripletes RGB para que Tailwind pueda aplicarles opacidad. */
 :root {
   color-scheme: dark;
-  --c-bg: 18 19 20;        --bg: rgb(var(--c-bg));            /* #121314 */
-  --c-nav: 13 14 15;       --nav: rgb(var(--c-nav));          /* #0d0e0f */
-  --c-surface: 29 30 32;   --surface: rgb(var(--c-surface));  /* #1D1E20 */
-  --c-surface-2: 42 43 46; --surface-2: rgb(var(--c-surface-2)); /* #2A2B2E */
-  --c-surface-3: 35 36 39; --surface-3: rgb(var(--c-surface-3)); /* #232427 */
-  --c-line: 52 54 58;      --line: rgb(var(--c-line));        /* #34363A */
-  --line-hover: #4a4c51;
-  --tooltip-bg: #2a2b2e;
-  --tooltip-border: #44464b;
-  --c-fg: 242 240 236;     --fg: rgb(var(--c-fg));            /* #F2F0EC */
-  --c-muted: 163 161 156;  --muted: rgb(var(--c-muted));      /* #A3A19C */
-  --c-faint: 111 110 106;  --faint: rgb(var(--c-faint));      /* #6f6e6a */
-  --c-accent: 232 181 110; --accent: rgb(var(--c-accent));    /* #E8B56E */
-  --accent-dim: rgb(232 181 110 / .42);
-  --c-accent-ink: 22 22 22; --accent-ink: rgb(var(--c-accent-ink)); /* #161616 */
-  --c-good: 62 224 143;    --good: rgb(var(--c-good));        /* #3EE08F */
-  --c-warn: 255 181 71;    --warn: rgb(var(--c-warn));        /* #FFB547 */
-  --c-bad: 255 92 122;     --bad: rgb(var(--c-bad));          /* #FF5C7A */
-  --c-cool: 76 201 240;    --cool: rgb(var(--c-cool));        /* #4CC9F0 */
-  --c-sleep: 155 140 255;  --sleep: rgb(var(--c-sleep));      /* #9B8CFF */
-  --c-strain: 255 181 71;  --strain: rgb(var(--c-strain));    /* #FFB547 */
-  /* Tokens de datos */
-  --c-hrv: 62 224 143;     --hrv: rgb(var(--c-hrv));          /* #3EE08F */
-  --c-hr: 255 92 122;      --hr: rgb(var(--c-hr));            /* #FF5C7A */
-  --c-run: 45 212 191;     --run: rgb(var(--c-run));          /* #2DD4BF */
-  --c-str: 179 157 255;    --str: rgb(var(--c-str));          /* #B39DFF */
-  --c-ready: 124 214 90;   --ready: rgb(var(--c-ready));      /* #7CD65A */
-  --c-bike: 255 181 71;    --bike: rgb(var(--c-bike));        /* #FFB547 */
-  --c-other: 76 201 240;   --other: rgb(var(--c-other));      /* #4CC9F0 */
-  --font-display: "Manrope", system-ui, sans-serif;
-  --font-body: "Manrope", system-ui, sans-serif;
-  --font-mono: "Manrope", system-ui, sans-serif;
-  --radius-card: 22px;
+  --c-bg: 2 6 14;
+  --c-nav: 4 10 20;
+  --c-surface: 12 20 34;
+  --c-surface-2: 29 42 62;
+  --c-surface-3: 19 30 47;
+  --c-line: 38 53 75;
+  --c-fg: 238 245 253;
+  --c-muted: 159 176 198;
+  --c-faint: 124 142 166;
+  --c-accent: 159 220 255;
+  --c-accent-ink: 4 36 58;
+  --c-good: 98 227 176;
+  --c-warn: 245 197 135;
+  --c-bad: 255 150 142;
+  --c-cool: 103 207 238;
+  --c-sleep: 163 177 255;
+  --c-strain: 245 197 135;
+  --c-hrv: 98 227 176;
+  --c-hr: 255 138 158;
+  --c-run: 79 216 197;
+  --c-str: 187 169 255;
+  --c-ready: 98 227 176;
+  --c-bike: 245 197 135;
+  --c-other: 103 207 238;
+  --c-luz: 43 127 196;
+  --c-luz-2: 21 95 112;
+  --c-stage-deep: 104 116 230;
+  --c-stage-light: 205 212 255;
+  --c-stage-awake: 92 108 132;
+  /* Vidrio */
+  --glass: linear-gradient(150deg, rgb(255 255 255 / .12), rgb(255 255 255 / .035) 42%, rgb(255 255 255 / .06));
+  --glass-edge: rgb(255 255 255 / .3);
+  --glass-rim: rgb(255 255 255 / .08);
+  --glass-shadow: rgb(0 0 0 / .8);
+  --glass-glow: rgb(var(--c-luz) / .6);
+  --glass-bar: rgb(4 10 20 / .66);
+  --glass-sheet: rgb(4 11 22 / .8);
+  --fill: rgb(255 255 255 / .12);
+  --fill-on: rgb(255 255 255 / .14);
+  --status-strip: rgb(var(--c-bg) / .82);
+  --bg: rgb(var(--c-bg));
+  --nav: rgb(var(--c-nav));
+  --surface: rgb(var(--c-surface));
+  --surface-2: rgb(var(--c-surface-2));
+  --surface-3: rgb(var(--c-surface-3));
+  --line: rgb(var(--c-line));
+  --fg: rgb(var(--c-fg));
+  --muted: rgb(var(--c-muted));
+  --faint: rgb(var(--c-faint));
+  --accent: rgb(var(--c-accent));
+  --accent-ink: rgb(var(--c-accent-ink));
+  --good: rgb(var(--c-good));
+  --warn: rgb(var(--c-warn));
+  --bad: rgb(var(--c-bad));
+  --cool: rgb(var(--c-cool));
+  --sleep: rgb(var(--c-sleep));
+  --strain: rgb(var(--c-strain));
+  --hrv: rgb(var(--c-hrv));
+  --hr: rgb(var(--c-hr));
+  --run: rgb(var(--c-run));
+  --str: rgb(var(--c-str));
+  --ready: rgb(var(--c-ready));
+  --bike: rgb(var(--c-bike));
+  --other: rgb(var(--c-other));
+  --stage-deep: rgb(var(--c-stage-deep));
+  --stage-light: rgb(var(--c-stage-light));
+  --stage-awake: rgb(var(--c-stage-awake));
+  --line-hover: rgb(var(--c-faint) / .6);
+  --tooltip-bg: var(--surface-2);
+  --tooltip-border: var(--line);
+  --hover-fill: rgb(var(--c-fg) / .05);
+  --font-body: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-body);
+  --font-num: "Barlow", "DIN Alternate", system-ui, sans-serif;
+  --radius-card: 24px;
 }
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --c-bg: 228 237 246;
+    --c-nav: 240 246 252;
+    --c-surface: 247 250 254;
+    --c-surface-2: 216 227 239;
+    --c-surface-3: 230 238 247;
+    --c-line: 197 211 227;
+    --c-fg: 8 24 42;
+    --c-muted: 66 86 109;
+    --c-faint: 80 98 120;
+    --c-accent: 10 92 156;
+    --c-accent-ink: 255 255 255;
+    --c-good: 8 104 72;
+    --c-warn: 142 76 4;
+    --c-bad: 176 44 32;
+    --c-cool: 4 98 132;
+    --c-sleep: 84 78 196;
+    --c-strain: 146 78 4;
+    --c-hrv: 14 138 96;
+    --c-hr: 180 38 72;
+    --c-run: 8 104 94;
+    --c-str: 100 74 190;
+    --c-ready: 14 138 96;
+    --c-bike: 146 78 4;
+    --c-other: 4 98 132;
+    --c-luz: 127 195 242;
+    --c-luz-2: 165 221 222;
+    --c-stage-deep: 66 60 172;
+    --c-stage-light: 160 164 232;
+    --c-stage-awake: 150 166 186;
+    --glass: linear-gradient(150deg, rgb(255 255 255 / .88), rgb(255 255 255 / .52) 42%, rgb(255 255 255 / .68));
+    --glass-edge: #fff;
+    --glass-rim: rgb(255 255 255 / .75);
+    --glass-shadow: rgb(24 62 104 / .28);
+    --glass-bar: rgb(240 246 252 / .7);
+    --glass-sheet: rgb(246 250 255 / .9);
+    --fill: rgb(10 40 74 / .11);
+    --fill-on: rgb(255 255 255 / .92);
+    /* En la app instalada el iPhone siempre pinta la hora en blanco: la franja va oscura para que se lea. */
+    --status-strip: rgb(9 58 102 / .86);
+  }
+}
+/* Recuperación baja: la luz del fondo se vuelve cálida (App.jsx pone data-luz). */
+:root[data-luz="baja"] { --c-luz: 168 69 44; }
+@media (prefers-color-scheme: light) { :root[data-luz="baja"] { --c-luz: 255 181 157; } }
 
 html, body { height: 100%; }
 body {
@@ -71,7 +150,6 @@ body {
   background-color: var(--bg);
   color: var(--fg);
   font-family: var(--font-body);
-  font-size-adjust: from-font;
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
@@ -79,15 +157,30 @@ body {
 }
 code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
-/* Tipografía Night */
+/* Luz detrás del vidrio: un horizonte arriba a la derecha y dos reflejos. */
+#root::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 420px at 88% 2%, transparent 60%, rgb(var(--c-luz) / .5) 65%, rgb(var(--c-luz) / .18) 80%, transparent 100%),
+    radial-gradient(circle 360px at 96% 0, rgb(var(--c-luz) / .5), transparent 72%),
+    radial-gradient(circle 460px at -10% 62%, rgb(var(--c-luz-2) / .36), transparent 70%),
+    radial-gradient(circle 380px at 110% 98%, rgb(var(--c-luz) / .32), transparent 70%);
+}
+
+/* Tipografía */
 h1 {
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.08;
 }
 .num-big, .big {
-  font-weight: 300;
-  letter-spacing: -0.04em;
+  font-family: var(--font-num);
+  font-weight: 500;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
@@ -99,13 +192,17 @@ h1 {
 .font-mono, .tabular-nums { font-variant-numeric: tabular-nums; }
 .font-display.uppercase { text-transform: none; letter-spacing: -0.02em !important; font-weight: 600; }
 
-/* Tarjetas planas Night con brillo radial (solo puntero fino) y entrada suave */
+/* Tarjetas de vidrio: degradado y borde, sin desenfoque (es lo que pesa en el teléfono). */
 .rounded-2xl.bg-surface, .card {
   position: relative;
   border-radius: var(--radius-card);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: none;
+  background: var(--glass);
+  border: 1px solid transparent;
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    inset 0 -14px 22px -18px var(--glass-glow),
+    0 12px 28px -18px var(--glass-shadow);
   overflow: hidden;
 }
 .card::before {
@@ -116,7 +213,7 @@ h1 {
   pointer-events: none;
   opacity: 0;
   z-index: 1;
-  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.07), transparent 60%);
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.1), transparent 60%);
 }
 @media (hover: hover) and (pointer: fine) {
   .card, .rounded-2xl.bg-surface { transition: border-color 0.25s ease; }
@@ -155,6 +252,48 @@ h1 {
   .r2 { grid-row: span 2; }
   .c2.r2 { grid-row: span 2; }
 }
+
+/* Cuadros compactos de Inicio en el celular (Tile.jsx) */
+.tile-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.tile-grid > .is-half > .tile, .tile-grid > .is-small > .tile { height: 100%; }
+.tile-grid > .is-wide { grid-column: span 6; }
+.tile-grid > .is-half { grid-column: span 3; }
+.tile-grid > .is-small { grid-column: span 2; }
+.tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-height: 112px;
+  padding: 12px 14px 13px;
+  text-align: left;
+  font-size: 14px;
+  color: var(--muted);
+}
+.tile:active { transform: scale(.97); }
+.tile-title { font-weight: 500; }
+.tile-value { font-family: var(--font-num); font-size: 29px; font-weight: 500; line-height: 1.05; color: var(--fg); font-variant-numeric: tabular-nums; }
+.tile-value small { font-family: var(--font-body); font-size: 14px; color: var(--muted); }
+.tile-small { min-height: 74px; padding: 11px 12px; font-size: 13px; border-radius: 20px; }
+.tile-small .tile-value { font-family: var(--font-body); font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-bar { display: block; height: 7px; border-radius: 9px; background: var(--fill); overflow: hidden; }
+.tile-bar i { display: block; height: 100%; border-radius: 9px; transition: width .4s; }
+.tile-dots { display: flex; }
+.tile-dots i { flex: 1; height: 7px; margin-right: 4px; border-radius: 9px; background: var(--fill); }
+.tile-dots i:last-child { margin-right: 0; }
+.tile-dots .dot-done { background: var(--good); }
+.tile-dots .dot-today { background: var(--accent); }
+.tile-dots .dot-planned { background: rgb(var(--c-accent) / .4); }
+.tile-cols { display: flex; align-items: flex-end; height: 26px; }
+.tile-cols i { flex: 1; margin-right: 3px; border-radius: 4px; }
+.tile-cols i:last-child { margin-right: 0; }
+
+/* Dentro de una ventana, el bloque completo va sin su propio vidrio ni título repetido */
+.sheet-block .card { background: none; box-shadow: none; border: 0; border-radius: 0; padding: 0; overflow: visible; animation: none; }
+.sheet-block .card-hd > :first-child { display: none; }
+.sheet-block .card-hd:empty { display: none; }
+.sheet-block + .sheet-block { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
 
 /* Titulares y datos clave estilo demo */
 .headline-h1 {
@@ -226,7 +365,7 @@ h1 {
 .hrow-track {
   height: 8px;
   border-radius: 9px;
-  background: var(--surface-2);
+  background: var(--fill);
   overflow: hidden;
 }
 .hrow-fill {
@@ -242,7 +381,7 @@ body::before {
   inset: 0 0 auto;
   height: env(safe-area-inset-top, 0px);
   z-index: 10;
-  background: rgb(var(--c-bg) / .88);
+  background: var(--status-strip);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
@@ -293,11 +432,18 @@ body::before {
   opacity: 1;
 }
 
+/* Barra inferior flotante de vidrio */
 .bottom-nav {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  padding-left: env(safe-area-inset-left, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
+  left: max(14px, env(safe-area-inset-left, 0px));
+  right: max(14px, env(safe-area-inset-right, 0px));
+  bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) - 8px));
+  max-width: 430px;
+  margin-inline: auto;
+  border-radius: 999px;
+  background: var(--nav);
+  box-shadow: inset 0 1px 0 var(--glass-edge), inset 0 0 0 1px var(--glass-rim), 0 14px 30px -14px var(--glass-shadow);
 }
+.nav-on { background: var(--fill-on); box-shadow: inset 0 1px 0 var(--glass-edge); }
 .timer-dock {
   right: max(16px, env(safe-area-inset-right, 0px));
   bottom: calc(92px + env(safe-area-inset-bottom, 0px));
@@ -318,12 +464,29 @@ dialog.sheet-dialog {
   border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: var(--surface);
   color: var(--fg);
-  border: 1px solid var(--line);
+  border: 0;
+  box-shadow: inset 0 1px 0 var(--glass-edge), inset 0 0 0 1px var(--glass-rim);
   overflow: hidden;
 }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  dialog.sheet-dialog {
+    background: linear-gradient(165deg, rgb(var(--c-luz) / .2), transparent 38%), var(--glass-sheet);
+    -webkit-backdrop-filter: blur(30px) saturate(1.6);
+    backdrop-filter: blur(30px) saturate(1.6);
+  }
+  .bottom-nav {
+    background: var(--glass-bar);
+    -webkit-backdrop-filter: blur(22px) saturate(1.7);
+    backdrop-filter: blur(22px) saturate(1.7);
+  }
+}
+/* Agarradera para arrastrar la ventana hacia abajo */
+.sheet-grip { position: relative; touch-action: none; }
+.sheet-grip::before { content: ""; position: absolute; left: 50%; top: -8px; width: 38px; height: 5px; margin-left: -19px; border-radius: 9px; background: var(--muted); opacity: .5; }
+@media (min-width: 768px) { .sheet-grip::before { display: none; } }
 dialog.sheet-dialog[open] { display: flex; flex-direction: column; padding-bottom: 0; }
 dialog.sheet-dialog:modal { overscroll-behavior: contain; }
-dialog.sheet-dialog::backdrop { background: rgb(0 0 0 / 0.72); overflow: hidden; overscroll-behavior: contain; }
+dialog.sheet-dialog::backdrop { background: rgb(0 5 14 / 0.42); overflow: hidden; overscroll-behavior: contain; }
 /* !important: la hoja vive dentro de contenedores space-y-*, cuyo margin-top (más específico)
    la pegaba arriba del todo; en iPhone su cabecera quedaba bajo el reloj y la Dynamic Island. */
 dialog.sheet-dialog { margin: auto auto 0 !important; }

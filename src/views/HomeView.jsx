@@ -11,7 +11,7 @@ import { PLANNABLE_FITBIT_CATALOG, findPlannableFitbit, plannedFitbitShortLabel,
 import { weekProgress, todayPlan, buildTodayBevelBanner } from "../lib/home.js";
 import { homeHeadline } from "../lib/headlines.js";
 import { findWorkoutStrain } from "../lib/health.js";
-import { muscleGroups, recommendTraining, effectiveWeekDone, hasFreeWorkout, trendCard, seriesOf } from "../lib/metrics.js";
+import { FRESH_STATUS, muscleGroups, recommendTraining, effectiveWeekDone, hasFreeWorkout, trendCard, seriesOf } from "../lib/metrics.js";
 import { lastNight, isPoorSleep, fmtSleep } from "../lib/sleep.js";
 import { DEFAULT_LAYOUT_PREFS, getVisibleOrder, isCustomLayout, normalizeLayoutPrefs } from "../lib/layoutPrefs.js";
 import { Ring, Card, CardHeader, Chip, ScreenHeadline, btnCls, CHART_TOOLTIP, CHART_AXIS_TICK, CHART_AXIS_LINE, CHART_GRID_PROPS } from "../components/ui.jsx";
@@ -25,8 +25,14 @@ import { WorkoutIcon, workoutKindTone } from "../components/WorkoutIcon.jsx";
 import { BlockCard } from "../components/BlockCard.jsx";
 import { BodyFreshnessCard } from "../components/BodyFreshnessCard.jsx";
 import { NutritionHomeCard } from "../components/NutritionHomeCard.jsx";
-import { IdentityCard } from "../components/IdentityCard.jsx";
+import { IdentityCard, useIdentityVotes } from "../components/IdentityCard.jsx";
 import { ReviewCard } from "../components/ReviewCard.jsx";
+import { Tile, TileBar, TileColumns, TileDots, TileSpark } from "../components/Tile.jsx";
+import { homeTiles, weekDots } from "../lib/homeTiles.js";
+import { useMedia } from "../lib/useMedia.js";
+import { dayTotals, nutritionTargets } from "../lib/nutrition.js";
+import { topIdentity } from "../lib/identity.js";
+import { winsForWeek, isSundayReviewPending, currentWeekMonday, weekKeys } from "../lib/review.js";
 import { HabitsMini } from "../components/Habits.jsx";
 import { useFitbitShortcut, buildFitbitShortcutUrl } from "../components/FitbitShortcutCard.jsx";
 
@@ -402,6 +408,11 @@ const KIND_BAR_COLOR = {
   other: "var(--other)",
 };
 
+const TILE_TITLE = {
+  rings: "Recuperación", today: "Recomendado hoy", week: "Semana", lastWorkout: "Último entreno", habits: "Hábitos de hoy",
+  hrv30: "VFC, 30 días", nutrition: "Comida de hoy", body: "Cuerpo hoy", identity: "Identidad", review: "Revisión semanal", block: "Bloque de 4 semanas",
+};
+
 const HOME_SPAN = {
   rings: "r2",
   today: "c2",
@@ -721,6 +732,8 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
   const [assignDayIdx, setAssignDayIdx] = useState(null);
   const [linkingWorkout, setLinkingWorkout] = useState(null);
   const [layoutOpen, setLayoutOpen] = useState(false);
+  const compact = useMedia("(max-width: 767px)");
+  const [openTile, setOpenTile] = useState(null);
   const normLayout = useMemo(() => normalizeLayoutPrefs(layoutPrefs), [layoutPrefs]);
   const homeCustom = isCustomLayout("home", normLayout);
   const hiddenHomeCount = normLayout.home.hidden.length;
@@ -763,8 +776,12 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
   const recSub = rec?.mode === "missing" ? "Esperando a Fitbit" : rec?.label || (rec?.mode === "estimated" ? "Estimada" : "Sin datos");
 
   const doneToday = log[today]?.r || wp.fromFitbit?.[wp.todayIdx] || (hasFreeWorkout(setLog, today) ? "free" : null);
+  const bodyGroups = useMemo(
+    () => muscleGroups(setLog, today, { log, workouts, customExercises, soreness }).groups,
+    [setLog, today, log, workouts, customExercises, soreness],
+  );
   const homeRec = useMemo(() => {
-    const { groups } = muscleGroups(setLog, today, { log, workouts, customExercises, soreness });
+    const groups = bodyGroups;
     const recovery = rec && rec.mode !== "missing" && typeof rec.score === "number" ? rec.score : null;
     const priorDoneCodes = (wp.keys || [])
       .filter((k) => k < today)
@@ -782,7 +799,7 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
       today,
       workouts,
     });
-  }, [setLog, today, log, workouts, customExercises, soreness, rec, wp.keys, wp.fromFitbit, wp.extraDone, wp.targets, wp.arr, wp.todayIdx, doneToday, routineVariants]);
+  }, [bodyGroups, setLog, today, log, workouts, rec, wp.keys, wp.fromFitbit, wp.extraDone, wp.targets, wp.arr, wp.todayIdx, doneToday, routineVariants]);
 
   const homeHead = useMemo(
     () => homeHeadline({
@@ -900,7 +917,7 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
     ? Math.round(vitals[today].rhr)
     : (typeof rec?.biomarkers?.rhr?.value === "number" ? Math.round(rec.biomarkers.rhr.value) : null);
 
-  const recPillTone = recScore == null ? "muted" : recTone === "good" ? "good" : recTone === "accent" ? "warn" : "bad";
+  const recPillTone = recTone;
   const recPillText = recScore == null ? "Sin datos" : recScore >= 67 ? "Alta" : recScore >= 34 ? "Media" : "Baja";
   const recSource = rec?.mode === "estimated" ? "Google Health + Shift" : "Google Health";
 
@@ -936,7 +953,7 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
                   display={recScore != null ? `${Math.round(recScore)}%` : "—"}
                   label="Recuperación"
                   sub={recSub}
-                  color={recScore == null ? "muted" : recTone === "good" ? "ready" : recTone === "accent" ? "accent" : "warn"}
+                  color={recTone}
                 />
               </div>
               {hasRings ? (
@@ -1278,7 +1295,115 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
     }
   };
 
-  const rendered = visibleIds
+  const identityRows = useIdentityVotes({ wp, log, setLog, habits, habitDefs, workoutLinks });
+  const tiles = homeTiles(visibleIds);
+  const shownTile = compact && openTile ? tiles.find((t) => t.id === openTile) : null;
+
+  // Cuadro compacto de cada bloque (celular). Al tocarlo se abre una ventana con el bloque completo.
+  const renderTile = (id) => {
+    const open = { onClick: () => setOpenTile(id), "aria-haspopup": "dialog" };
+    switch (id) {
+      case "rings": {
+        const stats = [
+          ["Sueño", night ? fmtSleep(night.min) : sleepScore != null ? `${sleepScore}%` : "—"],
+          ["VFC", hrvTodayVal != null ? `${hrvTodayVal} ms` : "—"],
+          ["Strain", strainScore != null ? `${strainScore}%` : "—"],
+        ];
+        return (
+          <button type="button" className="card w-full p-3.5 text-left active:scale-[0.98]" {...open}>
+            <span className="flex items-center gap-4">
+              <Ring size="xl" value={recScore} goal={100} display={recScore != null ? Math.round(recScore) : "—"} color={recTone} />
+              <span className="min-w-0 flex-1">
+                <span className="mb-1.5 flex items-center justify-between gap-2 text-[17px] font-semibold text-fg">
+                  Recuperación <Chip tone={recPillTone}>{recPillText}</Chip>
+                </span>
+                {stats.map(([label, value]) => (
+                  <span key={label} className="flex items-baseline justify-between gap-2 py-0.5 text-sm text-muted">
+                    {label}<b className="font-mono text-[17px] font-semibold tabular-nums text-fg">{value}</b>
+                  </span>
+                ))}
+              </span>
+            </span>
+          </button>
+        );
+      }
+      case "today": {
+        const done = plan.state === "done" || plan.state === "fitbit";
+        const title = plan.state === "rest" ? "Descanso" : plan.state === "planned_fitbit" ? plan.plannedFitbit.label : routine?.name;
+        const sub = done ? "Hecha hoy"
+          : plan.state === "rest" ? "Hoy toca recuperar"
+            : plan.state === "planned_fitbit" ? "Hoy, con Fitbit"
+              : banner?.offerLow ? `${banner.title}, considera una suave` : `Para hoy, ~${routine?.minutes} min`;
+        const [label, target, main] = plan.state === "planned" ? ["Empezar", plan.rid, true]
+          : done ? ["Ver", plan.rid, false]
+            : plan.state === "rest" ? ["Suave", "low", false] : ["Libre", "free", false];
+        return (
+          <div className="card p-2.5 pl-4">
+            <div className="flex items-center gap-3">
+              <button type="button" className="min-h-[44px] min-w-0 flex-1 text-left" {...open}>
+                <span className={`block text-sm ${done ? "text-good" : banner?.offerLow ? "text-warn" : "text-muted"}`}>{sub}</span>
+                <strong className="block truncate text-[17px] font-semibold leading-tight">{title}</strong>
+              </button>
+              <button type="button" onClick={() => goTrain(target)} className={btnCls(main ? "primary" : "ghost", "shrink-0")}>{label}</button>
+            </div>
+          </div>
+        );
+      }
+      case "week":
+        return (
+          <Tile title="Semana" value={prog.sessions.value} unit={`de ${prog.sessions.goal} sesiones`} {...open}>
+            <TileDots states={weekDots({ keys: wp.keys, todayIdx: wp.todayIdx, fixed: wp.fixed, extraDone: wp.extraDone, planned: wp.arr, plannedFitbit: wp.activePlannedFitbit || wp.plannedFitbit })} />
+          </Tile>
+        );
+      case "nutrition": {
+        const eaten = dayTotals(meals, today);
+        const goal = nutritionTargets({ health, prefs: nutritionPrefs });
+        return (
+          <Tile title="Comida" value={eaten.protein} unit={`de ${goal.proteinG} g prot.`} {...open}>
+            <TileBar pct={(eaten.protein / goal.proteinG) * 100} color={eaten.protein >= goal.proteinG * 0.9 ? "var(--good)" : "var(--warn)"} />
+          </Tile>
+        );
+      }
+      case "habits":
+        return (
+          <Tile title="Hábitos" value={reqCountToday} unit={`de ${reqDefs.length}`} {...open}>
+            <TileDots states={reqDefs.map((_, i) => (i < reqCountToday ? "done" : "rest"))} />
+          </Tile>
+        );
+      case "body": {
+        const ready = bodyGroups.filter((g) => g.status === "recovered").length;
+        return (
+          <Tile title="Cuerpo" value={ready} unit={`de ${bodyGroups.length} listos`} {...open}>
+            <TileColumns items={bodyGroups.map((g) => ({ key: g.group, pct: g.pct, color: `var(--${FRESH_STATUS[g.status]?.tone || "faint"})` }))} />
+          </Tile>
+        );
+      }
+      case "hrv30":
+        return (
+          <Tile title="VFC" value={hrvTodayVal ?? "—"} unit={hrvTodayVal != null ? "ms" : null} {...open}>
+            <TileSpark values={hrvChartData.slice(-14).map((p) => p.value)} color="var(--accent)" />
+          </Tile>
+        );
+      case "lastWorkout":
+        return (
+          <Tile title="Último entreno" value={lastWorkoutInfo ? lastWorkoutInfo.min ?? lastWorkoutInfo.fallbackBig ?? "—" : "—"} unit={lastWorkoutInfo?.min != null ? "min" : null} {...open}>
+            <span className="truncate">{lastWorkoutInfo ? `${lastWorkoutInfo.name}, ${fmtShort(lastWorkoutInfo.date)}` : "Sin registros"}</span>
+          </Tile>
+        );
+      case "identity":
+        return <Tile small title="Identidad" value={topIdentity(identityRows)?.label || "—"} {...open} />;
+      case "review": {
+        const count = winsForWeek(wins, weekKeys(currentWeekMonday(new Date()))).length;
+        return <Tile small title="Revisión" value={isSundayReviewPending(reviews, new Date()) ? "Pendiente" : `${count} ${count === 1 ? "logro" : "logros"}`} {...open} />;
+      }
+      case "block":
+        return <Tile small title="Bloque" value={`${week} de 4`} {...open} />;
+      default:
+        return null;
+    }
+  };
+
+  const rendered = compact ? [] : visibleIds
     .map((id) => ({ id, el: renderBlock(id) }))
     .filter((item) => item.el !== null);
 
@@ -1293,9 +1418,9 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
           : "bg-surface2 text-fg hover:bg-line"
       }`}
     >
-      <SlidersHorizontal size={14} aria-hidden="true" />
-      <span>Ordenar</span>
-      {homeCustom && (
+      <SlidersHorizontal size={compact ? 17 : 14} aria-hidden="true" />
+      {!compact && <span>Ordenar</span>}
+      {homeCustom && !compact && (
         hiddenHomeCount > 0 ? (
           <span className="rounded-full bg-accent/20 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums leading-none text-accent">
             −{hiddenHomeCount}
@@ -1308,17 +1433,33 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
   ) : null;
 
   return (
-    <div className="space-y-5">
-      <ScreenHeadline
-        eyebrow={`${DAYS_LONG[wp.todayIdx]} · Semana ${week} · ${bw.label}`}
-        lead={homeHead.lead}
-        accent={homeHead.accent}
-        facts={homeHead.facts}
-        emptyNote={homeHead.emptyNote}
-        aside={orderBtn}
-      />
+    <div className={compact ? "space-y-3" : "space-y-5"}>
+      {compact ? (
+        <div className="flex items-end justify-between gap-3 px-1">
+          <div className="min-w-0">
+            <p className="text-sm text-muted">{DAYS_LONG[wp.todayIdx]} {fmtShort(today)}</p>
+            <h1 className="text-[24px] leading-[1.12] tracking-[-0.02em] text-fg">{homeHead.accent.replace(/\.$/, "")}</h1>
+          </div>
+          {orderBtn}
+        </div>
+      ) : (
+        <ScreenHeadline
+          eyebrow={`${DAYS_LONG[wp.todayIdx]} · Semana ${week} · ${bw.label}`}
+          lead={homeHead.lead}
+          accent={homeHead.accent}
+          facts={homeHead.facts}
+          emptyNote={homeHead.emptyNote}
+          aside={orderBtn}
+        />
+      )}
 
-      {rendered.length > 0 ? (
+      {compact && tiles.length > 0 ? (
+        <div className="tile-grid">
+          {tiles.map((t) => (
+            <div key={t.id} className={`min-w-0 is-${t.size}`} data-widget-id={t.id}>{renderTile(t.id)}</div>
+          ))}
+        </div>
+      ) : rendered.length > 0 ? (
         <div className="bento-grid">
           {rendered.map(({ id, el }) => (
             <div key={id} className={`min-w-0 ${HOME_SPAN[id] || ""}`} data-widget-id={id}>
@@ -1342,6 +1483,12 @@ export function HomeView({ wp, log, setLog = null, habits, setHabits, habitDefs,
             </button>
           )}
         </Card>
+      )}
+
+      {shownTile && (
+        <SheetDialog key={shownTile.id} title={TILE_TITLE[shownTile.id]} onClose={() => setOpenTile(null)}>
+          {shownTile.blocks.map((id) => <div key={id} className="sheet-block">{renderBlock(id)}</div>)}
+        </SheetDialog>
       )}
 
       {targetsOpen && (
