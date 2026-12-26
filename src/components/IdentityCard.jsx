@@ -6,17 +6,22 @@ import { DEFAULT_DOPAMINE_DEFS } from "../data/dopamine.js";
 import { weekVotes, topIdentity, votesPhrase } from "../lib/identity.js";
 import { Card, CardHeader } from "./ui.jsx";
 
-// Tarjeta de Inicio: votos de la semana por identidad (barras horizontales)
-// y la frase de la identidad con más votos.
-export function IdentityCard({ wp, log, habits, habitDefs, setLog = null, workoutLinks = null }) {
+// Votos de la semana por identidad, ordenados como en la tarjeta (solo lectura).
+export function useIdentityVotes({ wp, log, habits, habitDefs, setLog = null, workoutLinks = null }) {
   const [identities] = usePersisted("identities", DEFAULT_IDENTITIES);
   const [dopamine] = usePersisted("dopamine", {});
   const [dopamineDefs] = usePersisted("dopamineDefs", DEFAULT_DOPAMINE_DEFS);
   const [sleep] = usePersisted("sleep", null);
-  const rows = useMemo(
+  return useMemo(
     () => weekVotes({ keys: wp.keys, todayIdx: wp.todayIdx, habits, habitDefs, identities, log, setLog, fromFitbit: wp.fromFitbit, workoutLinks, dopamine, dopamineDefs, sleep }),
     [wp.keys, wp.todayIdx, habits, habitDefs, identities, log, setLog, wp.fromFitbit, workoutLinks, dopamine, dopamineDefs, sleep],
   );
+}
+
+// Tarjeta de Inicio: votos de la semana por identidad (barras horizontales)
+// y la frase de la identidad con más votos.
+export function IdentityCard(props) {
+  const rows = useIdentityVotes(props);
   const top = topIdentity(rows);
   const max = Math.max(1, ...rows.map((r) => r.votes));
 

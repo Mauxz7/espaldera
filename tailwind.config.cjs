@@ -36,9 +36,9 @@ module.exports = {
         22: "0.22",
       },
       fontFamily: {
-        sans: ['"Manrope"', "system-ui", "sans-serif"],
-        display: ['"Manrope"', "system-ui", "sans-serif"],
-        mono: ['"Manrope"', "system-ui", "sans-serif"],
+        sans: ["-apple-system", "BlinkMacSystemFont", "system-ui", '"Segoe UI"', "Roboto", "sans-serif"],
+        display: ["-apple-system", "BlinkMacSystemFont", "system-ui", '"Segoe UI"', "Roboto", "sans-serif"],
+        mono: ['"Barlow"', '"DIN Alternate"', "system-ui", "sans-serif"],
       },
     },
   },

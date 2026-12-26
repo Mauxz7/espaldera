@@ -54,10 +54,29 @@ export function SheetDialog({
     };
   }, []);
 
+  // Arrastrar la cabecera hacia abajo cierra la ventana (solo táctil).
+  const dragY = useRef(null);
+  const onDragStart = (e) => {
+    if (e.pointerType !== "touch" || e.target.closest("button, a, input, select")) return;
+    dragY.current = e.clientY;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const onDragMove = (e) => {
+    if (dragY.current == null) return;
+    dialogRef.current.style.transform = `translateY(${Math.max(0, e.clientY - dragY.current)}px)`;
+  };
+  const onDragEnd = (e) => {
+    if (dragY.current == null) return;
+    const moved = e.clientY - dragY.current;
+    dragY.current = null;
+    dialogRef.current.style.transform = "";
+    if (e.type === "pointerup" && moved > 90) dialogRef.current.close();
+  };
+
   return (
     <dialog ref={dialogRef} aria-labelledby={titleId} className={`sheet-dialog sheet ${wide ? "sheet-wide" : ""}`}>
       <div className="flex min-h-0 flex-1 flex-col p-4 pb-[max(20px,env(safe-area-inset-bottom))] sm:p-5">
-        <div className="mb-3 flex shrink-0 items-start justify-between gap-2">
+        <div className="sheet-grip mb-3 flex shrink-0 items-start justify-between gap-2" onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={onDragEnd} onPointerCancel={onDragEnd}>
           <div className="min-w-0">
             {eyebrow && (
               <div className={`inline-flex items-center gap-1.5 text-[13px] font-medium ${accent}`}>

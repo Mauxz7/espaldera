@@ -4,7 +4,7 @@ import { DEFAULT_IDENTITIES, IDENTITY_COLORS } from "../data/identities.js";
 import { newIdentity, lastGrapheme } from "../lib/identity.js";
 import { Card, SectionTitle, btnCls } from "./ui.jsx";
 
-const COLOR_NAMES = { accent: "ámbar", good: "verde", cool: "azul", warn: "coral" };
+const COLOR_NAMES = { accent: "azul hielo", good: "verde", cool: "celeste", warn: "ámbar" };
 
 // Editor de identidades (nombre, emoji y color; agregar y quitar). Vive en Ajustes.
 export function IdentityEditor({ identities, setIdentities }) {

@@ -808,7 +808,7 @@ export function ExerciseCard({
               className={`ml-auto min-h-[44px] rounded-full px-5 py-2 text-xs font-semibold transition-colors active:scale-95 ${
                 editIsWarmup
                   ? "bg-cool text-accentInk hover:brightness-105"
-                  : "bg-fg text-accentInk hover:bg-fg/90"
+                  : "bg-accent text-accentInk hover:bg-accent/90"
               }`}
             >
               {editIsWarmup ? "Guardar calentamiento" : "Guardar"}

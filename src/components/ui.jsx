@@ -1,7 +1,7 @@
 import { Cloud, CloudOff } from "lucide-react";
 import { useSyncStatus } from "../lib/storage.js";
 
-// Píldoras de estado Night: fondo al 12 % del color en tonos semánticos y #2a2b2e para neutro.
+// Píldoras de estado: fondo al 12 % del color en tonos semánticos y surface2 para neutro.
 export function Chip({ children, tone = "plain" }) {
   const tones = {
     plain: "bg-surface2 text-fg",
@@ -26,8 +26,8 @@ export function Chip({ children, tone = "plain" }) {
   );
 }
 
-// ───────── Sistema visual «Night» (PR 3) ─────────
-// Tarjeta plana con borde sólido de 1 px. `glow` se conserva por compatibilidad sin halo de vidrio.
+// ───────── Sistema visual «Hielo» ─────────
+// Tarjeta de vidrio (clase .card). `glow` se conserva por compatibilidad.
 export function Card({ as: Tag = "section", className = "", glow: _glow = null, source = null, children, ...rest }) {
   return (
     <Tag className={`card ${source ? "flex flex-col" : ""} p-4 md:p-5 ${className}`} {...rest}>
@@ -64,7 +64,7 @@ export function CardSource({ children, className = "" }) {
   );
 }
 
-// Titular de pantalla de dos partes (normal + ámbar) y línea de datos clave separados por « / ».
+// Titular de pantalla de dos partes (normal + acento) y línea de datos clave separados por « / ».
 export function ScreenHeadline({
   eyebrow = null,
   lead = "",
@@ -118,7 +118,7 @@ export function SectionTitle({ children, aside = null, className = "" }) {
   );
 }
 
-// Estado como píldora Night con punto de color: «● Normal».
+// Estado como píldora con punto de color: «● Normal».
 export function StatusDot({ tone = "muted", children }) {
   const tones = {
     good: "bg-good/12 text-good",
@@ -144,11 +144,11 @@ export function StatusDot({ tone = "muted", children }) {
   );
 }
 
-// Botones Night: primary = píldora clara #F2F0EC con texto #161616; ghost = #2a2b2e; soft-* = 12 %.
+// Botones: primary = píldora azul hielo; ghost = surface2; soft-* = color al 12 %.
 export const btnCls = (variant = "primary", extra = "") => {
   const base = "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-colors active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0";
   const v = {
-    primary: "bg-fg text-accentInk hover:bg-fg/90",
+    primary: "bg-accent text-accentInk hover:bg-accent/90",
     ghost: "bg-surface2 text-fg hover:bg-line",
     "soft-warn": "bg-warn/12 text-warn hover:bg-warn/20",
     "soft-cool": "bg-cool/12 text-cool hover:bg-cool/20",
@@ -157,7 +157,7 @@ export const btnCls = (variant = "primary", extra = "") => {
   return `${base} ${v} ${extra}`;
 };
 
-// Tema compartido para gráficas Recharts en paleta Night.
+// Tema compartido para gráficas Recharts.
 export const CHART_TOOLTIP = {
   contentStyle: {
     background: "var(--tooltip-bg)",
@@ -169,7 +169,7 @@ export const CHART_TOOLTIP = {
   },
   labelStyle: { color: "var(--muted)", fontWeight: 600 },
   itemStyle: { color: "var(--fg)" },
-  cursor: { fill: "rgb(255 255 255 / 0.04)" },
+  cursor: { fill: "var(--hover-fill)" },
 };
 export const CHART_AXIS_TICK = { fill: "var(--muted)", fontSize: 11 };
 export const CHART_AXIS_LINE = { stroke: "var(--line)" };
@@ -222,7 +222,7 @@ export function Ring({
     <div className="flex min-w-0 flex-col items-center text-center">
       <div className={`relative ${boxCls}`}>
         <svg viewBox="0 0 68 68" className="h-full w-full -rotate-90 overflow-visible" aria-hidden="true">
-          <circle cx="34" cy="34" r={r} fill="none" strokeWidth="6.5" stroke="var(--surface-2)" />
+          <circle cx="34" cy="34" r={r} fill="none" strokeWidth="6.5" stroke="var(--fill)" />
           {targetArc && (
             <>
               <circle

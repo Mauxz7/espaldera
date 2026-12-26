@@ -23,8 +23,8 @@ export function formatDayLabel(dateKey, todayKey = dkey()) {
 export function recoveryTone(score) {
   if (typeof score !== "number" || !Number.isFinite(score)) return "muted";
   if (score >= 67) return "good";
-  if (score >= 34) return "accent";
-  return "warn";
+  if (score >= 34) return "warn";
+  return "bad";
 }
 
 export function recoverySubtitle(rec, isToday = false) {

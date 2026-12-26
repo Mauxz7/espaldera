@@ -357,7 +357,7 @@ export function ReminderCard({ rem, taken }) {
           {rem.perm === "default" && (
             <button
               onClick={rem.ask}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-fg px-4 py-2 text-sm font-semibold text-accentInk transition hover:bg-fg/90 active:scale-[0.98]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-accentInk transition hover:bg-accent/90 active:scale-[0.98]"
             >
               <Bell size={15} />
               Activar notificaciones

@@ -90,10 +90,10 @@ export function HealthOverviewGrid({
   const stageTotal = deepMin + remMin + lightMin + awakeMin;
   const hasStages = (deepMin + remMin + lightMin) > 0;
   const stages = [
-    { key: "deep", label: "Profundo", min: deepMin, color: "#5b4fd6" },
+    { key: "deep", label: "Profundo", min: deepMin, color: "var(--stage-deep)" },
     { key: "rem", label: "REM", min: remMin, color: "var(--sleep)" },
-    { key: "light", label: "Ligero", min: lightMin, color: "#c9c1ff" },
-    { key: "awake", label: "Despierto", min: awakeMin, color: "#55575c" },
+    { key: "light", label: "Ligero", min: lightMin, color: "var(--stage-light)" },
+    { key: "awake", label: "Despierto", min: awakeMin, color: "var(--stage-awake)" },
   ];
 
   const sleep7 = useMemo(() => {
