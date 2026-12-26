@@ -6,7 +6,7 @@ compatibility_date = "2025-01-01"
 ESPALDERA_REPO = "Mauxz7/espaldera-data"
 
 # Secretos obligatorios a cargar con `npx wrangler secret put <NOMBRE>`:
-# - GITHUB_TOKEN       Fine-grained PAT de solo lectura (Contents: Read-only en Mauxz7/espaldera-data)
+# - GITHUB_TOKEN       Fine-grained PAT (Contents: Read and write, solo en Mauxz7/espaldera-data)
 # - MCP_CLIENT_ID      Client ID que usarás en Gemini -> Connectors -> + Custom -> Cloud MCP
 # - MCP_CLIENT_SECRET  Client Secret que usarás en Gemini -> Connectors -> + Custom -> Cloud MCP
 # - MCP_PASSCODE       Clave personal para aprobar el acceso en la pantalla /authorize

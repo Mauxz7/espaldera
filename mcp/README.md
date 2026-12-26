@@ -1,6 +1,6 @@
 # Shift MCP (Cloudflare Workers + Local stdio)
 
-Servidor **MCP (Model Context Protocol) de solo lectura** para conectar tus datos de **Shift** con **Gemini** (MacBook y iPhone mediante Cloud MCP), **Gemini CLI**, **Antigravity / Orca** o **Claude**, reutilizando el mismo motor puro `src/lib/insights.js` con **cero dependencias externas de runtime** y **$0 de costo**.
+Servidor **MCP (Model Context Protocol)** que lee tus datos y, en la versión Cloud, anota comidas. Sirve para conectar tus datos de **Shift** con **Gemini** (MacBook y iPhone mediante Cloud MCP), **Gemini CLI**, **Antigravity / Orca** o **Claude**, reutilizando el mismo motor puro `src/lib/insights.js` con **cero dependencias externas de runtime** y **$0 de costo**.
 
 ## Qué expone
 
@@ -14,18 +14,22 @@ Servidor **MCP (Model Context Protocol) de solo lectura** para conectar tus dato
   7. `get_weekly_review` — Resumen semanal determinista, votos por identidad y cumplimiento (**omite notas y logros por defecto**).
   8. `get_long_term_health` — Histórico largo semanal de Google Health + entrenos de Fitbit.
   9. `get_raw_day_detail` — Detalle día por día (máximo 14 días; **omite diario por defecto**).
+- **4 herramientas de comidas (solo Cloud MCP)**:
+  - `get_meals` — Comidas, totales, metas y lo que falta del día.
+  - `log_meal` — Anota una comida desde una foto o descripción; suma los totales y evita duplicados.
+  - `update_meal` / `delete_meal` — Corrigen o borran una comida anotada por Gemini. Las que anotas a mano solo se cambian en Shift.
 - **3 recursos**: `shift://digest/latest`, `shift://schema/metrics`, `shift://catalog/exercises`.
 - **2 prompts**: `weekly_coaching_review` y `monthly_deep_dive`.
 
 ---
 
-## 1. Crea un Fine-Grained PAT de solo lectura en GitHub
+## 1. Crea un Fine-Grained PAT en GitHub
 
 1. Abre **GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
-2. Ponle un nombre claro (por ejemplo, `shift-mcp-readonly`) y elige la expiración que prefieras.
+2. Ponle un nombre claro (por ejemplo, `shift-mcp`) y elige la expiración que prefieras.
 3. En **Repository access**, selecciona **Only select repositories** → `Mauxz7/espaldera-data`.
 4. En **Repository permissions**, activa únicamente:
-   - **Contents**: **Read-only**
+   - **Contents**: **Read and write** (necesario para anotar comidas; con **Read-only** funciona todo lo demás)
    - Deja todos los demás permisos en **No access**.
 5. Genera el token y cópialo en un gestor de contraseñas (solo se muestra una vez).
 
@@ -108,9 +112,18 @@ https://shift-mcp.<tu-subdominio>.workers.dev/health
 
 ---
 
+### Si ya lo tenías conectado en solo lectura
+
+1. Crea el PAT nuevo (sección 1) y cárgalo con `npx wrangler secret put GITHUB_TOKEN`.
+2. Publica la versión nueva con `npx wrangler deploy`.
+3. En Gemini, desconecta Shift y vuelve a conectarlo: las autorizaciones anteriores siguen siendo de solo lectura.
+4. Revoca el PAT anterior en GitHub.
+
+---
+
 ## 4. Opción alternativa o complementaria: Local MCP (`stdio`) en MacBook
 
-Si prefieres ejecutar el servidor localmente por `stdio` (sin pasar por Cloudflare), funciona de inmediato con Node 22+ sin instalar paquetes dentro de `mcp/`:
+Si prefieres ejecutar el servidor localmente por `stdio` (sin pasar por Cloudflare), funciona de inmediato con Node 22+ sin instalar paquetes dentro de `mcp/`. Esta opción es de solo lectura: no incluye las herramientas de comidas.
 
 ```bash
 node /ruta/a/espaldera/mcp/server.mjs
@@ -146,9 +159,9 @@ Si quieres leer desde una carpeta local en lugar de GitHub, añade `"ESPALDERA_D
 
 ## 5. Privacidad y rotación de secretos
 
-- **Solo lectura estricto**: ninguna herramienta modifica `data.json`, tus hábitos ni tus rutinas; además, el PAT recomendado tiene únicamente permiso `Contents: Read-only`.
+- **Escritura limitada a comidas**: el código solo escribe `nutrition/gemini.json`; ninguna herramienta modifica `data.json`, tus hábitos ni tus rutinas. El PAT sí permite escribir en todo `espaldera-data` (GitHub no permite limitarlo a un archivo), así que guárdalo solo como secreto del Worker.
 - **Notas y logros ocultos por defecto**: `reviews` y `wins` no se incluyen en `get_today_snapshot`, `get_weekly_review`, `get_raw_day_detail` ni en el recurso `shift://digest/latest` salvo que pidas explícitamente `includeNotes: true` o `includeJournal: true`.
 - **Calendario sin títulos**: `get_today_snapshot` solo expone indicadores booleanos (`nightBusy`, `examToday`, `examTomorrow`), nunca títulos ni descripciones de eventos.
 - **Rotación de secretos**:
   - Para revocar sesiones activas en el Cloud Worker, rota `MCP_PASSCODE` (o `MCP_SIGNING_SECRET`) con `npx wrangler secret put ...`: todos los tokens firmados con el secreto anterior quedan invalidados al instante.
-  - Cuando venza tu PAT de GitHub, genera uno nuevo de solo lectura y actualiza `npx wrangler secret put GITHUB_TOKEN`.
+  - Cuando venza tu PAT de GitHub, genera uno nuevo con los permisos de la sección 1 y actualiza `npx wrangler secret put GITHUB_TOKEN`.

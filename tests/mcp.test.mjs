@@ -361,7 +361,7 @@ test("OAuth metadata RFC 9728 / RFC 8414 / OIDC, /health y 401 con WWW-Authentic
   assert.equal(pr1Json.resource, `${TEST_ORIGIN}/mcp`);
   assert.deepEqual(pr1Json.authorization_servers, [TEST_ORIGIN]);
   assert.deepEqual(pr1Json.bearer_methods_supported, ["header"]);
-  assert.deepEqual(pr1Json.scopes_supported, ["mcp:read"]);
+  assert.deepEqual(pr1Json.scopes_supported, ["mcp:read", "mcp:write"]);
 
   const pr2 = await worker.fetch(new Request(`${TEST_ORIGIN}/.well-known/oauth-protected-resource/mcp`), TEST_ENV);
   assert.equal(pr2.status, 200);
@@ -818,7 +818,7 @@ test("Compatibilidad Gemini Cloud MCP: CSP sin form-action (redirects multi-salt
 
 // ───────────────────────── 3. Streamable HTTP: 9 tools, 3 resources, 2 prompts ─────────────────────────
 
-test("Streamable HTTP (/mcp y /): protocolo, 9 herramientas, privacidad estricta, 3 recursos, 2 prompts, CORS y errores", async () => {
+test("Streamable HTTP (/mcp y /): protocolo, 13 herramientas, privacidad estricta, 3 recursos, 2 prompts, CORS y errores", async () => {
   clearWorkerDataCache();
   const TODAY = "2026-11-30";
   const wrappedData = buildSyntheticWrappedDataJson(TODAY, { withZones: true });
@@ -890,10 +890,10 @@ test("Streamable HTTP (/mcp y /): protocolo, 9 herramientas, privacidad estricta
       assert.equal(pingRes.status, 200);
       assert.deepEqual((await pingRes.json()).result, {});
 
-      // tools/list: exactamente 9 herramientas, todas con readOnlyHint: true
+      // tools/list: 10 de lectura y 3 de escritura (solo comidas)
       const listToolsRes = await rpcCall("/mcp", token, { jsonrpc: "2.0", id: 3, method: "tools/list" });
       const listToolsJson = await listToolsRes.json();
-      assert.equal(listToolsJson.result.tools.length, 9);
+      assert.equal(listToolsJson.result.tools.length, 13);
       const toolNames = listToolsJson.result.tools.map((t) => t.name);
       assert.deepEqual(toolNames, [
         "get_today_snapshot",
@@ -905,8 +905,16 @@ test("Streamable HTTP (/mcp y /): protocolo, 9 herramientas, privacidad estricta
         "get_weekly_review",
         "get_long_term_health",
         "get_raw_day_detail",
+        "get_meals",
+        "log_meal",
+        "update_meal",
+        "delete_meal",
       ]);
-      for (const tool of listToolsJson.result.tools) {
+      const writeTools = ["log_meal", "update_meal", "delete_meal"];
+      for (const tool of listToolsJson.result.tools.filter((t) => writeTools.includes(t.name))) {
+        assert.equal(tool.annotations.readOnlyHint, false);
+      }
+      for (const tool of listToolsJson.result.tools.filter((t) => !writeTools.includes(t.name))) {
         assert.equal(tool.annotations.readOnlyHint, true);
         assert.equal(tool.annotations.destructiveHint, false);
         assert.equal(tool.annotations.idempotentHint, true);
