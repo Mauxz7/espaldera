@@ -368,3 +368,29 @@ export function fitnessHeadline({
 export { calendarHeadline } from "./calendarMonth.js";
 export { yearHeadline } from "./yearStats.js";
 export { sourcesHeadline } from "./sourcesStatus.js";
+
+/**
+ * Titular para Nutrición: lo que falta hoy de proteína y calorías.
+ */
+export function nutritionHeadline({ today = null, targets = null } = {}) {
+  const items = Array.isArray(today?.items) ? today.items.length : 0;
+  const protein = isNum(today?.protein) ? today.protein : 0;
+  const kcal = isNum(today?.kcal) ? today.kcal : 0;
+  const goalP = isNum(targets?.proteinG) ? targets.proteinG : 0;
+  const goalK = isNum(targets?.kcal) ? targets.kcal : 0;
+
+  if (!items) {
+    return {
+      lead: "Aún no anotas comida.",
+      accent: goalP > 0 ? `Hoy tu meta es ${fmtInt(goalP)} g de proteína.` : "Empieza con lo último que comiste.",
+      facts: [],
+      emptyNote: null,
+    };
+  }
+  const left = Math.max(0, Math.round(goalP - protein));
+  const lead = left > 0 ? `Te faltan ${fmtInt(left)} g de proteína.` : "Proteína cumplida.";
+  const kcalLeft = Math.round(goalK - kcal);
+  const accent = goalK > 0 && kcal > goalK * 1.15 ? "Vas sobre tu meta de calorías."
+    : kcalLeft > 0 ? `Quedan ${fmtInt(kcalLeft)} kcal.` : "Calorías del día completas.";
+  return { lead, accent, facts: [{ prefix: "Hoy ", value: `${items} ${items === 1 ? "comida" : "comidas"}`, suffix: "" }], emptyNote: null };
+}

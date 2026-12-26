@@ -12,6 +12,9 @@ La página modelo es **Inicio** (`src/views/HomeView.jsx`); los componentes vive
 - **Letra:** la del sistema para el texto (SF Pro en Apple) y Barlow para los números, con `font-mono` o `num-big`.
 - **Celular primero, poco scroll:** cuadros compactos (`<Tile>`) con el dato clave; el detalle se abre en `<SheetDialog>`.
   En iPad y Mac se mantiene la cuadrícula completa.
+  Para una sección existente basta envolverla en `<Expandable>` (cuadro o fila en el celular, igual que siempre en Mac).
+- **Dato de hoy pendiente:** mostrar la última lectura con su fecha (`lastReading` + `stale`), nunca un número viejo sin
+  etiqueta. Es solo visual: los cálculos usan únicamente el día pedido.
 - **Títulos:** tipo oración, nunca MAYÚSCULAS.
 - **Botones:** `btnCls("primary")` para la acción principal, `btnCls("ghost")` para secundarias. Área táctil mínima de 44 px.
 - **Colores por significado:** `good` bien, `warn` atención, `bad` mal; `accent` es la marca y no expresa un estado de salud.

@@ -7,7 +7,8 @@ import { computeStreak } from "../lib/planner.js";
 import { DEFAULT_LAYOUT_PREFS, getVisibleOrder, isCustomLayout, normalizeLayoutPrefs } from "../lib/layoutPrefs.js";
 import { routineById } from "../data/program.js";
 import { hasFreeWorkout, seriesOf, trendCard, dailyStress } from "../lib/metrics.js";
-import { healthHeadline, yearHeadline } from "../lib/headlines.js";
+import { healthHeadline, yearHeadline, nutritionHeadline } from "../lib/headlines.js";
+import { dayTotals, nutritionTargets } from "../lib/nutrition.js";
 import { computeYearStats } from "../lib/yearStats.js";
 import { WORKOUT_KINDS, KIND_LABELS, validWorkouts, lastWeeks, isExtraActivity, isTrainingWorkout } from "../lib/workouts.js";
 import { Card, CardHeader, ScreenHeadline, SectionTitle, Chip, btnCls, CHART_TOOLTIP, CHART_AXIS_TICK, CHART_AXIS_LINE, CHART_GRID_PROPS } from "../components/ui.jsx";
@@ -507,7 +508,11 @@ export function DashboardView({
     [workouts, log, todayKey],
   );
   const yearHead = useMemo(() => yearHeadline(yearStats), [yearStats]);
-  const activeHead = subTab === "year" ? yearHead : healthHead;
+  const nutritionHead = useMemo(
+    () => nutritionHeadline({ today: dayTotals(meals, todayKey), targets: nutritionTargets({ health, prefs: nutritionPrefs }) }),
+    [meals, todayKey, health, nutritionPrefs],
+  );
+  const activeHead = subTab === "year" ? yearHead : subTab === "nutrition" ? nutritionHead : healthHead;
 
   const handleSubTabKeyDown = (e) => {
     const order = ["daily", "nutrition", "year", "weekly"];
@@ -683,7 +688,7 @@ export function DashboardView({
   return (
     <div className="space-y-3 md:space-y-5">
       <ScreenHeadline
-        eyebrow={subTab === "year" ? "Salud, tu año" : "Salud"}
+        eyebrow={subTab === "year" ? "Salud, tu año" : subTab === "nutrition" ? "Salud, nutrición" : "Salud"}
         lead={activeHead.lead}
         accent={activeHead.accent}
         facts={activeHead.facts}

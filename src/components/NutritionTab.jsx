@@ -47,14 +47,14 @@ function MacroMeter({ label, value, target, unit, barClass, valueClass }) {
   const pct = target > 0 ? Math.max(0, Math.min(100, Math.round((value / target) * 100))) : 0;
   const remaining = Math.max(0, target - value);
   return (
-    <div className="min-w-0 rounded-2xl bg-surface3 p-3.5">
+    <div className="min-w-0 rounded-2xl bg-surface3 p-3 sm:p-3.5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-xs font-medium text-muted">{label}</span>
         <span className={`font-mono text-xs font-semibold tabular-nums ${valueClass}`}>
           {pct}%
         </span>
       </div>
-      <div className="mt-1.5 flex items-baseline gap-1.5">
+      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5">
         <span className="num-big text-[30px] text-fg">{fmtInt(value)}</span>
         <span className="font-mono text-xs text-muted tabular-nums">
           / {fmtInt(target)} {unit}
@@ -163,7 +163,7 @@ export function NutritionTab({
           Hoy
         </SectionTitle>
         <Card className="min-w-0 [&>div]:space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             <MacroMeter
               label="Proteína"
               value={today.protein}

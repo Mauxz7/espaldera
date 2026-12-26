@@ -1,13 +1,14 @@
 import { sparkPoints } from "../lib/homeTiles.js";
 
 // Cuadro compacto de vidrio: título, dato clave y un apoyo visual. Al tocarlo se abre su ventana.
-export function Tile({ title, value = null, unit = null, small = false, className = "", children, ...rest }) {
+// `stale` ("ayer") atenúa el dato y dice de cuándo es cuando todavía no hay lectura de hoy.
+export function Tile({ title, value = null, unit = null, stale = null, small = false, className = "", children, ...rest }) {
   return (
     <button type="button" className={`card tile ${small ? "tile-small" : ""} ${className}`} {...rest}>
       <span className="tile-title">{title}</span>
       {value != null && (
-        <span className="tile-value">
-          {value}{unit != null && <small> {unit}</small>}
+        <span className={`tile-value ${stale ? "is-stale" : ""}`}>
+          {value}{unit != null && <small> {unit}</small>}{stale && <small className="tile-stale"> {stale}</small>}
         </span>
       )}
       {children}

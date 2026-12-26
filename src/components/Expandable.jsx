@@ -10,7 +10,7 @@ import { Tile } from "./Tile.jsx";
  * `onOpen` reemplaza la ventana propia cuando ya existe una hoja de detalle.
  * `keepCards` conserva el vidrio de las tarjetas internas (secciones con varias tarjetas).
  */
-export function Expandable({ kind = "row", title, desc = null, value = null, unit = null, visual = null, icon: Icon = null, onOpen = null, keepCards = false, children }) {
+export function Expandable({ kind = "row", title, desc = null, value = null, unit = null, stale = null, visual = null, icon: Icon = null, onOpen = null, keepCards = false, children }) {
   const compact = useMedia("(max-width: 767px)");
   const [open, setOpen] = useState(false);
   if (!compact) return children;
@@ -18,7 +18,7 @@ export function Expandable({ kind = "row", title, desc = null, value = null, uni
   return (
     <>
       {kind === "tile" ? (
-        <Tile title={title} value={value} unit={unit} className={`h-full ${value == null ? "tile-low" : ""}`} {...openProps}>
+        <Tile title={title} value={value} unit={unit} stale={stale} className={`h-full ${value == null ? "tile-low" : ""}`} {...openProps}>
           {visual || (desc && <span className="text-[13px] leading-snug">{desc}</span>)}
         </Tile>
       ) : (

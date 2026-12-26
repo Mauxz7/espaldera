@@ -700,7 +700,8 @@ export function SettingsView({
         {subTab === "general" && (
         <div className="space-y-2.5 md:space-y-5">
 
-      <Expandable icon={ListChecks} title="Hábitos" desc="Metas, orden y recordatorios">
+      <div className="row-group md:space-y-5">
+<Expandable icon={ListChecks} title="Hábitos" desc="Metas, orden y recordatorios">
 {/* Sección Hábitos */}
       <div>
         <SectionTitle>Hábitos</SectionTitle>
@@ -987,7 +988,9 @@ export function SettingsView({
 
       <Expandable icon={MealRow} title="Nutrición" desc="Metas de proteína y calorías"><NutritionPrefsCard health={health} nutritionPrefs={nutritionPrefs} setNutritionPrefs={setNutritionPrefs} /></Expandable>
 
-      <div className="grid items-start gap-2.5 md:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      </div>
+
+      <div className="row-group items-start md:grid md:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
 <Expandable icon={CloudRow} title="Sincronizar dispositivos" desc={line}>
         <div className="min-w-0">
           <SectionTitle>Sincronizar dispositivos</SectionTitle>
