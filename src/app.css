@@ -295,6 +295,17 @@ h1 {
 .sheet-block .card-hd:empty { display: none; }
 .sheet-block + .sheet-block { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
 
+.tile-low { min-height: 88px; }
+.sheet-block .section-title > h2, .sheet-cards > :first-child > .section-title > h2, .sheet-cards > :first-child > section:first-child > .section-title > h2 { display: none; }
+@media (max-width: 767px) {
+  /* Rejilla de cuadros a dos columnas; .flat-m deja que los hijos de una sección entren en ella. */
+  .compact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; grid-auto-flow: dense; }
+  .compact-grid .flat-m { display: contents; }
+  .compact-grid .wide-m { grid-column: 1 / -1; }
+  .compact-grid .first-m { order: -1; }
+  .headline-h1 { font-size: 24px !important; line-height: 1.12 !important; }
+}
+
 /* Titulares y datos clave estilo demo */
 .headline-h1 {
   font-size: clamp(26px, 3.8vw, 42px);

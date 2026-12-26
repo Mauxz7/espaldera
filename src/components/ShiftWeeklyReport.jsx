@@ -26,6 +26,8 @@ import {
 } from "../lib/weeklyReport.js";
 import { currentWeekMonday } from "../lib/review.js";
 import { Card, SectionTitle, Chip, CHART_TOOLTIP, CHART_AXIS_TICK, CHART_AXIS_LINE, CHART_GRID_PROPS } from "./ui.jsx";
+import { Expandable } from "./Expandable.jsx";
+import { ListChecks, Vote, Trophy as TrophyRow, BarChart3, Dumbbell as DumbbellRow } from "lucide-react";
 import { WorkoutIcon, workoutKindTone } from "./WorkoutIcon.jsx";
 
 const TOOLTIP_STYLE = CHART_TOOLTIP;
@@ -183,7 +185,7 @@ export function ShiftWeeklyReport({
     : null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5 md:space-y-5">
       {/* Encabezado y selector de semana (navegable hacia atrás) */}
       <div className="card space-y-3 p-3.5 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -327,7 +329,8 @@ export function ShiftWeeklyReport({
         />
       </div>
 
-      {/* Auditoría día por día de sesiones y entrenos */}
+      <Expandable icon={DumbbellRow} title="Sesiones y entrenos" desc="Día por día" value={`${cur.sessions.value} de ${cur.sessions.goal}`}>
+{/* Auditoría día por día de sesiones y entrenos */}
       <div>
         <SectionTitle aside={`${cur.sessions.value} de ${cur.sessions.goal} sesiones`}>
           Sesiones y entrenos de la semana
@@ -459,9 +462,10 @@ export function ShiftWeeklyReport({
           </p>
         </Card>
       </div>
-
-      {/* Hábitos obligatorios + Identidad */}
-      <div className="grid gap-5 lg:grid-cols-2">
+</Expandable>
+{/* Hábitos obligatorios + Identidad */}
+      <div className="grid gap-2.5 md:gap-5 lg:grid-cols-2">
+<Expandable icon={ListChecks} title="Hábitos obligatorios" value={`${cur.habits.pct} %`}>
         <div className="min-w-0">
           <SectionTitle aside={`${cur.habits.pct}% cumplidos`}>Hábitos obligatorios</SectionTitle>
           <Card className="min-w-0">
@@ -490,6 +494,8 @@ export function ShiftWeeklyReport({
           </Card>
         </div>
 
+</Expandable>
+<Expandable icon={Vote} title="Identidad" desc="Votos de la semana">
         <div className="min-w-0">
           <SectionTitle aside="Votos de la semana">Identidad</SectionTitle>
           <Card className="min-w-0">
@@ -524,10 +530,12 @@ export function ShiftWeeklyReport({
             )}
           </Card>
         </div>
+</Expandable>
       </div>
 
       {/* Logros y cierre de semana (si existen) */}
       {(cur.wins.length > 0 || cur.hasReview) && (
+<Expandable icon={TrophyRow} title="Logros y cierre de semana" value={cur.wins.length || null}>
         <div>
           <SectionTitle>Logros y cierre de semana</SectionTitle>
           <Card className="min-w-0 [&>div]:space-y-3 text-xs">
@@ -555,9 +563,11 @@ export function ShiftWeeklyReport({
             )}
           </Card>
         </div>
+</Expandable>
       )}
 
-      {/* Gráfica de evolución semanal (sesiones y minutos) */}
+      <Expandable icon={BarChart3} title="Evolución semanal" desc={`Últimas ${trend.rows.length} semanas`}>
+{/* Gráfica de evolución semanal (sesiones y minutos) */}
       <div>
         <SectionTitle aside={`Últimas ${trend.rows.length} semanas`}>Evolución semanal</SectionTitle>
         <Card className="min-w-0">
@@ -608,6 +618,7 @@ export function ShiftWeeklyReport({
           </p>
         </Card>
       </div>
+</Expandable>
     </div>
   );
 }

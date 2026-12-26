@@ -36,6 +36,8 @@ import { HealthIntakeCard } from "../components/HealthIntakeCard.jsx";
 import { FitbitShortcutCard } from "../components/FitbitShortcutCard.jsx";
 import { WeeklyEmailFeedback } from "../components/WeeklyEmailFeedback.jsx";
 import { Card, ScreenHeadline, SectionTitle, StatusDot, btnCls } from "../components/ui.jsx";
+import { Expandable } from "../components/Expandable.jsx";
+import { ListChecks, Vote, Brain, HeartPulse as HeartRow, Utensils as MealRow, Cloud as CloudRow, BellRing, BellPlus, Smartphone, Watch as WatchRow, Info as InfoRow } from "lucide-react";
 import { SourcesTab } from "../components/SourcesTab.jsx";
 
 export const SYNC_ERRORS = {
@@ -647,7 +649,7 @@ export function SettingsView({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 md:space-y-5">
       {subTab === "sources" ? (
         <ScreenHeadline
           eyebrow="Ajustes · fuentes"
@@ -659,7 +661,7 @@ export function SettingsView({
       ) : (
         <div className="px-1">
           <div className="text-[13px] font-medium text-muted">Este dispositivo</div>
-          <h1 className="text-[32px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-[36px]">Ajustes</h1>
+          <h1 className="text-[24px] font-semibold leading-[1.08] tracking-[-0.02em] md:text-[36px]">Ajustes</h1>
         </div>
       )}
 
@@ -696,9 +698,10 @@ export function SettingsView({
 
       <div role="tabpanel" aria-labelledby="settings-tab-general" hidden={subTab !== "general"}>
         {subTab === "general" && (
-        <div className="space-y-5">
+        <div className="space-y-2.5 md:space-y-5">
 
-      {/* Sección Hábitos */}
+      <Expandable icon={ListChecks} title="Hábitos" desc="Metas, orden y recordatorios">
+{/* Sección Hábitos */}
       <div>
         <SectionTitle>Hábitos</SectionTitle>
         <Card>
@@ -975,16 +978,17 @@ export function SettingsView({
           </div>
         </Card>
       </div>
+</Expandable>
+<Expandable icon={Vote} title="Identidades" desc="Quién quieres ser"><IdentityEditor identities={identities} setIdentities={setIdentities} /></Expandable>
 
-      <IdentityEditor identities={identities} setIdentities={setIdentities} />
+      <Expandable icon={Brain} title="Dopamina" desc="Actividades y límites"><DopamineEditor defs={dopamineDefs} setDefs={setDopamineDefs} identities={idList} /></Expandable>
 
-      <DopamineEditor defs={dopamineDefs} setDefs={setDopamineDefs} identities={idList} />
+      <Expandable icon={HeartRow} title="Salud" desc="Edad, pulso y meta de sueño"><HealthPrefsCard healthPrefs={healthPrefs} setHealthPrefs={setHealthPrefs} /></Expandable>
 
-      <HealthPrefsCard healthPrefs={healthPrefs} setHealthPrefs={setHealthPrefs} />
+      <Expandable icon={MealRow} title="Nutrición" desc="Metas de proteína y calorías"><NutritionPrefsCard health={health} nutritionPrefs={nutritionPrefs} setNutritionPrefs={setNutritionPrefs} /></Expandable>
 
-      <NutritionPrefsCard health={health} nutritionPrefs={nutritionPrefs} setNutritionPrefs={setNutritionPrefs} />
-
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-2.5 md:gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+<Expandable icon={CloudRow} title="Sincronizar dispositivos" desc={line}>
         <div className="min-w-0">
           <SectionTitle>Sincronizar dispositivos</SectionTitle>
           <Card className="min-w-0">
@@ -1047,10 +1051,12 @@ export function SettingsView({
             </p>
           </Card>
         </div>
-        {reminderCard}
-        <PushCard />
-        <HealthIntakeCard />
-        <FitbitShortcutCard />
+</Expandable>
+        <Expandable icon={BellRing} title="Recordatorios" desc="Avisos con la app abierta">{reminderCard}</Expandable>
+        <Expandable icon={BellPlus} title="Notificaciones" desc="Avisos con la app cerrada"><PushCard /></Expandable>
+        <Expandable icon={Smartphone} title="Entrenos de Fitbit" desc="Cómo llegan a Shift"><HealthIntakeCard /></Expandable>
+        <Expandable icon={WatchRow} title="Empezar con Fitbit" desc="Atajo del iPhone"><FitbitShortcutCard /></Expandable>
+<Expandable icon={InfoRow} title="Versión" desc={typeof __BUILD__ === "string" ? __BUILD__ : "local"}>
         <div className="min-w-0">
           <SectionTitle>Versión</SectionTitle>
           <Card className="min-w-0">
@@ -1060,6 +1066,7 @@ export function SettingsView({
             {checking && <p className="mt-2 text-xs text-muted" role="status">{checking}</p>}
           </Card>
         </div>
+</Expandable>
       </div>
         </div>
         )}
